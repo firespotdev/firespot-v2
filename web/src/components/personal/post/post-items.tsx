@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Bookmark, Package } from 'lucide-react'
 import { itemDetailsHref } from '@/components/personal/business/product-card'
 import { useSavedItemToggle } from '@/components/saved/use-saved-toggles'
+import { Button } from '@/components/ui'
 import { formatCurrency } from '@/lib/utils'
 import type { Product } from '@/services/products/productsApi'
 
@@ -19,14 +20,20 @@ function PostItemCard({
   const isSaved = saved.isSaved(product._id)
 
   return (
-    <div className="relative flex w-[300px] shrink-0 items-center gap-3 rounded-[16px] border border-[#F1F1F1] bg-white p-3 shadow-[0px_2px_8px_0px_#0000000A]">
+    <div className="relative flex w-[300px] shrink-0 items-center gap-3 rounded-[16px] border border-[#F1F1F1] bg-white p-3 shadow-[0px_4px_8px_0px_#0000000A]">
       <Link
         href={itemDetailsHref(merchantId, product._id)}
         className="flex min-w-0 flex-1 items-center gap-3"
       >
         <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[8px] bg-[#F4F6F8] text-[#9CA3AF]">
           {product.imageUrl ? (
-            <Image src={product.imageUrl} alt="" fill sizes="64px" className="object-cover" />
+            <Image
+              src={product.imageUrl}
+              alt=""
+              fill
+              sizes="64px"
+              className="object-cover"
+            />
           ) : (
             <span className="flex h-full w-full items-center justify-center">
               <Package size={22} strokeWidth={1.5} />
@@ -47,15 +54,21 @@ function PostItemCard({
           </span>
         </span>
       </Link>
-      <button
+      <Button
         type="button"
+        variant="secondary"
+        size="icon-lg"
         onClick={() => saved.toggle(product._id, product.name)}
         aria-pressed={isSaved}
         aria-label={isSaved ? `Unsave ${product.name}` : `Save ${product.name}`}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F1F1F1] text-black"
+        className="bg-[#F1F1F1] text-black hover:bg-[#F1F1F1]"
       >
-        <Bookmark size={18} fill={isSaved ? 'currentColor' : 'none'} />
-      </button>
+        <Bookmark
+          size={18}
+          fill={isSaved ? 'currentColor' : 'none'}
+          className="size-4.5"
+        />
+      </Button>
     </div>
   )
 }
@@ -87,17 +100,22 @@ export function PostItems({
       </div>
       <div className="scrollbar-hide -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
         {products.map((product) => (
-          <PostItemCard key={product._id} product={product} merchantId={merchantId} />
+          <PostItemCard
+            key={product._id}
+            product={product}
+            merchantId={merchantId}
+          />
         ))}
       </div>
       {canOrder && (
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={onBuyNow}
-          className="mt-4 h-12 w-full rounded-full bg-[#F1F1F1] text-[16px] font-bold text-black active:bg-[#E5E7EB]"
+          className="mt-3 h-10 bg-[#F1F1F1] text-[16px] text-black hover:bg-[#F1F1F1] active:bg-[#E5E7EB]"
         >
           Buy now
-        </button>
+        </Button>
       )}
     </section>
   )

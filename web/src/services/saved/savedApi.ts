@@ -50,12 +50,15 @@ export const useSetItemSaved = () => {
   })
 }
 
-/** Saves or unsaves a post; the Saved page list refreshes afterwards. */
+/** Saves or unsaves a post; the Saved list and the post's save count refresh. */
 export const useSetPostSaved = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ postId, saved }: { postId: string; saved: boolean }) =>
       SavedApi.setPostSaved(postId, saved),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: SAVED_POSTS_KEY }),
+    onSuccess: (_data, { postId }) => {
+      queryClient.invalidateQueries({ queryKey: SAVED_POSTS_KEY })
+      queryClient.invalidateQueries({ queryKey: ['post-engagement', postId] })
+    },
   })
 }

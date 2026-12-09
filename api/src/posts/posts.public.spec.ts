@@ -18,6 +18,7 @@ describe("PostsService.findPublicById", () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
     );
     return { service, postModel };
   };

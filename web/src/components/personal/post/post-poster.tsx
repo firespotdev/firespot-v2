@@ -15,6 +15,18 @@ const compact = (value: number) =>
 
 const TIER_LABEL = { PRO: 'PRO', PROMAX: 'PRO MAX' } as const
 
+const PHOTO_SLOTS = 3
+
+/** The brand gradient, standing in for a missing product photo. */
+function GradientTile() {
+  return (
+    <div
+      aria-hidden
+      className="aspect-square bg-linear-to-br from-[#FB5012] via-[#D72483] to-[#6D3CE8]"
+    />
+  )
+}
+
 function Stat({ value, label }: { value: React.ReactNode; label: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center py-4">
@@ -36,7 +48,8 @@ export function PostPoster({
   const location = [business.mainAddress?.city, business.mainAddress?.state]
     .filter(Boolean)
     .join(', ')
-  const photos = products.filter((product) => product.imageUrl).slice(0, 3)
+  const photos = products.filter((product) => product.imageUrl).slice(0, PHOTO_SLOTS)
+  const fillers = Array.from({ length: PHOTO_SLOTS - photos.length }, (_, index) => index)
   const tier = business.verificationLevel
 
   return (
@@ -71,21 +84,22 @@ export function PostPoster({
           </span>
           <ChevronRight size={18} className="text-[#9CA3AF]" />
         </Link>
-        {photos.length > 0 && (
-          <div className="grid grid-cols-3 gap-0.5">
-            {photos.map((product) => (
-              <div key={product._id} className="relative aspect-square bg-[#F4F6F8]">
-                <Image
-                  src={product.imageUrl as string}
-                  alt={product.name}
-                  fill
-                  sizes="33vw"
-                  className="object-cover"
-                />
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="grid grid-cols-3 gap-0.5">
+          {photos.map((product) => (
+            <div key={product._id} className="relative aspect-square bg-[#F4F6F8]">
+              <Image
+                src={product.imageUrl as string}
+                alt={product.name}
+                fill
+                sizes="33vw"
+                className="object-cover"
+              />
+            </div>
+          ))}
+          {fillers.map((slot) => (
+            <GradientTile key={slot} />
+          ))}
+        </div>
         <div className="flex divide-x divide-[#F1F1F1]">
           <Stat value={compact(business.stats.orderCount)} label="Payments" />
           <Stat

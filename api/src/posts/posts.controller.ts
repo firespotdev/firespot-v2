@@ -20,6 +20,9 @@ import {
   UpdatePostDto,
 } from "./dto/post.dto";
 import { PostsService } from "./posts.service";
+import { PostEngagementService } from "./post-engagement.service";
+import { PostCommentsService } from "./post-comments.service";
+import { CreatePostCommentDto } from "./dto/post-comment.dto";
 
 type AuthenticatedRequest = Request & { user: { userId: string } };
 
@@ -28,7 +31,11 @@ type AuthenticatedRequest = Request & { user: { userId: string } };
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth("JWT-auth")
 export class PostsController {
-  constructor(private readonly postsService: PostsService) {}
+  constructor(
+    private readonly postsService: PostsService,
+    private readonly engagementService: PostEngagementService,
+    private readonly commentsService: PostCommentsService,
+  ) {}
 
   @HttpPost("preview")
   preview(
@@ -46,6 +53,51 @@ export class PostsController {
   @Get()
   listMine(@NestRequest() req: AuthenticatedRequest) {
     return this.postsService.listMine(req.user.userId);
+  }
+
+  /** Save, repost and comment counts, and whether you reposted it. */
+  @Get(":id/engagement")
+  engagement(
+    @NestRequest() req: AuthenticatedRequest,
+    @Param("id") id: string,
+  ) {
+    return this.engagementService.engagement(id, req.user.userId);
+  }
+
+  @HttpPost(":id/repost")
+  repost(@NestRequest() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.engagementService.repost(id, req.user.userId);
+  }
+
+  @Delete(":id/repost")
+  undoRepost(
+    @NestRequest() req: AuthenticatedRequest,
+    @Param("id") id: string,
+  ) {
+    return this.engagementService.undoRepost(id, req.user.userId);
+  }
+
+  @Get(":id/comments")
+  comments(@NestRequest() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.commentsService.list(id, req.user.userId);
+  }
+
+  @HttpPost(":id/comments")
+  addComment(
+    @NestRequest() req: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() dto: CreatePostCommentDto,
+  ) {
+    return this.commentsService.create(id, req.user.userId, dto.text);
+  }
+
+  @Delete(":id/comments/:commentId")
+  deleteComment(
+    @NestRequest() req: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Param("commentId") commentId: string,
+  ) {
+    return this.commentsService.remove(id, commentId, req.user.userId);
   }
 
   @Get(":id")

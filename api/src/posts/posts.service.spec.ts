@@ -25,6 +25,7 @@ describe("PostsService", () => {
   let productModel: any;
   let postModel: any;
   let cloudinaryService: any;
+  let engagementService: any;
   let service: PostsService;
 
   beforeEach(() => {
@@ -64,11 +65,17 @@ describe("PostsService", () => {
       deleteImage: jest.fn().mockResolvedValue(undefined),
     };
 
+    engagementService = {
+      recentRepostTimes: jest.fn().mockResolvedValue([]),
+      removeForPost: jest.fn().mockResolvedValue(undefined),
+    };
+
     service = new PostsService(
       postModel as any,
       productModel as any,
       userModel as any,
       cloudinaryService as any,
+      engagementService as any,
     );
   });
 
@@ -290,6 +297,7 @@ describe("PostsService", () => {
         _id: new Types.ObjectId(postId),
         merchantId: new Types.ObjectId(merchantId),
       });
+      expect(engagementService.removeForPost).toHaveBeenCalledWith(postId);
     });
 
     it("deletes the stored image with the post", async () => {
@@ -421,6 +429,46 @@ describe("PostsService", () => {
       expect(postModel.find).toHaveBeenCalledWith({ status: "PUBLISHED" });
       expect(feedResult.data).toHaveLength(1);
       expect(feedResult.data[0].status).toBe("PUBLISHED");
+    });
+
+    it("lifts a reposted post above newer posts in Latest", async () => {
+      const older = {
+        _id: new Types.ObjectId(),
+        sourceUrl: "https://www.instagram.com/p/OLD/",
+        platform: "instagram" as const,
+        status: "PUBLISHED" as const,
+        productIds: [],
+        publishedAt: new Date("2026-12-01T10:00:00Z"),
+      };
+      const newer = {
+        ...older,
+        _id: new Types.ObjectId(),
+        sourceUrl: "https://www.instagram.com/p/NEW/",
+        publishedAt: new Date("2026-12-05T10:00:00Z"),
+      };
+      postModel.find.mockReturnValue({
+        sort: jest.fn().mockReturnValue({
+          limit: jest.fn().mockReturnValue({
+            populate: jest.fn().mockReturnValue({
+              populate: jest.fn().mockReturnValue({
+                lean: jest.fn().mockReturnValue({
+                  exec: jest.fn().mockResolvedValue([newer, older]),
+                }),
+              }),
+            }),
+          }),
+        }),
+      });
+      engagementService.recentRepostTimes.mockResolvedValue([
+        { postId: older._id, lastRepostAt: new Date("2026-12-08T10:00:00Z") },
+      ]);
+
+      const feedResult = await service.feed();
+
+      expect(feedResult.data.map((post) => String(post._id))).toEqual([
+        String(older._id),
+        String(newer._id),
+      ]);
     });
 
     it("returns only open merchants near the supplied customer location", async () => {

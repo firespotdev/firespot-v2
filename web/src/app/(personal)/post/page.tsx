@@ -2,17 +2,18 @@
 
 import { Suspense, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { ArrowLeft, Bookmark, MoreHorizontal, ShoppingBag } from 'lucide-react'
-import { LoaderCircle, showNotificationToast } from '@/components/ui'
+import { MoreHorizontal } from 'lucide-react'
+import { BackButton, Button, LoaderCircle, showNotificationToast } from '@/components/ui'
 import { useSafeBack } from '@/hooks/use-safe-back'
 import { OrderPill } from '@/components/personal/post/order-pill'
 import { PostMedia } from '@/components/personal/post/post-media'
 import { PostItems } from '@/components/personal/post/post-items'
 import { PostPoster } from '@/components/personal/post/post-poster'
 import { PostExplore } from '@/components/personal/post/post-explore'
+import { PostActionBar } from '@/components/personal/post/post-action-bar'
+import { PostComments } from '@/components/personal/post/post-comments'
 import { PostViewer } from '@/components/personal/post/post-viewer'
 import { usePostOrder } from '@/components/personal/post/use-post-order'
-import { useSavedPostToggle } from '@/components/saved/use-saved-toggles'
 import { useBusinessProfile } from '@/services/business-profile'
 import { usePostsFeed, usePublicPost } from '@/services/posts'
 import { usePublicCatalogue } from '@/services/products/hooks'
@@ -45,7 +46,6 @@ function PostPageContent() {
   const profileQuery = useBusinessProfile(merchantId)
   const catalogueQuery = usePublicCatalogue(merchantId)
   const feedQuery = usePostsFeed({ mode: 'latest' })
-  const savedPosts = useSavedPostToggle()
 
   const business = profileQuery.data
   const catalogue = useMemo(
@@ -67,7 +67,6 @@ function PostPageContent() {
   )
 
   const order = usePostOrder(merchantId, business?.serialNumber)
-  const isSaved = savedPosts.isSaved(postId)
 
   if (postQuery.isLoading) {
     return (
@@ -84,13 +83,13 @@ function PostPageContent() {
         <p className="mt-1 text-sm font-medium text-[#00000080]">
           This post may have been removed.
         </p>
-        <button
+        <Button
           type="button"
           onClick={goBack}
-          className="mt-6 h-11 rounded-full bg-black px-6 text-sm font-bold text-white"
+          className="mt-6 h-11 w-auto px-6 text-sm"
         >
           Go back
-        </button>
+        </Button>
       </div>
     )
   }
@@ -98,23 +97,23 @@ function PostPageContent() {
   return (
     <div className="mx-auto min-h-dvh max-w-125 bg-white font-satoshi">
       <header className="sticky top-0 z-40 flex h-16 items-center justify-between bg-white px-4">
-        <button
-          type="button"
+        <BackButton
           onClick={goBack}
-          aria-label="Go back"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-black active:bg-gray-100"
-        >
-          <ArrowLeft size={24} />
-        </button>
+          label="Go back"
+          iconSize={24}
+          className="h-10 w-10 rounded-full active:bg-gray-100"
+        />
         <OrderPill itemCount={order.itemCount} onView={order.openOrder} />
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-lg"
           onClick={() => void sharePost(post.merchant?.businessName || 'Firespot post')}
           aria-label="Share post"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-black active:bg-gray-100"
+          className="text-black hover:bg-transparent hover:text-black active:bg-gray-100"
         >
-          <MoreHorizontal size={24} />
-        </button>
+          <MoreHorizontal size={24} className="size-6" />
+        </Button>
       </header>
 
       <main className="px-4 pb-28">
@@ -142,31 +141,16 @@ function PostPageContent() {
 
         {business && <PostPoster business={business} products={catalogue} />}
 
+        <PostComments postId={postId} />
+
         <PostExplore posts={morePosts} />
       </main>
 
-      <footer className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-125 items-center justify-end gap-6 border-t border-[#F1F1F1] bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <button
-          type="button"
-          onClick={() => savedPosts.toggle(postId)}
-          aria-pressed={isSaved}
-          aria-label={isSaved ? 'Unsave post' : 'Save post'}
-          className="flex h-10 items-center gap-2 text-black"
-        >
-          <Bookmark size={24} strokeWidth={1.8} fill={isSaved ? 'currentColor' : 'none'} />
-          <span className="text-[15px] font-medium">{isSaved ? 'Saved' : 'Save'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={order.openOrder}
-          disabled={order.itemCount === 0}
-          aria-label="View your order"
-          className="flex h-10 items-center gap-2 text-black disabled:opacity-40"
-        >
-          <ShoppingBag size={24} strokeWidth={1.8} />
-          <span className="text-[15px] font-medium">{order.itemCount}</span>
-        </button>
-      </footer>
+      <PostActionBar
+        postId={postId}
+        orderCount={order.itemCount}
+        onViewOrder={order.openOrder}
+      />
 
       {isFullScreen && (
         <PostViewer

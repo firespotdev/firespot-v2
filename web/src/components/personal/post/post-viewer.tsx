@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowLeft, Bookmark } from 'lucide-react'
+import { Bookmark } from 'lucide-react'
+import { BackButton, Button } from '@/components/ui'
 import { MerchantAvatar } from '@/components/layout'
 import { useSavedPostToggle } from '@/components/saved/use-saved-toggles'
 import type { MerchantPost } from '@/services/posts'
@@ -40,15 +41,22 @@ function ViewerSlide({ post }: { post: MerchantPost }) {
             </span>
           </Link>
         )}
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-lg"
           onClick={() => saved.toggle(post._id)}
           aria-pressed={isSaved}
           aria-label={isSaved ? 'Unsave post' : 'Save post'}
-          className="flex h-10 w-10 items-center justify-center"
+          className="text-white hover:bg-transparent hover:text-white"
         >
-          <Bookmark size={28} strokeWidth={1.8} fill={isSaved ? 'white' : 'none'} />
-        </button>
+          <Bookmark
+            size={28}
+            strokeWidth={1.8}
+            fill={isSaved ? 'white' : 'none'}
+            className="size-7"
+          />
+        </Button>
       </div>
 
       <div className="absolute inset-x-4 bottom-8 text-white">
@@ -89,14 +97,13 @@ export function PostViewer({
         ))}
       </div>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-4 py-3">
-        <button
-          type="button"
+        <BackButton
           onClick={onClose}
-          aria-label="Close full screen"
-          className="pointer-events-auto flex h-10 w-10 items-center justify-center text-white"
-        >
-          <ArrowLeft size={24} />
-        </button>
+          label="Close full screen"
+          iconSize={24}
+          iconClassName="text-white"
+          className="pointer-events-auto h-10 w-10"
+        />
         <span className="pointer-events-auto">
           <OrderPill itemCount={itemCount} onView={onViewOrder} />
         </span>

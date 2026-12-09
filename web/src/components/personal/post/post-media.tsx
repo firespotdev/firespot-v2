@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Image from 'next/image'
 import { Maximize2 } from 'lucide-react'
+import { Button } from '@/components/ui'
 import type { MerchantPost, PostPlatform } from '@/services/posts'
 
 export const PLATFORM_LABELS: Record<PostPlatform, string> = {
@@ -65,14 +66,15 @@ export function PostMedia({
       ) : (
         <div className="absolute inset-0 bg-linear-to-br from-[#FB5012] via-[#D72483] to-[#6D3CE8]" />
       )}
-      <button
+      <Button
         type="button"
+        size="icon-lg"
         onClick={onExpand}
         aria-label="View full screen"
-        className="absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm"
+        className="absolute top-3 right-3 bg-black/40 text-white backdrop-blur-sm hover:bg-black/40"
       >
-        <Maximize2 size={18} />
-      </button>
+        <Maximize2 size={18} className="size-4.5" />
+      </Button>
       <div className="absolute bottom-3 left-3">
         <PlatformLink post={post} />
       </div>

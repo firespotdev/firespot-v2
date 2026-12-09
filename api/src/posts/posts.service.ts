@@ -14,6 +14,8 @@ import { User, UserDocument } from "../schemas/user.schema";
 import { CreatePostDto, PostFeedQueryDto, UpdatePostDto } from "./dto/post.dto";
 import { fetchPostMetadata, parseSupportedPostUrl } from "./post-metadata";
 import { CloudinaryService } from "../users/services/cloudinary.service";
+import { PostEngagementService } from "./post-engagement.service";
+import { orderFeedByReposts } from "./post-repost-feed";
 
 const NEARBY_RADIUS_METERS = 25_000;
 const FEED_LIMIT = 50;
@@ -135,6 +137,7 @@ export class PostsService {
     private readonly productModel: Model<ProductDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly cloudinaryService: CloudinaryService,
+    private readonly engagementService: PostEngagementService,
   ) {}
 
   private readonly logger = new Logger(PostsService.name);
@@ -436,6 +439,7 @@ export class PostsService {
       _id: new Types.ObjectId(postId),
       merchantId: new Types.ObjectId(merchantId),
     });
+    await this.engagementService.removeForPost(post._id);
     await this.deleteStoredImage(post.preview?.imagePublicId);
     return { deleted: true };
   }
@@ -521,18 +525,33 @@ export class PostsService {
       };
     }
 
-    const posts = await this.postModel
-      .find({ status: "PUBLISHED" })
-      .sort({ publishedAt: -1, createdAt: -1 })
-      .limit(FEED_LIMIT)
-      .populate("merchantId", "businessName profilePhotoUrl businessImageUrl")
-      .populate("productIds", "name description price imageUrl isArchived")
-      .lean()
-      .exec();
+    const [posts, reposts] = await Promise.all([
+      this.postModel
+        .find({ status: "PUBLISHED" })
+        .sort({ publishedAt: -1, createdAt: -1 })
+        .limit(FEED_LIMIT)
+        .populate("merchantId", "businessName profilePhotoUrl businessImageUrl")
+        .populate("productIds", "name description price imageUrl isArchived")
+        .lean()
+        .exec(),
+      this.engagementService.recentRepostTimes(FEED_LIMIT),
+    ]);
+    // A repost lifts a post to the top, even one older than the newest 50.
+    const loaded = new Set(posts.map((post) => String(post._id)));
+    const olderReposted = await this.findPublishedByIds(
+      reposts
+        .map((repost) => repost.postId)
+        .filter((id) => !loaded.has(String(id))),
+    );
+    const data = orderFeedByReposts(
+      [...posts.map((post) => this.serialize(post)), ...olderReposted],
+      reposts,
+      FEED_LIMIT,
+    );
 
     return {
-      data: posts.map((post) => this.serialize(post)),
-      meta: { limit: FEED_LIMIT, total: posts.length, mode },
+      data,
+      meta: { limit: FEED_LIMIT, total: data.length, mode },
     };
   }
 
