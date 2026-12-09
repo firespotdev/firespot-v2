@@ -723,6 +723,7 @@ describe('SalesService Paystack collection integrity', () => {
           authorizationCode: 'AUTH_TEST123',
           amount: 500000,
           subaccount: 'ACCT_MERCHANT_1',
+          transactionCharge: 2500,
           bearer: 'subaccount',
         }),
       )

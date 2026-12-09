@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { Document, Types } from 'mongoose'
 import { BankAccount, BankAccountSchema } from './bank-account.schema'
 import type { PaystackCollectionChannel } from '../payments/paystack-collection-channels'
+import type { OrderSettings } from '../orders/order-settings'
 
 @Schema({ _id: false })
 export class GeoPoint {
@@ -158,6 +159,10 @@ export class User extends Document {
     homeService?: boolean
     delivery?: boolean
   }
+
+  /** How the shop takes remote orders; see orders/order-settings.ts. */
+  @Prop({ type: Object })
+  orderSettings?: Partial<OrderSettings>
 
   // Primary business address used by shop setup and customer discovery.
   // Billable physical locations are materialised separately as Spot docs.

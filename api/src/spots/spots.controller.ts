@@ -95,6 +95,10 @@ class UpdateSpotDto extends SpotAddressDto {
   @MaxLength(100)
   name?: string
 
+  @IsBoolean()
+  @IsOptional()
+  pickupEnabled?: boolean
+
   @IsString()
   @IsOptional()
   @MaxLength(100)

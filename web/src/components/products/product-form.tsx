@@ -28,6 +28,8 @@ import {
 } from '@/services/products/productsApi'
 import Image from 'next/image'
 import { useDrawerStore } from '@/services/drawer'
+import { useSpots } from '@/services/spots'
+import { ProductStockFields, ProductWeightField } from './product-stock-fields'
 
 const money = (value: number) =>
   new Intl.NumberFormat('en-NG', {
@@ -173,6 +175,17 @@ export function ProductForm({
   )
   const [variantDrafts, setVariantDrafts] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const spotsQuery = useSpots()
+  const activeSpots = (spotsQuery.data ?? []).filter((spot) => spot.isActive)
+  const [weight, setWeight] = useState(
+    product?.weightKg != null ? String(product.weightKg) : '',
+  )
+  // A location the product has no count for starts at 0 and is saved as 0.
+  const [stock, setStock] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      (product?.stock ?? []).map((entry) => [entry.spotId, entry.quantity]),
+    ),
+  )
   const hasCompleteOptionCombination =
     options.length > 0 &&
     options.every(
@@ -294,6 +307,11 @@ export function ProductForm({
     const originalPrice = compareAtPrice.trim()
       ? parseCurrency(compareAtPrice)
       : null
+    const weightKg = weight.trim() ? Number(weight) : null
+    if (weightKg !== null && !(weightKg >= 0 && weightKg <= 1000)) {
+      showNotificationToast({ message: 'Enter a weight up to 1,000 kg.' })
+      return
+    }
     if (originalPrice !== null && originalPrice <= basePrice) {
       showNotificationToast({
         message: 'The original price must be higher than the price.',
@@ -340,6 +358,14 @@ export function ProductForm({
         options: cleanOptions,
         variantPriceOverrides: effectiveOverrides,
         excludedVariantKeys: effectiveExcludedVariantKeys,
+        weightKg,
+        // Only once the shop's locations are known, so no count is lost.
+        stock: spotsQuery.isSuccess
+          ? activeSpots.map((spot) => ({
+              spotId: spot._id,
+              quantity: stock[spot._id] ?? 0,
+            }))
+          : undefined,
       }
       await (product
         ? update.mutateAsync({ id: product._id, payload, image })
@@ -492,25 +518,35 @@ export function ProductForm({
                 </Select>
               )}
             </div>
-            <div>
-              <Label>Price</Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-[16px]">
-                  ₦
-                </span>
-                <Input
-                  ref={priceInputRef}
-                  value={price}
-                  onFocus={() => setPrice('')}
-                  onBlur={() => setPrice(money(parseCurrency(price)))}
-                  onChange={(event) => updatePrice(event.currentTarget)}
-                  onKeyDown={handlePriceKeyDown}
-                  placeholder="0.00"
-                  inputMode="decimal"
-                  className="pl-9 text-[16px]"
-                />
+            <div className="flex gap-3">
+              <div className="min-w-0 flex-1">
+                <Label>Price</Label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-[16px]">
+                    ₦
+                  </span>
+                  <Input
+                    ref={priceInputRef}
+                    value={price}
+                    onFocus={() => setPrice('')}
+                    onBlur={() => setPrice(money(parseCurrency(price)))}
+                    onChange={(event) => updatePrice(event.currentTarget)}
+                    onKeyDown={handlePriceKeyDown}
+                    placeholder="0.00"
+                    inputMode="decimal"
+                    className="pl-9 text-[16px]"
+                  />
+                </div>
               </div>
+              <ProductWeightField value={weight} onChange={setWeight} />
             </div>
+            <ProductStockFields
+              spots={activeSpots}
+              stock={stock}
+              onChange={(spotId, quantity) =>
+                setStock((current) => ({ ...current, [spotId]: quantity }))
+              }
+            />
             <div>
               <Label>Original price (optional)</Label>
               <div className="relative">

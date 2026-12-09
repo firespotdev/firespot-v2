@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from '@bprogress/next/app'
 import { StorefrontIcon } from '@phosphor-icons/react'
 import { ChevronRight, Plus } from 'lucide-react'
 import {
@@ -9,11 +8,10 @@ import {
   BackButton,
   Button,
   LoaderCircle,
-  showNotificationToast,
 } from '@/components/ui'
+import { useAddSpot } from '@/components/spots/use-add-spot'
 import { useSetupStepBack } from '@/hooks/use-setup-step-back'
 import { useDrawerStore } from '@/services/drawer'
-import { usePlanCatalog } from '@/services/merchant-plans'
 import { useSpots, type Spot } from '@/services/spots/spots-api'
 
 const countLabel = (count: number) =>
@@ -45,33 +43,14 @@ function AddSpotIcon() {
 
 /** Setup → Add shop locations: the merchant's spots and a way to add more. */
 export default function LocationsSettingsPage() {
-  const router = useRouter()
   const handleBack = useSetupStepBack()
   const openDrawer = useDrawerStore((state) => state.openDrawer)
   const { data, isLoading } = useSpots()
-  const { data: catalog } = usePlanCatalog()
   const spots = (data ?? []).filter((spot) => spot.isActive)
+  const addSpot = useAddSpot(spots.length)
 
   const openSpot = (spot: Spot) =>
     openDrawer({ type: 'spot-form', props: { spot } })
-
-  // The first spot is free; each extra one needs Pro Max and its own charge.
-  const addSpot = () => {
-    if (spots.length === 0) {
-      openDrawer({ type: 'spot-form' })
-      return
-    }
-    if (catalog?.current.effectiveTier !== 'PROMAX') {
-      showNotificationToast({ message: 'Extra spots need Firespot Pro Max.' })
-      router.push('/plans?tier=PROMAX')
-      return
-    }
-    const proMax = catalog.plans.find((plan) => plan.tier === 'PROMAX')
-    openDrawer({
-      type: 'spot-form',
-      props: { monthlyCharge: proMax?.price },
-    })
-  }
 
   return (
     <div className="min-h-dvh bg-linear-to-br from-[#ffffff] to-[#f4f6f8]">

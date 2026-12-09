@@ -3,10 +3,12 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsInt,
   IsMongoId,
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -56,6 +58,17 @@ const parseMultipartArray = <T>(value: unknown, dto: new () => T): unknown => {
   const parsed = typeof value === "string" ? JSON.parse(value) : value;
   return Array.isArray(parsed) ? plainToInstance(dto, parsed) : parsed;
 };
+
+export class ProductStockDto {
+  @IsMongoId()
+  spotId: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  quantity: number;
+}
 
 export class CreateProductDto {
   @IsString()
@@ -112,6 +125,26 @@ export class CreateProductDto {
   )
   @IsString({ each: true })
   excludedVariantKeys?: string[];
+
+  // Multipart forms send "" to clear the weight; null clears it in JSON.
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === "" || value === null || value === undefined
+      ? null
+      : Number(value),
+  )
+  @IsNumber()
+  @Min(0)
+  @Max(1000)
+  weightKg?: number | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @Transform(({ value }) => parseMultipartArray(value, ProductStockDto))
+  @ValidateNested({ each: true })
+  @Type(() => ProductStockDto)
+  stock?: ProductStockDto[];
 }
 
 export class UpdateProductDto extends PartialType(CreateProductDto) {}

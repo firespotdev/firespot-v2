@@ -24,6 +24,8 @@ export interface Spot extends SpotAddress {
   location?: string
   isActive: boolean
   isPrimary: boolean
+  /** Customers can collect orders here; on unless turned off. */
+  pickupEnabled?: boolean
   billingStatus:
     'pending' | 'active' | 'cancellation_pending' | 'cancelled' | 'failed'
   billingRequestKey?: string
@@ -32,6 +34,7 @@ export interface Spot extends SpotAddress {
 
 export interface SpotPayload extends SpotAddress {
   name: string
+  pickupEnabled?: boolean
 }
 
 export interface CreateSpotPayload extends SpotPayload {

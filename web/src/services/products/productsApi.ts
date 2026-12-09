@@ -31,8 +31,17 @@ export interface Product {
   variantPriceOverrides: VariantPriceOverride[]
   excludedVariantKeys: string[]
   variants: ProductVariant[]
+  /** Kilograms, for couriers. */
+  weightKg?: number | null
+  /** How many are available at each spot; a missing spot isn't set yet. */
+  stock?: ProductStock[]
   createdAt: string
   updatedAt: string
+}
+
+export interface ProductStock {
+  spotId: string
+  quantity: number
 }
 
 export interface CreateProductPayload {
@@ -46,6 +55,9 @@ export interface CreateProductPayload {
   variantPriceOverrides?: VariantPriceOverride[]
   excludedVariantKeys?: string[]
   imageUrl?: string
+  /** null clears the weight. */
+  weightKg?: number | null
+  stock?: ProductStock[]
 }
 
 /** Buyers are named "First L." by the API; full names never reach the client. */
@@ -78,6 +90,8 @@ const productFormData = (payload: CreateProductPayload, image: File) => {
   if (payload.options?.length) formData.append('options', JSON.stringify(payload.options))
   if (payload.variantPriceOverrides?.length) formData.append('variantPriceOverrides', JSON.stringify(payload.variantPriceOverrides))
   if (payload.excludedVariantKeys?.length) formData.append('excludedVariantKeys', JSON.stringify(payload.excludedVariantKeys))
+  if (payload.weightKg !== undefined) formData.append('weightKg', payload.weightKg === null ? '' : String(payload.weightKg))
+  if (payload.stock) formData.append('stock', JSON.stringify(payload.stock))
   return formData
 }
 

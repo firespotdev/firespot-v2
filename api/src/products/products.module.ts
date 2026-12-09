@@ -4,6 +4,7 @@ import { Product, ProductSchema } from "../schemas/product.schema";
 import { User, UserSchema } from "../schemas/user.schema";
 import { QRKit, QRKitSchema } from "../schemas/qrkit.schema";
 import { Sale, SaleSchema } from "../schemas/sale.schema";
+import { Spot, SpotSchema } from "../schemas/spot.schema";
 import { Feedback, FeedbackSchema } from "../schemas/feedback.schema";
 import {
   ProductCategory,
@@ -26,6 +27,7 @@ import { ProductBuyersService } from "./product-buyers.service";
       { name: QRKit.name, schema: QRKitSchema },
       { name: Sale.name, schema: SaleSchema },
       { name: Feedback.name, schema: FeedbackSchema },
+      { name: Spot.name, schema: SpotSchema },
     ]),
   ],
   controllers: [ProductsController, PublicProductsController],

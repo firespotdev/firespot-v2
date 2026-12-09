@@ -9,6 +9,7 @@ import {
   Input,
   Label,
   Spinner,
+  Switch,
   showNotificationToast,
 } from '@/components/ui'
 import { SpotAddressFields } from '@/components/spots/spot-address-fields'
@@ -71,6 +72,9 @@ export function SpotFormDrawer({ spot, monthlyCharge, closeDrawer }: Props) {
   const deleteSpot = useDeleteSpot()
   const [name, setName] = useState(spot?.name ?? '')
   const [address, setAddress] = useState<SpotAddress>(() => addressOf(spot))
+  const [pickupEnabled, setPickupEnabled] = useState(
+    spot?.pickupEnabled !== false,
+  )
   // One key per sheet, so a retried add never creates or bills twice.
   const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [confirmCharge, setConfirmCharge] = useState(false)
@@ -85,7 +89,10 @@ export function SpotFormDrawer({ spot, monthlyCharge, closeDrawer }: Props) {
     const payload = { name: name.trim(), ...cleaned(address) }
     try {
       if (spot) {
-        await updateSpot.mutateAsync({ id: spot._id, payload })
+        await updateSpot.mutateAsync({
+          id: spot._id,
+          payload: { ...payload, pickupEnabled },
+        })
       } else {
         await createSpot.mutateAsync({ ...payload, idempotencyKey })
       }
@@ -150,6 +157,24 @@ export function SpotFormDrawer({ spot, monthlyCharge, closeDrawer }: Props) {
         </div>
 
         <SpotAddressFields value={address} onChange={setAddress} />
+
+        {spot && (
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] leading-[19px] font-bold text-[#0F172A]">
+                Pickup
+              </p>
+              <p className="text-[12px] leading-4 font-medium text-[#64748B]">
+                Customers can collect orders here
+              </p>
+            </div>
+            <Switch
+              checked={pickupEnabled}
+              onCheckedChange={setPickupEnabled}
+              aria-label="Pickup"
+            />
+          </div>
+        )}
 
         {spot && !spot.isPrimary && (
           <Button

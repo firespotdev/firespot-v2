@@ -1,6 +1,7 @@
 import {
   calculatePaystackFee,
   calculateFirespotFee,
+  firespotChargeKobo,
   splitBreakdown,
 } from "./fees";
 
@@ -58,12 +59,35 @@ describe("Fee Engine", () => {
       // ₦50,000 * 0.5% = ₦250
       expect(calculateFirespotFee(50000)).toBe(250);
 
-      // ₦200,000 * 0.5% = ₦1,000
-      expect(calculateFirespotFee(200000)).toBe(1000);
+      // ₦80,000 * 0.5% = ₦400
+      expect(calculateFirespotFee(80000)).toBe(400);
+    });
+
+    it("caps the Firespot fee at ₦500 a payment", () => {
+      expect(calculateFirespotFee(100000)).toBe(500);
+      expect(calculateFirespotFee(200000)).toBe(500);
+    });
+  });
+
+  describe("firespotChargeKobo", () => {
+    it("gives Paystack the capped Firespot fee in kobo", () => {
+      expect(firespotChargeKobo(14400)).toBe(7200);
+      expect(firespotChargeKobo(1001)).toBe(501);
+      expect(firespotChargeKobo(500000)).toBe(50000);
+      expect(firespotChargeKobo(0)).toBe(0);
     });
   });
 
   describe("splitBreakdown", () => {
+    it("matches the handover example for ₦14,400", () => {
+      expect(splitBreakdown(14400)).toEqual({
+        gross: 14400,
+        paystackFee: 316,
+        firespotFee: 72,
+        net: 14012,
+      });
+    });
+
     it("prefers Paystack's actual fee over the pricing estimate", () => {
       expect(splitBreakdown(5000, 123.45)).toEqual({
         gross: 5000,
@@ -119,13 +143,13 @@ describe("Fee Engine", () => {
       });
     });
 
-    it("calculates breakdown for ₦200,000 (capped Paystack fee)", () => {
+    it("calculates breakdown for ₦200,000 (both fees capped)", () => {
       const res = splitBreakdown(200000);
       expect(res).toEqual({
         gross: 200000,
         paystackFee: 2000,
-        firespotFee: 1000,
-        net: 197000,
+        firespotFee: 500,
+        net: 197500,
       });
     });
   });

@@ -243,6 +243,44 @@ describe('SpotsService', () => {
     })
   })
 
+  describe('update', () => {
+    const merchantId = '507f1f77bcf86cd799439011'
+    const spotId = '507f1f77bcf86cd799439033'
+
+    function branch(extra: Record<string, unknown> = {}) {
+      const spotDoc = {
+        _id: spotId,
+        merchantId,
+        isPrimary: false,
+        isActive: true,
+        pickupEnabled: true,
+        ...extra,
+        save: jest.fn().mockImplementation(function (this: any) {
+          return Promise.resolve(this)
+        }),
+      }
+      spotModel.findOne.mockReturnValue({
+        exec: jest.fn().mockResolvedValue(spotDoc),
+      })
+      return spotDoc
+    }
+
+    it('turns pickup off for one location', async () => {
+      branch()
+      const saved = await service.update(merchantId, spotId, {
+        pickupEnabled: false,
+      })
+      expect(saved.pickupEnabled).toBe(false)
+    })
+
+    it('keeps pickup as it was when the edit does not mention it', async () => {
+      branch({ pickupEnabled: false })
+      const saved = await service.update(merchantId, spotId, { name: 'Ipaja' })
+      expect(saved.pickupEnabled).toBe(false)
+      expect(saved.name).toBe('Ipaja')
+    })
+  })
+
   describe('deactivate', () => {
     const merchantId = '507f1f77bcf86cd799439011'
     const spotId = '507f1f77bcf86cd799439022'

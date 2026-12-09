@@ -21,7 +21,11 @@ import {
   type SpotAddress,
 } from './spot-address'
 
-type SpotInput = SpotAddress & { name: string; location?: string }
+type SpotInput = SpotAddress & {
+  name: string
+  location?: string
+  pickupEnabled?: boolean
+}
 
 @Injectable()
 export class SpotsService {
@@ -327,6 +331,7 @@ export class SpotsService {
     }
     if (dto.name !== undefined) spot.name = dto.name
     if (dto.location !== undefined) spot.location = dto.location
+    if (dto.pickupEnabled !== undefined) spot.pickupEnabled = dto.pickupEnabled
     applySpotAddress(spot, dto)
     const saved = await spot.save()
     if (saved.isPrimary) {

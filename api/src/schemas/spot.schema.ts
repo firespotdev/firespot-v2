@@ -51,6 +51,10 @@ export class Spot extends Document {
   @Prop({ default: false })
   isPrimary: boolean
 
+  /** Customers can collect orders here. On unless the shop turns it off. */
+  @Prop({ default: true })
+  pickupEnabled: boolean
+
   @Prop({
     enum: ['pending', 'active', 'cancellation_pending', 'cancelled', 'failed'],
     default: 'active',

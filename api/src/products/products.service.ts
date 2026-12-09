@@ -8,6 +8,7 @@ import { Model, Types } from "mongoose";
 import { Product, ProductDocument } from "../schemas/product.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { QRKit, QRKitDocument } from "../schemas/qrkit.schema";
+import { Spot, SpotDocument } from "../schemas/spot.schema";
 import {
   ProductCategory,
   ProductCategoryDocument,
@@ -16,6 +17,7 @@ import { CloudinaryService } from "../users/services/cloudinary.service";
 import {
   CreateCategoriesDto,
   CreateProductDto,
+  ProductStockDto,
   UpdateCategoryDto,
   UpdateProductDto,
 } from "./dto/product.dto";
@@ -42,6 +44,17 @@ interface PublicProductRecord {
   };
 }
 
+type StoredStock =
+  Array<{ spotId: Types.ObjectId; quantity: number }> | undefined;
+
+/** Stock per location with plain string ids, as the apps read it. */
+function serializeStock(stock: StoredStock) {
+  return stock?.map((entry) => ({
+    spotId: String(entry.spotId),
+    quantity: entry.quantity,
+  }));
+}
+
 @Injectable()
 export class ProductsService {
   constructor(
@@ -50,8 +63,42 @@ export class ProductsService {
     private categoryModel: Model<ProductCategoryDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(QRKit.name) private qrKitModel: Model<QRKitDocument>,
+    @InjectModel(Spot.name) private spotModel: Model<SpotDocument>,
     private cloudinaryService: CloudinaryService,
   ) {}
+
+  /**
+   * Checks a stock list names each of the shop's own locations at most once,
+   * and returns it ready to save.
+   */
+  private async stockToSave(
+    merchantId: string,
+    stock: ProductStockDto[] | undefined,
+  ): Promise<Record<string, unknown>> {
+    if (stock === undefined) return {};
+    const ids = stock.map((entry) => entry.spotId);
+    if (new Set(ids).size !== ids.length) {
+      throw new BadRequestException("Each location can only appear once");
+    }
+    const owned = ids.length
+      ? await this.spotModel
+          .find({
+            _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
+            merchantId: this.merchantObjectId(merchantId),
+          })
+          .select("_id")
+          .lean<Array<{ _id: Types.ObjectId }>>()
+      : [];
+    if (owned.length !== ids.length) {
+      throw new BadRequestException("Stock names a location that isn't yours");
+    }
+    return {
+      stock: stock.map((entry) => ({
+        spotId: new Types.ObjectId(entry.spotId),
+        quantity: entry.quantity,
+      })),
+    };
+  }
 
   private merchantObjectId(merchantId: string) {
     return new Types.ObjectId(merchantId);
@@ -185,6 +232,7 @@ export class ProductsService {
     const excludedKeys = new Set<string>(object.excludedVariantKeys || []);
     return {
       ...object,
+      stock: serializeStock(object.stock as StoredStock),
       variants: combinations
         .filter(
           (values) =>
@@ -214,6 +262,7 @@ export class ProductsService {
     this.validateOptions(dto);
     this.assertCompareAtPrice(dto.price, dto.compareAtPrice);
     const categoryId = await this.assertCategory(merchantId, dto.categoryId);
+    const stock = await this.stockToSave(merchantId, dto.stock);
     const image = imageFile
       ? await this.cloudinaryService.uploadImage(
           imageFile.buffer,
@@ -222,6 +271,7 @@ export class ProductsService {
       : undefined;
     const product = await this.productModel.create({
       ...dto,
+      ...stock,
       imageUrl: image?.url,
       name: normaliseName(dto.name),
       description: dto.description?.trim(),
@@ -321,10 +371,15 @@ export class ProductsService {
       .populate("merchantId", "businessName")
       .exec();
     const merchantOf = (product: ProductDocument) =>
-      product.merchantId as unknown as { _id: Types.ObjectId; businessName?: string } | null;
+      product.merchantId as unknown as {
+        _id: Types.ObjectId;
+        businessName?: string;
+      } | null;
     const kits = await this.qrKitModel
       .find({
-        merchantId: { $in: products.map((p) => merchantOf(p)?._id).filter(Boolean) },
+        merchantId: {
+          $in: products.map((p) => merchantOf(p)?._id).filter(Boolean),
+        },
         activationStatus: "activated",
       })
       .select("merchantId serialNumber isDigital createdAt")
@@ -338,12 +393,15 @@ export class ProductsService {
         serialByMerchant.set(merchantId, kit.serialNumber);
       }
     }
-    const byId = new Map(products.map((product) => [String(product._id), product]));
+    const byId = new Map(
+      products.map((product) => [String(product._id), product]),
+    );
 
     return ids.flatMap((id) => {
       const product = byId.get(String(id));
       const merchant = product && merchantOf(product);
-      const serialNumber = merchant && serialByMerchant.get(String(merchant._id));
+      const serialNumber =
+        merchant && serialByMerchant.get(String(merchant._id));
       if (!product || !merchant || !serialNumber) return [];
       return [
         {
@@ -503,13 +561,18 @@ export class ProductsService {
     this.validateOptions(dto);
     const discountClear = await this.discountUpdate(id, merchantId, dto);
     const categoryId = await this.assertCategory(merchantId, dto.categoryId);
+    const stock = await this.stockToSave(merchantId, dto.stock);
     const image = imageFile
       ? await this.cloudinaryService.uploadImage(
           imageFile.buffer,
           "firespot/products",
         )
       : undefined;
-    const data: Record<string, unknown> = { ...dto, ...discountClear };
+    const data: Record<string, unknown> = {
+      ...dto,
+      ...discountClear,
+      ...stock,
+    };
     if (image) data.imageUrl = image.url;
     if (dto.name) data.name = normaliseName(dto.name);
     if (dto.description !== undefined)

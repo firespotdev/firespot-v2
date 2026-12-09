@@ -70,6 +70,7 @@ import { ExpenseReceiptDrawer } from './expense-receipt-drawer'
 import { ExpenseOptionsDrawer } from './expense-options-drawer'
 import { CustomerOptionsDrawer } from './customer-options-drawer'
 import { ChatOptionsDrawer } from './chat-options-drawer'
+import { OrderRulesDrawer } from './order-rules-drawer'
 import { SpotFormDrawer } from './spot-form-drawer'
 import { ExpenseRepaymentDrawer } from './expense-repayment-drawer'
 import { RecordRepaymentDrawer } from './record-repayment-drawer'
@@ -362,6 +363,14 @@ const DRAWER_CONFIG: Record<
     fullScreen: true,
     hideHandle: true,
     direction: 'right',
+  },
+  'order-rules': {
+    title: 'Order rules',
+    Content: OrderRulesDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
   },
   'spot-form': {
     title: 'Add a spot',

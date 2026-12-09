@@ -710,6 +710,7 @@ export class PaystackService {
     reference?: string;
     metadata?: Record<string, any>;
     subaccount?: string;
+    transactionCharge?: number;
     bearer?: "subaccount" | "account";
   }): Promise<{ success: boolean; reference?: string; message?: string }> {
     try {
@@ -722,6 +723,7 @@ export class PaystackService {
           reference: params.reference,
           metadata: params.metadata,
           subaccount: params.subaccount,
+          transaction_charge: params.transactionCharge,
           bearer: params.bearer,
         },
         {

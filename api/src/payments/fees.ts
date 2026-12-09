@@ -3,7 +3,9 @@
  *
  * Fee Structure:
  * - Paystack: 1.5% + ₦100 flat fee. Flat fee waived for transactions < ₦2,500. Cap: ₦2,000.
- * - Firespot: 0.5% (configured as percentage_charge on the subaccount).
+ * - Firespot: 0.5%, capped at ₦500 a payment. Sent to Paystack as each
+ *   transaction's transaction_charge, which overrides the subaccount's
+ *   percentage_charge.
  * - Merchant Net: Gross - Paystack Fee - Firespot Fee.
  *
  * Source: Paystack Nigeria pricing & docs/paystack_rail.md
@@ -14,6 +16,7 @@ export const PAYSTACK_FLAT_FEE = 100;
 export const PAYSTACK_FEE_WAIVER_THRESHOLD = 2500;
 export const PAYSTACK_FEE_CAP = 2000;
 export const FIRESPOT_RATE = 0.005;
+export const FIRESPOT_FEE_CAP = 500;
 
 /**
  * Calculates Paystack's transaction fee in Naira.
@@ -33,11 +36,19 @@ export function calculatePaystackFee(amountNaira: number): number {
 }
 
 /**
- * Calculates Firespot's 0.5% collection fee in Naira.
+ * Calculates Firespot's 0.5% collection fee in Naira, capped at ₦500.
  */
 export function calculateFirespotFee(amountNaira: number): number {
   if (amountNaira <= 0) return 0;
-  return amountNaira * FIRESPOT_RATE;
+  return Math.min(amountNaira * FIRESPOT_RATE, FIRESPOT_FEE_CAP);
+}
+
+/**
+ * Firespot's fee for one payment in kobo, rounded to the nearest kobo, as
+ * Paystack's transaction_charge expects.
+ */
+export function firespotChargeKobo(amountNaira: number): number {
+  return Math.round(calculateFirespotFee(amountNaira) * 100);
 }
 
 export interface SplitBreakdown {

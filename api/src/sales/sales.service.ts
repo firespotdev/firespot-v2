@@ -33,7 +33,7 @@ import {
 import { CustomersService } from '../customers/customers.service'
 import { MerchantReferralsService } from '../merchant-referrals/merchant-referrals.service'
 import { PaystackService } from '../users/services/paystack.service'
-import { splitBreakdown } from '../payments/fees'
+import { firespotChargeKobo, splitBreakdown } from '../payments/fees'
 import { validatePaystackPaidValue } from '../payments/payment-validation'
 import { CreatePaystackCollectSaleDto } from './dto/create-paystack-collect-sale.dto'
 import {
@@ -1385,6 +1385,7 @@ export class SalesService {
         reference: paystackReference,
         callbackUrl,
         subaccount: merchant.paystackSubaccountCode,
+        transactionCharge: firespotChargeKobo(amount),
         bearer: 'subaccount',
         channels: channel ? [channel] : undefined,
         metadata: {
@@ -3869,6 +3870,7 @@ export class SalesService {
         authorizationCode: card.authorizationCode,
         reference: paystackReference,
         subaccount: merchant.paystackSubaccountCode,
+        transactionCharge: firespotChargeKobo(amount),
         bearer: 'subaccount',
         metadata: {
           merchantId,

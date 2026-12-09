@@ -82,6 +82,7 @@ export type DrawerContentType =
   | 'customer-options'
   | 'chat-options'
   | 'spot-form'
+  | 'order-rules'
   | 'expense-repayment'
 
 export type DrawerDirection = 'left' | 'right' | 'top' | 'bottom'

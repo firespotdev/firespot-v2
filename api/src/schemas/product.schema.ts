@@ -64,6 +64,26 @@ export class Product extends Document {
     price?: number;
   }>;
 
+  /** Weight in kg, needed before courier delivery can be offered. */
+  @Prop({ type: Number, min: 0 })
+  weightKg?: number | null;
+
+  /**
+   * How many are available at each of the shop's locations (spots). A
+   * location with no entry hasn't had its stock set yet.
+   */
+  @Prop({
+    type: [
+      {
+        spotId: { type: Types.ObjectId, ref: "Spot", required: true },
+        quantity: { type: Number, required: true, min: 0 },
+        _id: false,
+      },
+    ],
+    default: undefined,
+  })
+  stock?: Array<{ spotId: Types.ObjectId; quantity: number }>;
+
   createdAt?: Date;
   updatedAt?: Date;
 }
