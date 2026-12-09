@@ -29,6 +29,8 @@ export interface ChatCounterpart {
   verificationLevel?: "PRO" | "PROMAX" | null;
   /** Customers only: shown to the shop and used by its search. */
   phoneNumber?: string;
+  /** Customers only: the shop's own record of them, for View profile. */
+  profileId?: string;
 }
 
 /** A shop as its customers see it in chats. */
@@ -45,12 +47,13 @@ export function describeShop(shop: ShopRecord): ChatCounterpart {
 /** A customer as a shop sees them: by the name the shop saved, if any. */
 export function describeCustomer(
   customer: CustomerRecord,
-  savedName?: string,
+  saved?: { _id: Types.ObjectId; name: string },
 ): ChatCounterpart {
   return {
     id: String(customer._id),
+    profileId: saved ? String(saved._id) : undefined,
     name:
-      savedName ||
+      saved?.name ||
       customer.fullName ||
       customer.fullPhoneNumber ||
       "Firespot customer",

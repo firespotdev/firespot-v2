@@ -1,14 +1,8 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import {
-  ArrowUpIcon,
-  CameraIcon,
-  FileIcon,
-  ImageSquareIcon,
-  MapPinAreaIcon,
-  PlusIcon,
-} from '@phosphor-icons/react'
+import { ArrowUpIcon, PlusIcon } from '@phosphor-icons/react'
+import { Camera, Document, Map as MapIcon, PictureFrame } from 'iconsax-reactjs'
 import { Button, Input, Spinner, showNotificationToast } from '@/components/ui'
 import {
   DropdownMenu,
@@ -28,10 +22,10 @@ const FILE_TYPES =
   '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,application/pdf,text/plain,text/csv'
 
 const MENU = [
-  { label: 'Photos', Icon: ImageSquareIcon },
-  { label: 'Camera', Icon: CameraIcon },
-  { label: 'Location', Icon: MapPinAreaIcon },
-  { label: 'Files', Icon: FileIcon },
+  { label: 'Photos', Icon: PictureFrame },
+  { label: 'Camera', Icon: Camera },
+  { label: 'Location', Icon: MapIcon },
+  { label: 'Files', Icon: Document },
 ] as const
 
 type MenuOption = (typeof MENU)[number]['label']
@@ -112,61 +106,62 @@ export function ChatComposer({ chatId }: { chatId: string }) {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="mx-3 mb-[max(0.625rem,env(safe-area-inset-bottom))] flex h-10 items-center gap-1 rounded-full bg-white pr-[5px] pl-2 shadow-[0px_4px_16px_0px_#0000000F]"
-    >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={busy}
-            aria-label="Send a photo, location or file"
-            className="size-7 text-black hover:bg-transparent hover:text-black"
-          >
-            {upload.isPending || locating ? <Spinner /> : <PlusIcon size={20} className="size-5" />}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          side="top"
-          align="start"
-          sideOffset={9}
-          alignOffset={-8}
-          className="w-[163px] min-w-0 rounded-[16px] border-[#F1F1F1] bg-white p-1.5 shadow-[0px_8px_24px_0px_#00000014]"
-        >
-          {MENU.map(({ label, Icon }) => (
-            <DropdownMenuItem
-              key={label}
-              onSelect={() => pick(label)}
-              className="h-10 gap-2 rounded-[10px] px-2 text-[16px] text-black focus:bg-[#F1F2F4] [&_svg:not([class*='text-'])]:text-black"
+    <form onSubmit={handleSubmit} className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="flex h-9 items-center gap-1 rounded-[20px] border-2 border-white bg-white p-0.5 shadow-[0px_4px_8px_0px_#0000000A]">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={busy}
+              aria-label="Send a photo, location or file"
+              className="size-7 rounded-full text-black hover:bg-transparent hover:text-black"
             >
-              <Icon size={20} className="size-5" />
-              {label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+              {upload.isPending || locating ? <Spinner /> : <PlusIcon size={20} className="size-5" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="top"
+            align="start"
+            sideOffset={16}
+            alignOffset={-4}
+            className="flex w-40 min-w-0 flex-col gap-1 rounded-[12px] border-2 border-white bg-white p-0.5 shadow-[0px_4px_8px_0px_#0000000A]"
+          >
+            {MENU.map(({ label, Icon }) => (
+              <DropdownMenuItem
+                key={label}
+                onSelect={() => pick(label)}
+                className="h-9 gap-1 rounded-[8px] p-1 text-[16px] leading-6 font-medium text-black focus:bg-[#F3F4F6] focus:text-black"
+              >
+                <span className="flex size-7 items-center justify-center">
+                  <Icon size={20} color="#000000" variant="Linear" />
+                </span>
+                {label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-      <Input
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        maxLength={CHAT_MESSAGE_MAX}
-        placeholder="Send a message"
-        aria-label="Send a message"
-        className="h-10 flex-1 border-0 bg-transparent px-1 text-[16px] shadow-none placeholder:text-[#9CA3AF] focus-visible:ring-0 md:text-[16px]"
-      />
+        <Input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={CHAT_MESSAGE_MAX}
+          placeholder="Send a message"
+          aria-label="Send a message"
+          className="h-7 flex-1 border-0 bg-transparent px-0 text-[16px] leading-6 font-medium shadow-none placeholder:text-black/40 focus-visible:ring-0 md:text-[16px]"
+        />
 
-      <Button
-        type="submit"
-        size="icon-sm"
-        disabled={!trimmed || send.isPending}
-        aria-label="Send"
-        className="size-[30px] bg-[#38B6FF] text-white hover:bg-[#38B6FF] disabled:opacity-100"
-      >
-        {send.isPending ? <Spinner /> : <ArrowUpIcon size={16} weight="bold" className="size-4" />}
-      </Button>
+        <Button
+          type="submit"
+          size="icon-sm"
+          disabled={!trimmed || send.isPending}
+          aria-label="Send"
+          className="size-7 rounded-full bg-[#26B2FF] text-white shadow-[0px_4px_8px_0px_#0000000A] hover:bg-[#26B2FF] disabled:opacity-100"
+        >
+          {send.isPending ? <Spinner /> : <ArrowUpIcon size={16} weight="bold" className="size-4" />}
+        </Button>
+      </div>
 
       {/* The menu opens these pickers; they're never shown. */}
       <Input ref={photosRef} type="file" accept="image/*" multiple hidden onChange={handleFiles} />

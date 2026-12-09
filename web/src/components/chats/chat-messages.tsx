@@ -95,7 +95,7 @@ export function ChatMessages({
     <div
       ref={scrollRef}
       onScroll={handleScroll}
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-4"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-2"
     >
       <div ref={topRef} aria-hidden className="h-px" />
       {loadingOlder && (
@@ -117,7 +117,7 @@ export function ChatMessages({
           return (
             <Fragment key={message._id}>
               {newDay && (
-                <p className="pt-3 pb-4 text-center text-[12px] font-bold tracking-[1px] text-[#9CA3AF] uppercase">
+                <p className="py-6 text-center text-[10px] leading-[14px] font-bold tracking-[1px] text-[#9CA3AF] uppercase">
                   {dayLabel(message.createdAt)}
                 </p>
               )}

@@ -25,33 +25,33 @@ export function ChatListScreen({
   const { data: chats, isLoading, isError } = useChats(side, query)
 
   return (
-    <div className="min-h-dvh bg-linear-to-b from-white to-[#F4F6F8] font-satoshi">
+    <div className="min-h-dvh bg-linear-to-b from-white to-[#F2F4F6] font-satoshi">
       <div className="mx-auto flex min-h-dvh max-w-125 flex-col pb-24">
         <PageHeader
           title=""
           logoSrc={logoSrc}
-          className="bg-transparent"
+          className="bg-white"
           rightSlot={<span className="h-9 w-9" aria-hidden />}
         />
-        <h1 className="px-3 pt-0.5 text-[32px] leading-tight font-bold text-black">Chats</h1>
+        <div className="flex flex-col gap-3 px-3">
+          <h1 className="text-[32px] leading-9 font-bold tracking-[-0.4px] text-black">Chats</h1>
 
-        <div className="relative mx-3 mt-3">
-          <MagnifyingGlassIcon
-            size={16}
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#8E8E93]"
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name or phone number"
-            aria-label="Search chats"
-            className="h-[37px] rounded-full border-[#E5E7EB] bg-[#EFF0F2] pl-9 text-[15px] shadow-none placeholder:text-[#8E8E93] md:text-[15px]"
-          />
-        </div>
-
-        <div className="mt-2.5 flex flex-1 flex-col">
+          <div className="relative">
+            <MagnifyingGlassIcon
+              size={16}
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-black/20"
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search name or phone number"
+              aria-label="Search chats"
+              className="h-9 rounded-[20px] border-[#E5E7EB] bg-[#E6E8EB]/60 pr-3 pl-[34px] text-[14px] font-medium tracking-[-0.2px] shadow-none placeholder:text-black/40 md:text-[14px]"
+            />
+          </div>
+          <div className="flex flex-1 flex-col gap-1">
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center">
               <LoaderCircle innerBg="#F9FAFB" />
@@ -79,6 +79,7 @@ export function ChatListScreen({
                 : 'No chats yet. When customers message your shop, they show up here.'}
             </p>
           )}
+          </div>
         </div>
       </div>
     </div>

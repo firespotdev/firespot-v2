@@ -19,6 +19,7 @@ const customerId = new Types.ObjectId();
 const merchantId = new Types.ObjectId();
 const strangerId = new Types.ObjectId();
 const conversationId = new Types.ObjectId();
+const savedRecordId = new Types.ObjectId();
 
 const conversation = (overrides: Record<string, unknown> = {}) => ({
   _id: conversationId,
@@ -350,14 +351,20 @@ describe("ChatsService list", () => {
     const { service, conversationModel, merchantCustomerModel } =
       setup(withLast);
     merchantCustomerModel.find.mockReturnValue(
-      queryOf([{ userId: customerId, name: "Marcus (regular)" }]),
+      queryOf([
+        { _id: savedRecordId, userId: customerId, name: "Marcus (regular)" },
+      ]),
     );
     const [item] = await service.list(String(merchantId), "shop");
     expect(conversationModel.find).toHaveBeenCalledWith(
       expect.objectContaining({ merchantArchivedAt: null }),
     );
     expect(item).toMatchObject({
-      counterpart: { name: "Marcus (regular)", phoneNumber: "+2349039236809" },
+      counterpart: {
+        name: "Marcus (regular)",
+        phoneNumber: "+2349039236809",
+        profileId: String(savedRecordId),
+      },
       unread: 1,
     });
   });

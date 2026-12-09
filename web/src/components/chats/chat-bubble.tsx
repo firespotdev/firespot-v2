@@ -4,7 +4,9 @@ import { cn } from '@/lib/utils'
 import type { ChatMessage } from '@/services/chats'
 import { fileSize } from './chat-time'
 
-const BUBBLE = 'max-w-[80%] rounded-[18px] px-4 py-[7px] text-[16px] leading-[22px] break-words whitespace-pre-line'
+const BUBBLE = 'max-w-[80%] rounded-[20px] px-4 py-1.5 text-[16px] leading-6 font-medium break-words whitespace-pre-line'
+const MINE = 'self-end bg-[#26B2FF] text-white'
+const THEIRS = 'self-start bg-[#E5E7EB] text-black'
 
 function PostCard({ post }: { post: NonNullable<ChatMessage['post']> }) {
   return (
@@ -47,7 +49,7 @@ function AttachmentCard({
       className={cn(
         BUBBLE,
         'flex items-center gap-3',
-        mine ? 'self-end bg-[#38B6FF] text-white' : 'self-start bg-[#E9EAEE] text-black',
+        mine ? MINE : THEIRS,
       )}
     >
       <span
@@ -76,7 +78,7 @@ export function ChatBubble({ message, mine }: { message: ChatMessage; mine: bool
         href={message.attachment.url}
         target="_blank"
         rel="noopener noreferrer"
-        className={cn('max-w-[70%] overflow-hidden rounded-[20px] bg-[#E9EAEE]', mine ? 'self-end' : 'self-start')}
+        className={cn('max-w-[70%] overflow-hidden rounded-[20px] bg-[#E5E7EB]', mine ? 'self-end' : 'self-start')}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -118,7 +120,7 @@ export function ChatBubble({ message, mine }: { message: ChatMessage; mine: bool
     <div
       className={cn(
         BUBBLE,
-        mine ? 'self-end bg-[#38B6FF] text-white' : 'self-start bg-[#E9EAEE] text-black',
+        mine ? MINE : THEIRS,
       )}
     >
       {message.post && <PostCard post={message.post} />}

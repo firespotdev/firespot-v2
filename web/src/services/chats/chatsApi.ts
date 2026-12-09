@@ -12,6 +12,8 @@ export interface ChatCounterpart {
   imageUrl?: string
   verificationLevel?: 'PRO' | 'PROMAX' | null
   phoneNumber?: string
+  /** Shop side only: the shop's own customer record, for View profile. */
+  profileId?: string
 }
 
 export interface ChatListItem {

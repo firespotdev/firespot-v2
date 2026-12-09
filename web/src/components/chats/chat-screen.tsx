@@ -11,6 +11,7 @@ import { ChatAvatar } from './chat-avatar'
 import { ChatComposer } from './chat-composer'
 import { ChatIntro } from './chat-intro'
 import { ChatMessages } from './chat-messages'
+import { cn } from '@/lib/utils'
 import { useChatShopOptions } from './use-chat-shop-options'
 
 /** One conversation, from either side. Only the shop gets the ⋯ menu. */
@@ -58,13 +59,22 @@ export function ChatScreen({ side, basePath }: { side: ChatSide; basePath: strin
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-linear-to-b from-white to-[#F4F6F8] font-satoshi">
+    <div className="flex h-dvh flex-col bg-linear-to-b from-white to-[#F2F4F6] font-satoshi">
       <div className="mx-auto flex min-h-0 w-full max-w-125 flex-1 flex-col">
-        <header className="flex h-13 items-center gap-2 px-3">
-          <BackButton onClick={() => router.push(basePath)} />
-          <ChatAvatar imageUrl={chat.counterpart.imageUrl} name={chat.counterpart.name} size={30} className="ml-1" />
-          <span className="flex min-w-0 flex-1 items-center gap-1">
-            <span className="truncate text-[16px] font-bold text-black">{chat.counterpart.name}</span>
+        <header className="flex h-13 items-center gap-2 bg-white px-3">
+          <BackButton onClick={() => router.push(basePath)} iconSize={24} className="size-8 min-h-8 min-w-8" />
+          <ChatAvatar imageUrl={chat.counterpart.imageUrl} name={chat.counterpart.name} size={28} />
+          <span className="ml-0.5 flex min-w-0 flex-1 items-center gap-0.5">
+            <span
+              className={cn(
+                'truncate',
+                isShop
+                  ? 'text-[14px] leading-[18px] font-bold text-[#111827]'
+                  : 'font-sofia-pro text-[15px] leading-4 font-semibold tracking-[-0.4px] text-black',
+              )}
+            >
+              {chat.counterpart.name}
+            </span>
             <VerifiedBadge level={chat.counterpart.verificationLevel} className="[&_svg]:h-4 [&_svg]:w-4" />
           </span>
           {isShop && (
@@ -75,7 +85,7 @@ export function ChatScreen({ side, basePath }: { side: ChatSide; basePath: strin
               onClick={options.open}
               className="text-black hover:bg-transparent hover:text-black"
             >
-              <DotsThreeIcon size={26} weight="bold" className="size-6.5" />
+              <DotsThreeIcon size={20} weight="bold" className="size-5" />
             </Button>
           )}
         </header>

@@ -411,19 +411,21 @@ export class ChatsService {
           merchantId: conversations[0].merchantId,
           userId: { $in: customerIds },
         })
-        .select("userId name")
-        .lean<Array<{ userId: Types.ObjectId; name: string }>>()
+        .select("_id userId name")
+        .lean<
+          Array<{ _id: Types.ObjectId; userId: Types.ObjectId; name: string }>
+        >()
         .exec(),
     ]);
     const byId = new Map(customers.map((c) => [String(c._id), c]));
-    const savedNames = new Map(saved.map((s) => [String(s.userId), s.name]));
+    const savedRecords = new Map(saved.map((s) => [String(s.userId), s]));
     for (const conversation of conversations) {
       const id = String(conversation.customerId);
       const customer = byId.get(id);
       if (customer) {
         result.set(
           String(conversation._id),
-          describeCustomer(customer, savedNames.get(id)),
+          describeCustomer(customer, savedRecords.get(id)),
         );
       }
     }

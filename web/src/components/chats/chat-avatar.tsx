@@ -1,7 +1,7 @@
 import { MerchantAvatar } from '@/components/layout'
 import { cn } from '@/lib/utils'
 
-/** A shop or customer picture inside the thin grey ring used across chats. */
+/** A picture inside the 2px grey ring used across chats; the ring adds 8px. */
 export function ChatAvatar({
   imageUrl,
   name,
@@ -10,14 +10,13 @@ export function ChatAvatar({
 }: {
   imageUrl?: string
   name: string
-  /** The picture's size; the ring adds 6px. */
   size: number
   className?: string
 }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 rounded-full border-2 border-[#D9DEE6] bg-white p-px',
+        'inline-flex shrink-0 rounded-full border-2 border-[#D1D5DB] p-0.5',
         className,
       )}
     >
