@@ -14,6 +14,7 @@ import { PostActionBar } from '@/components/personal/post/post-action-bar'
 import { PostComments } from '@/components/personal/post/post-comments'
 import { PostViewer } from '@/components/personal/post/post-viewer'
 import { usePostOrder } from '@/components/personal/post/use-post-order'
+import { useAuthStore } from '@/services/auth'
 import { useBusinessProfile } from '@/services/business-profile'
 import { usePostsFeed, usePublicPost } from '@/services/posts'
 import { usePublicCatalogue } from '@/services/products/hooks'
@@ -43,6 +44,7 @@ function PostPageContent() {
   const postQuery = usePublicPost(postId)
   const post = postQuery.data
   const merchantId = post?.merchant?._id
+  const myId = useAuthStore((state) => state.user?.id)
   const profileQuery = useBusinessProfile(merchantId)
   const catalogueQuery = usePublicCatalogue(merchantId)
   const feedQuery = usePostsFeed({ mode: 'latest' })
@@ -150,6 +152,11 @@ function PostPageContent() {
         postId={postId}
         orderCount={order.itemCount}
         onViewOrder={order.openOrder}
+        enquiry={
+          merchantId && merchantId !== myId
+            ? { merchantId, shopName: post.merchant?.businessName || 'the shop' }
+            : undefined
+        }
       />
 
       {isFullScreen && (

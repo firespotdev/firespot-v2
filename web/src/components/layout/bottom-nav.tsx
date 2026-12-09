@@ -7,6 +7,7 @@ import {
   MagnifyingGlassIcon,
   BarcodeIcon,
   ClockCounterClockwiseIcon,
+  ChatsCircleIcon,
 } from '@phosphor-icons/react'
 
 const NAV_ITEMS = [
@@ -24,11 +25,12 @@ const NAV_ITEMS = [
     href: '/activity',
     label: 'History',
   },
+  { key: 'chats', Icon: ChatsCircleIcon, href: '/chats', label: 'Chats' },
 ] as const
 
 // The nav only shows on the pages it can navigate to. The scan target ('/')
 // lives outside the (personal) group, which never renders this nav.
-const VISIBLE_ROUTES = ['/home', '/search', '/activity', '/']
+const VISIBLE_ROUTES = ['/home', '/search', '/activity', '/chats', '/']
 
 type BottomNavVariant = 'light' | 'dark'
 

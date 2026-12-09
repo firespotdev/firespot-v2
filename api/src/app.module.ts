@@ -31,6 +31,7 @@ import { PayoutsModule } from './payouts/payouts.module'
 import { PaymentCasesModule } from './payment-cases/payment-cases.module'
 import { CustomerActionsModule } from './customer-actions/customer-actions.module'
 import { PostsModule } from './posts/posts.module'
+import { ChatsModule } from './chats/chats.module'
 import { ExpensesModule } from './expenses/expenses.module'
 import { SavedModule } from './saved/saved.module'
 
@@ -78,6 +79,7 @@ import { SavedModule } from './saved/saved.module'
     PaymentCasesModule,
     CustomerActionsModule,
     PostsModule,
+    ChatsModule,
     ExpensesModule,
     SavedModule,
   ],

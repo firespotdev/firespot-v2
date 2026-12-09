@@ -34,6 +34,8 @@ const getSharedSocket = () => {
     if (refresh.status === 'expired') useAuthStore.getState().logout();
   });
   sharedSocket.on('connect', () => {
+    // Every signed-in person gets their own channel, e.g. for chat messages.
+    sharedSocket?.emit('join-user-room')
     if (merchantRoomId) {
       sharedSocket?.emit('join-merchant-room', merchantRoomId);
     }
@@ -76,8 +78,9 @@ export const useSocket = () => {
       isConnected: nextSocket.connected,
     });
 
-    if (nextSocket.connected && merchantRoomId) {
-      nextSocket.emit('join-merchant-room', merchantRoomId);
+    if (nextSocket.connected) {
+      nextSocket.emit('join-user-room');
+      if (merchantRoomId) nextSocket.emit('join-merchant-room', merchantRoomId);
     }
 
     return () => {

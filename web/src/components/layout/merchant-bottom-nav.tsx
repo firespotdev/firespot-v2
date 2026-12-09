@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
+  ChatsCircleIcon,
   ClockCounterClockwiseIcon,
   PlusIcon,
   StorefrontIcon,
@@ -27,11 +28,12 @@ const ITEMS: MerchantNavItem[] = [
     href: '/history',
     Icon: ClockCounterClockwiseIcon,
   },
+  { key: 'messages', label: 'Chats', href: '/messages', Icon: ChatsCircleIcon },
 ]
 
-// The nav only shows on the pages it can navigate to. Add Search and Messages
-// here once those destinations exist.
-const VISIBLE_ROUTES = ['/profile', '/']
+// The nav only shows on the pages it can navigate to. Add Search here once
+// that destination exists.
+const VISIBLE_ROUTES = ['/profile', '/messages', '/']
 
 type MerchantBottomNavVariant = 'light' | 'dark'
 

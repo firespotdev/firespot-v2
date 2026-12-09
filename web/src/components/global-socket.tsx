@@ -16,6 +16,7 @@ import { useDrawerStore } from '@/services/drawer'
 import { userApi } from '@/services/users/userApi'
 import { getSaleCustomerPhotoUrl } from '@/lib/utils/sales'
 import { useArchiveSale, useConfirmSale } from '@/services/sales/hooks'
+import { useChatLiveUpdates } from '@/services/chats'
 
 function formatPaymentTime(timestamp?: string | Date): string {
   const date = timestamp ? new Date(timestamp) : new Date()
@@ -33,6 +34,7 @@ function formatPaymentTime(timestamp?: string | Date): string {
 
 export function GlobalSocket() {
   const { socket } = useSocket()
+  useChatLiveUpdates(socket)
   const queryClient = useQueryClient()
   const { isAuthenticated, user } = useAuthStore()
   const authReady = useAuthReady()
@@ -105,6 +107,14 @@ export function GlobalSocket() {
   useEffect(() => {
     const unsubscribe = onForegroundMessage(async (payload) => {
       if (!payload?.notification) return
+      // No pop-up for a chat that's already open; its messages arrive live.
+      if (
+        payload.data?.type === 'chat_message' &&
+        new URLSearchParams(window.location.search).get('chatId') ===
+          payload.data.conversationId
+      ) {
+        return
+      }
       if (payload.data?.type === 'sale.pending') {
         // Foreground pending sales use the same rich eight-second X/checkmark
         // prompt as the socket path. A shared toast id prevents the push and

@@ -11,6 +11,12 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Server, Socket } from 'socket.io';
 
+interface AccessTokenPayload {
+  sub?: string;
+  type?: string;
+  exp: number;
+}
+
 @WebSocketGateway({
   cors: {
     origin: '*',
@@ -48,6 +54,31 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       return { status: 'joined', room: merchantId };
     } catch {
       return { status: 'failed' };
+    }
+  }
+
+  /** Each signed-in person's own channel: chat messages for them arrive here. */
+  @SubscribeMessage("join-user-room")
+  async handleJoinUserRoom(@ConnectedSocket() client: Socket) {
+    const data = client.data as { expiryTimer?: NodeJS.Timeout };
+    try {
+      const token = (client.handshake.auth as { token?: string })?.token ?? "";
+      const payload = await this.jwt.verifyAsync<AccessTokenPayload>(token, {
+        secret: this.config.get<string>("JWT_SECRET"),
+      });
+      if (payload.type !== "access" || !payload.sub) {
+        return { status: "failed" };
+      }
+      const room = `user-${payload.sub}`;
+      await client.join(room);
+      clearTimeout(data.expiryTimer);
+      data.expiryTimer = setTimeout(
+        () => client.disconnect(true),
+        Math.max(0, payload.exp * 1000 - Date.now()),
+      );
+      return { status: "joined", room };
+    } catch {
+      return { status: "failed" };
     }
   }
 

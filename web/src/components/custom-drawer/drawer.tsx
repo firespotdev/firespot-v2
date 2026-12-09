@@ -69,6 +69,7 @@ import { AddSupplierDrawer } from './add-supplier-drawer'
 import { ExpenseReceiptDrawer } from './expense-receipt-drawer'
 import { ExpenseOptionsDrawer } from './expense-options-drawer'
 import { CustomerOptionsDrawer } from './customer-options-drawer'
+import { ChatOptionsDrawer } from './chat-options-drawer'
 import { SpotFormDrawer } from './spot-form-drawer'
 import { ExpenseRepaymentDrawer } from './expense-repayment-drawer'
 import { RecordRepaymentDrawer } from './record-repayment-drawer'
@@ -373,6 +374,13 @@ const DRAWER_CONFIG: Record<
   'customer-options': {
     title: '',
     Content: CustomerOptionsDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+  },
+  'chat-options': {
+    title: '',
+    Content: ChatOptionsDrawer,
     noHeader: true,
     direction: 'bottom',
     dismissible: true,

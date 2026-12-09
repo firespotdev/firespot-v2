@@ -80,6 +80,7 @@ export type DrawerContentType =
   | 'expense-receipt'
   | 'expense-options'
   | 'customer-options'
+  | 'chat-options'
   | 'spot-form'
   | 'expense-repayment'
 

@@ -3,13 +3,13 @@
 import {
   ArrowsClockwiseIcon,
   BookmarkSimpleIcon,
-  ChatsCircleIcon,
   ShoppingBagIcon,
 } from '@phosphor-icons/react'
-import { Button, Input, showNotificationToast } from '@/components/ui'
+import { Button, showNotificationToast } from '@/components/ui'
 import { useSavedPostToggle } from '@/components/saved/use-saved-toggles'
 import { usePostEngagement, useSetReposted } from '@/services/posts'
 import { cn } from '@/lib/utils'
+import { PostEnquiryInput } from './post-enquiry-input'
 
 const compactCount = (value: number) =>
   new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
@@ -54,8 +54,11 @@ export function PostActionBar({
   postId,
   orderCount,
   onViewOrder,
+  enquiry,
 }: {
   postId: string
+  /** The shop to message; left out on the shop's own posts. */
+  enquiry?: { merchantId: string; shopName: string }
   orderCount: number
   onViewOrder: () => void
 }) {
@@ -73,24 +76,11 @@ export function PostActionBar({
 
   return (
     <footer className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-125 items-center gap-4 border-t border-[#F1F1F1] bg-white py-2.5 pr-4 pl-3 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-      <div className="relative min-w-0 flex-1">
-        <ChatsCircleIcon
-          size={20}
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[#8E8E93]"
-        />
-        {/* Enquiries aren't built yet: the field explains that instead of opening the keyboard. */}
-        <Input
-          readOnly
-          placeholder="Make enquiries"
-          aria-label="Make enquiries"
-          onFocus={(event) => {
-            event.currentTarget.blur()
-            showNotificationToast({ message: 'Coming soon' })
-          }}
-          className="h-[37px] cursor-pointer truncate rounded-full border-[#E5E7EB] bg-[#EFF0F2] pr-3 pl-[38px] text-[16px] shadow-none placeholder:font-normal placeholder:text-[#8E8E93] md:text-[16px]"
-        />
-      </div>
+      {enquiry ? (
+        <PostEnquiryInput postId={postId} merchantId={enquiry.merchantId} shopName={enquiry.shopName} />
+      ) : (
+        <div className="flex-1" />
+      )}
 
       <div className="flex shrink-0 items-center gap-4">
         <CountButton
