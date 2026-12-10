@@ -146,6 +146,9 @@ export function toSellerOrder(
         ? order.pinLockedUntil
         : undefined,
     saleId: order.saleId ? String(order.saleId) : undefined,
+    riderLink: order.riderLink
+      ? { phone: order.riderLink.phone, createdAt: order.riderLink.createdAt }
+      : undefined,
   };
 }
 

@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 
+const UNEXPECTED_MESSAGE = 'Something went wrong on our side. Please try again.';
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('HTTP');
@@ -22,15 +24,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
+    // An unexpected error's text can name servers, files or queries: log it,
+    // and tell the client only that something went wrong.
     const exceptionResponse =
       exception instanceof HttpException
         ? exception.getResponse()
-        : { message: (exception as Error)?.message || 'Internal server error' };
+        : { statusCode: status, message: UNEXPECTED_MESSAGE };
 
     const message =
-      typeof exceptionResponse === 'object' && exceptionResponse !== null
-        ? (exceptionResponse as any).message || exceptionResponse
-        : exceptionResponse;
+      exception instanceof HttpException
+        ? typeof exceptionResponse === 'object' && exceptionResponse !== null
+          ? (exceptionResponse as any).message || exceptionResponse
+          : exceptionResponse
+        : (exception as Error)?.message || 'Internal server error';
 
     const errorDetails = {
       statusCode: status,

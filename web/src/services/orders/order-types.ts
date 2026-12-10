@@ -92,6 +92,8 @@ export interface ShopOrder extends OrderDetailBase {
   payout: { paystackFee: number; firespotFee: number; net: number }
   customer: { userId?: string; name?: string; phone: string; visits: number }
   pinLockedUntil?: string
+  /** The rider's handover link, once the order went out with a rider. */
+  riderLink?: { phone: string; createdAt: string }
 }
 
 /** An order as the customer sees it. */

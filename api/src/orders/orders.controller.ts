@@ -31,6 +31,7 @@ import {
 import { OrderCancelService } from "./order-cancel.service";
 import { OrderChangeService } from "./order-change.service";
 import { OrderHandoverService } from "./order-handover.service";
+import { OrderRiderLinkService } from "./order-rider-link.service";
 import { OrderSettingsService } from "./order-settings.service";
 import { SellerOrdersService } from "./seller-orders.service";
 
@@ -46,6 +47,7 @@ export class OrdersController {
     private readonly settings: OrderSettingsService,
     private readonly orders: SellerOrdersService,
     private readonly handover: OrderHandoverService,
+    private readonly riderLinks: OrderRiderLinkService,
     private readonly cancels: OrderCancelService,
     private readonly changes: OrderChangeService,
   ) {}
@@ -124,7 +126,13 @@ export class OrdersController {
   @Post(":id/send-out")
   @ApiOperation({ summary: "Send a ready delivery order out" })
   sendOut(@Request() req: AuthedRequest, @Param("id") id: string) {
-    return this.orders.sendOut(req.user.userId, id);
+    return this.riderLinks.sendOut(req.user.userId, id);
+  }
+
+  @Post(":id/rider-link")
+  @ApiOperation({ summary: "The rider's handover link, to share or resend" })
+  riderLink(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.riderLinks.forSeller(req.user.userId, id);
   }
 
   @Post(":id/hand-over")

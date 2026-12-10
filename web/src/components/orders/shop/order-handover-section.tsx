@@ -4,9 +4,19 @@ import Link from 'next/link'
 import { format } from 'date-fns'
 import { BarcodeIcon, CaretRightIcon } from '@phosphor-icons/react'
 import type { ShopOrder } from '@/services/orders'
+import { ShareRiderLink } from './handover/share-rider-link'
 import { BlueIcon, DetailRow, LINK_VALUE_CLASS, OrderSection, PILL_CLASS } from './order-card-parts'
 
 const firstName = (name?: string) => name?.trim().split(/\s+/)[0]
+
+/** +2348023456789 as 0802 345 6789, the way people read it out. */
+const formatPhone = (phone?: string) => {
+  const digits = phone?.replace(/\D/g, '') ?? ''
+  const local = digits.startsWith('234') ? `0${digits.slice(3)}` : digits
+  return local.length === 11
+    ? `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}`
+    : (phone ?? 'your rider')
+}
 
 /** Whether the shop can close this order at the door or counter now. */
 export const canHandOver = (order: ShopOrder) =>
@@ -65,17 +75,27 @@ export function OrderHandoverSection({ order }: { order: ShopOrder }) {
 
   const who = firstName(order.customer.name) ?? 'the customer'
   const byRider = order.fulfilment.deliveredBy === 'rider'
+  const rider = firstName(order.fulfilment.rider?.name)
+  const riderPhone = order.riderLink?.phone ?? order.fulfilment.rider?.phone
   return (
     <OrderSection title="Handover">
-      <HandoverHead
-        title="Scan to hand over"
-        line={`Scan the QR on ${who}’s order`}
-        action={
-          <Link href={`/orders/${order.id}/hand-over`} className={PILL_CLASS}>
-            SCAN
-          </Link>
-        }
-      />
+      {byRider && rider ? (
+        <HandoverHead
+          title={`${rider} scans at the door`}
+          line={`Send the handover link to ${formatPhone(riderPhone)}`}
+          action={<ShareRiderLink order={order} />}
+        />
+      ) : (
+        <HandoverHead
+          title="Scan to hand over"
+          line={`Scan the QR on ${who}’s order`}
+          action={
+            <Link href={`/orders/${order.id}/hand-over`} className={PILL_CLASS}>
+              SCAN
+            </Link>
+          }
+        />
+      )}
       <div className="border-t border-[#F1F1F1] p-3">
         <DetailRow label={byRider ? 'Rider can’t scan?' : 'No QR?'}>
           <Link

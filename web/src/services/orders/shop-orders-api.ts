@@ -42,6 +42,10 @@ export const ShopOrdersApi = {
   handOver: (id: string, proof: { token: string } | { pin: string }) =>
     post(`/orders/${id}/hand-over`, proof),
 
+  /** The rider's handover link, made if the order doesn't have one yet. */
+  riderLink: async (id: string): Promise<{ url: string; phone: string }> =>
+    (await apiClient.post<{ url: string; phone: string }>(`/orders/${id}/rider-link`)).data,
+
   handOverWithoutPin: async (
     id: string,
     details: { reason: NoPinReason; collectorName: string; photo: File },

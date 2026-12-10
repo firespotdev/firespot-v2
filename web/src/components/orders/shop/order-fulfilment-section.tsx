@@ -62,7 +62,9 @@ export function OrderFulfilmentSection({ order }: { order: ShopOrder }) {
   const canChoose = !pickup && ['preparing', 'ready'].includes(order.status)
   const done = ['completed', 'cancelled'].includes(order.status)
   const via = fulfilment.deliveredBy
-    ? VIA[fulfilment.deliveredBy]
+    ? fulfilment.deliveredBy === 'self' && !canChoose
+      ? 'Delivering it myself'
+      : VIA[fulfilment.deliveredBy]
     : order.status === 'new'
       ? 'Not chosen yet'
       : 'Select'

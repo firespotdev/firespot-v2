@@ -17,11 +17,21 @@ const PROBLEM: Partial<Record<CameraState, string>> = {
   unsupported: 'This browser can’t open the camera. Enter the PIN instead.',
 }
 
+interface CameraProps {
+  /** The order the QR must belong to, when known. */
+  orderId?: string
+  /** "Omotola", for "Scan the QR on Omotola's order". */
+  who: string
+  /** Hands over with the token; calls fail with a message if it didn't. */
+  submit: (token: string, fail: (message: string) => void) => void
+  onClose: () => void
+  pinHref: string
+  /** The shop can hand over without a PIN; the rider's page can't. */
+  withoutPinHref?: string
+}
+
 /** The camera view that reads the customer's order QR. */
-export function HandOverScanner({ id }: { id: string }) {
-  const close = useSafeBack(`/orders/${id}`)
-  const { data: order } = useShopOrder(id)
-  const handOver = useHandOver(id)
+export function HandOverCamera({ orderId, who, submit, onClose, pinHref, withoutPinHref }: CameraProps) {
   const [message, setMessage] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
 
@@ -32,28 +42,20 @@ export function HandOverScanner({ id }: { id: string }) {
         setMessage('That isn’t a Firespot order QR.')
         return
       }
-      if (scanned.orderId !== id) {
+      if (orderId && scanned.orderId !== orderId) {
         setMessage('This QR is for a different order. Check the order number.')
         return
       }
-      const { token } = scanned
       setChecking(true)
-      handOver.mutate(
-        { token },
-        {
-          onSuccess: handOver.done,
-          onError: (error) => {
-            setMessage(orderErrorMessage(error))
-            setChecking(false)
-          },
-        },
-      )
+      submit(scanned.token, (text) => {
+        setMessage(text)
+        setChecking(false)
+      })
     },
-    [handOver, id],
+    [orderId, submit],
   )
   const { videoRef, state, torch, toggleTorch, retry } = useQrCamera(onCode, checking)
   const problem = PROBLEM[state]
-  const who = order?.customer.name?.split(' ')[0] ?? 'the customer'
 
   return (
     <div className="mx-auto flex h-dvh max-w-125 flex-col bg-black font-satoshi">
@@ -68,7 +70,7 @@ export function HandOverScanner({ id }: { id: string }) {
           <LightningIcon weight="fill" className={torch ? 'size-5 text-black' : 'size-5 text-black/60'} />
         </Button>
         <h1 className="text-[16px] leading-5 font-bold">Hand over order</h1>
-        <Button type="button" variant="ghost" aria-label="Close" onClick={close} className="size-9 p-0">
+        <Button type="button" variant="ghost" aria-label="Close" onClick={onClose} className="size-9 p-0">
           <XIcon className="size-6" />
         </Button>
       </header>
@@ -106,19 +108,46 @@ export function HandOverScanner({ id }: { id: string }) {
 
       <footer className="-mt-4 relative flex flex-col items-center gap-6 rounded-t-2xl bg-white px-4 pt-6 pb-[max(env(safe-area-inset-bottom),24px)]">
         <Link
-          href={`/orders/${id}/hand-over/pin`}
+          href={pinHref}
           className="flex h-9 items-center gap-1.5 rounded-[20px] border border-black/4 bg-black/4 pr-4 pl-3.5 text-[10px] leading-3.5 font-bold tracking-[1px] text-black shadow-[0_2px_4px_0_#0000000A]"
         >
           <LinkSimpleIcon className="size-4" /> ENTER PIN INSTEAD
         </Link>
-        <Link
-          href={`/orders/${id}/hand-over/without-pin`}
-          className="flex items-center gap-1 text-[12px] leading-5 font-medium text-[#878F98]"
-        >
-          <span className="underline underline-offset-2">Hand over without a PIN</span>
-          <CaretRightIcon weight="bold" className="size-3.5" />
-        </Link>
+        {withoutPinHref && (
+          <Link
+            href={withoutPinHref}
+            className="flex items-center gap-1 text-[12px] leading-5 font-medium text-[#878F98]"
+          >
+            <span className="underline underline-offset-2">Hand over without a PIN</span>
+            <CaretRightIcon weight="bold" className="size-3.5" />
+          </Link>
+        )}
       </footer>
     </div>
+  )
+}
+
+/** The shop's scanner on its order. */
+export function HandOverScanner({ id }: { id: string }) {
+  const close = useSafeBack(`/orders/${id}`)
+  const { data: order } = useShopOrder(id)
+  const handOver = useHandOver(id)
+  const submit = useCallback(
+    (token: string, fail: (message: string) => void) =>
+      handOver.mutate(
+        { token },
+        { onSuccess: handOver.done, onError: (error) => fail(orderErrorMessage(error)) },
+      ),
+    [handOver],
+  )
+  return (
+    <HandOverCamera
+      orderId={id}
+      who={order?.customer.name?.split(' ')[0] ?? 'the customer'}
+      submit={submit}
+      onClose={close}
+      pinHref={`/orders/${id}/hand-over/pin`}
+      withoutPinHref={`/orders/${id}/hand-over/without-pin`}
+    />
   )
 }

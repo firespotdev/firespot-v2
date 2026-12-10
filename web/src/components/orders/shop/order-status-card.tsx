@@ -101,7 +101,7 @@ export function statusCopy(order: ShopOrder, now = new Date()): StatusCopy {
       return {
         chip: 'On the way',
         body: rider
-          ? `${rider} has picked up the order. ${who} has been told it’s on the way. Scan the QR on their order at the door, or enter the PIN they give you, to close it.`
+          ? `${rider.split(' ')[0]} has picked up the order. ${who} has been told it’s on the way. ${rider.split(' ')[0]} scans the QR on their order at the door to close it.`
           : `You’re delivering this order yourself. ${who} has been told it’s on the way. Scan the QR on their order at the door to close it.`,
       }
     }

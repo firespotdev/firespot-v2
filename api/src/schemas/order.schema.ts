@@ -194,6 +194,14 @@ export class Order {
   @Prop({ type: Object })
   handover?: Record<string, unknown>;
 
+  /** The secret in the rider's handover link. One per order sent out with a rider. */
+  @Prop({ select: false, unique: true, sparse: true })
+  riderLinkToken?: string;
+
+  /** Who the rider link was made for, and when. */
+  @Prop({ type: { phone: String, createdAt: Date }, _id: false })
+  riderLink?: { phone: string; createdAt: Date };
+
   /** The shop policies in force when the customer paid. */
   @Prop({ type: Object })
   policySnapshot?: Record<string, unknown>;

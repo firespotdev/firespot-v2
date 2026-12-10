@@ -6,13 +6,13 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
-import { Model } from "mongoose";
+import { Model, Types } from "mongoose";
 import { Order, OrderDocument } from "../schemas/order.schema";
 import { CloudinaryService } from "../users/services/cloudinary.service";
 import { HandOverDto, HandOverWithoutPinDto } from "./dto/seller-order.dto";
 import { OrderCompletionService } from "./order-completion.service";
 import { checkPin } from "./order-pin";
-import { NoPinHandover } from "./order-state";
+import { NoPinHandover, OrderActor } from "./order-state";
 import { transitionOrder } from "./order-transition";
 import {
   runTransition,
@@ -42,23 +42,45 @@ export class OrderHandoverService {
   ) {}
 
   async handOver(merchantId: string, id: string, dto: HandOverDto) {
-    if (!dto.token === !dto.pin) {
-      throw new BadRequestException("Scan the QR or enter the PIN");
-    }
     await this.orders.load(merchantId, id);
+    const order = await this.withSecrets(id);
+    const closed = await this.closeWithProof(
+      order,
+      dto,
+      sellerActor(merchantId),
+    );
+    return this.orders.view(closed);
+  }
+
+  /** The order with its PIN and QR secret, which are never selected by default. */
+  async withSecrets(id: string | Types.ObjectId): Promise<OrderDocument> {
     const order = await this.orderModel
       .findById(id)
       .select("+pin +handoverToken")
       .exec();
     if (!order) throw new BadRequestException("Order not found");
+    return order;
+  }
 
+  /**
+   * Closes the order with the customer's QR or PIN, for whoever is at the
+   * door: the shop, its staff or the rider on the link.
+   */
+  async closeWithProof(
+    order: OrderDocument,
+    dto: HandOverDto,
+    actor: OrderActor,
+  ): Promise<OrderDocument> {
+    if (!dto.token === !dto.pin) {
+      throw new BadRequestException("Scan the QR or enter the PIN");
+    }
     if (dto.token) {
       if (!sameSecret(dto.token, order.handoverToken)) {
         throw new BadRequestException(
           "This QR is for a different order. Check the order number with the customer.",
         );
       }
-      return this.complete(merchantId, order, { method: "qr" });
+      return this.complete(order, { method: "qr" }, actor);
     }
 
     const now = new Date();
@@ -82,7 +104,7 @@ export class OrderHandoverService {
         lockedUntil: check.next.pinLockedUntil ?? undefined,
       });
     }
-    return this.complete(merchantId, order, { method: "pin" });
+    return this.complete(order, { method: "pin" }, actor);
   }
 
   async handOverWithoutPin(
@@ -107,24 +129,29 @@ export class OrderHandoverService {
       collectorName: dto.collectorName.trim(),
       photoUrl: upload.url,
     };
-    return this.complete(merchantId, order, { method: "no_pin", noPin });
+    const closed = await this.complete(
+      order,
+      { method: "no_pin", noPin },
+      sellerActor(merchantId),
+    );
+    return this.orders.view(closed);
   }
 
   private async complete(
-    merchantId: string,
     order: OrderDocument,
     how: { method: "qr" | "pin" | "no_pin"; noPin?: NoPinHandover },
-  ) {
+    actor: OrderActor,
+  ): Promise<OrderDocument> {
     const applied = await runTransition(() =>
       transitionOrder(
         this.orderModel,
         order,
         { type: "hand_over", ...how },
-        { at: new Date(), actor: sellerActor(merchantId) },
+        { at: new Date(), actor },
         { wrongPinTries: 0, pinLockedUntil: null },
       ),
     );
     await this.completion.finish(applied.order);
-    return this.orders.view(applied.order);
+    return applied.order;
   }
 }

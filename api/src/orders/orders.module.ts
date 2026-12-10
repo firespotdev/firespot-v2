@@ -37,6 +37,8 @@ import { OrderPaymentService } from "./order-payment.service";
 import { OrderRefunder } from "./order-refunder";
 import { OrderSettingsService } from "./order-settings.service";
 import { OrderTimersService } from "./order-timers.service";
+import { OrderRiderLinkService } from "./order-rider-link.service";
+import { PublicRiderLinkController } from "./rider-link.controller";
 import { OrdersController } from "./orders.controller";
 
 @Module({
@@ -63,6 +65,7 @@ import { OrdersController } from "./orders.controller";
     OrderCheckoutController,
     PublicOrderCheckoutController,
     CustomerOrdersController,
+    PublicRiderLinkController,
   ],
   providers: [
     OrderSettingsService,
@@ -77,6 +80,7 @@ import { OrdersController } from "./orders.controller";
     OrderRefunder,
     OrderCancelService,
     OrderChangeService,
+    OrderRiderLinkService,
   ],
   exports: [OrderSettingsService, OrderPaymentService, OrderTimersService],
 })

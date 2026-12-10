@@ -77,7 +77,9 @@ export function refreshAccessToken(): Promise<RefreshResult> {
 function sendToLogin() {
   if (
     typeof window !== 'undefined' &&
-    !window.location.pathname.startsWith('/pay/')
+    !window.location.pathname.startsWith('/pay/') &&
+    // The rider's handover page works without signing in.
+    !window.location.pathname.startsWith('/rider/')
   ) {
     window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
   }

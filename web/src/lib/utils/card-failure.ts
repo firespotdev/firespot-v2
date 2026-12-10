@@ -49,9 +49,14 @@ export const PAYSTACK_FAILED_REASON =
  * (daily limits, unavailable methods), so they are shown as they are.
  */
 export function paymentStartFailureReason(error: unknown): string {
-  return (
-    (error as { response?: { data?: { message?: string } } })?.response?.data
-      ?.message ||
-    'We couldn’t start this payment. Try again or use another payment method.'
-  )
+  const response = (
+    error as { response?: { status?: number; data?: { message?: unknown } } }
+  )?.response
+  // Only a 4xx carries a message meant for the customer; a server error's
+  // text is ours to read in the logs, not theirs.
+  const shown =
+    response?.status && response.status < 500 && typeof response.data?.message === 'string'
+      ? response.data.message
+      : undefined
+  return shown || 'We couldn’t start this payment. Try again or use another payment method.'
 }
