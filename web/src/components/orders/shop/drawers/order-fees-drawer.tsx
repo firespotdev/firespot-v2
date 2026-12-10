@@ -6,6 +6,7 @@ import type { ShopOrder } from '@/services/orders'
 import { useUserProfile } from '@/services/users'
 import { DetailRow } from '../order-card-parts'
 import { ngn } from '../order-format'
+import { refundedAfterSale, shopTakeHome } from '../order-refunds'
 import { SheetHeader } from './sheet-header'
 
 interface Props {
@@ -26,6 +27,7 @@ export function OrderFeesDrawer({ order, closeDrawer }: Props) {
   const [explained, setExplained] = useState(false)
   const account = usePayoutAccount()
   const fee = order.payout.paystackFee + order.payout.firespotFee
+  const refunded = refundedAfterSale(order)
   return (
     <div className="flex flex-col bg-white px-4 pb-8 font-satoshi">
       <SheetHeader title="Fees and payouts" onClose={closeDrawer} />
@@ -33,11 +35,12 @@ export function OrderFeesDrawer({ order, closeDrawer }: Props) {
         <div className="flex flex-col gap-3">
           <DetailRow label="Customer paid">{ngn(order.total)}</DetailRow>
           <DetailRow label="Processing fee">{ngn(fee)}</DetailRow>
+          {refunded > 0 && <DetailRow label="Refunded">{ngn(refunded)}</DetailRow>}
         </div>
         <div className="h-px bg-[#F1F1F1]" />
         <div className="flex justify-between text-[14px] leading-5 font-bold text-[#24C166]">
           <span>You’ll get</span>
-          <span>{ngn(order.payout.net)}</span>
+          <span>{ngn(shopTakeHome(order))}</span>
         </div>
       </div>
       <div className="flex flex-col gap-3 pt-3 pb-4">

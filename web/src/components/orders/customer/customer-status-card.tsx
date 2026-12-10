@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import type { MyOrder } from '@/services/orders'
+import type { MyOrder, SellerCancelReason } from '@/services/orders'
 import { ngn } from '../shop/order-format'
 import { PoliciesRow, StatusChip, StatusNote } from '../shop/order-status-card'
 
@@ -15,18 +15,44 @@ const Lead = ({ children }: { children: React.ReactNode }) => (
 )
 
 function cancelledCopy(order: MyOrder, shop: string): StatusCopy {
+  // Only this order's total: money from an accepted change went back earlier.
   const back = `${ngn(order.total)} is on its way back to you.`
-  const cause = order.cancellation?.cause
-  if (cause === 'timeout') {
-    return { chip: 'Cancelled · not confirmed', body: `${shop} didn’t confirm in time. ${back}` }
+  switch (order.cancellation?.cause) {
+    case 'timeout':
+      return { chip: 'Cancelled · not confirmed', body: `${shop} didn’t confirm in time. ${back}` }
+    case 'customer_cancel':
+      return { chip: 'Cancelled by you', body: `You cancelled before the shop confirmed. ${back}` }
+    case 'change_rejected':
+      return { chip: 'Cancelled by you', body: `You didn’t accept the shop’s change, so the order was cancelled. ${back}` }
+    default: {
+      const reason = order.cancellation?.reason
+      const because = reason && reason !== 'other' ? ` because ${SHOP_BECAUSE[reason]}` : ''
+      return { chip: 'Cancelled by the shop', body: `${shop} cancelled${because}. ${back}` }
+    }
   }
-  if (order.cancellation?.by === 'customer') {
-    return { chip: 'Cancelled by you', body: `You cancelled before the shop confirmed. ${back}` }
-  }
-  const reason = order.cancellation?.reason
+}
+
+/** "because they can’t fulfil today", told to the customer. */
+const SHOP_BECAUSE: Record<SellerCancelReason, string> = {
+  out_of_stock: 'they’re out of stock',
+  cant_fulfil_today: 'they can’t fulfil today',
+  zone_not_covered: 'they don’t deliver to your area',
+  details_unclear: 'the order details were unclear',
+  other: '',
+}
+
+function changeCopy(order: MyOrder, shop: string): StatusCopy {
+  const change = order.changeRequest
+  const by = change ? format(new Date(change.deadline), 'h:mm a') : ''
   return {
-    chip: 'Cancelled by the shop',
-    body: `${shop} cancelled${reason ? ` because ${reason}` : ''}. ${back}`,
+    chip: 'Shop changed your order',
+    body: (
+      <>
+        <Lead>Answer by {by}.</Lead> {shop} changed your order. Accept it to get{' '}
+        {ngn(change?.refund ?? 0)} back, or cancel for a full refund. If you don’t answer,
+        the change applies.
+      </>
+    ),
   }
 }
 
@@ -36,6 +62,7 @@ export function customerStatusCopy(order: MyOrder): StatusCopy {
   const pickup = order.fulfilment.mode === 'pickup'
   switch (order.status) {
     case 'new': {
+      if (order.changePending) return changeCopy(order, shop)
       const by = order.confirmDeadline
         ? format(new Date(order.confirmDeadline), "h:mm a 'on' MMM d")
         : 'soon'

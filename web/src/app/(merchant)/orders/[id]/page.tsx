@@ -14,6 +14,7 @@ import { OrderStatusCard } from '@/components/orders/shop/order-status-card'
 import { OrderStepper } from '@/components/orders/shop/order-stepper'
 import { OrderTimelineSection } from '@/components/orders/shop/order-timeline-section'
 import { useSafeBack } from '@/hooks/use-safe-back'
+import { useDrawerStore } from '@/services/drawer'
 import { useShopOrder } from '@/services/orders'
 
 const PAGE = 'min-h-dvh bg-linear-to-b from-white to-[#F2F4F6] font-satoshi'
@@ -22,6 +23,7 @@ export default function ShopOrderPage() {
   const { id } = useParams<{ id: string }>()
   const back = useSafeBack('/orders')
   const { data: order, isPending, isError, refetch } = useShopOrder(id)
+  const openDrawer = useDrawerStore((state) => state.openDrawer)
 
   if (isPending) {
     return (
@@ -48,7 +50,10 @@ export default function ShopOrderPage() {
   return (
     <div className={PAGE}>
       <div className="mx-auto flex min-h-dvh max-w-125 flex-col">
-        <OrderDetailTopBar onBack={back} />
+        <OrderDetailTopBar
+          onBack={back}
+          onMore={() => openDrawer({ type: 'shop-order-options', props: { order } })}
+        />
         <main className="flex flex-col gap-6 px-4 pt-4">
           <h1 className="text-[32px] leading-9 font-bold tracking-[-0.4px] text-black">
             Order {order.number}

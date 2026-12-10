@@ -19,6 +19,12 @@ import { PersonRow } from './order-sections'
 export const mapLink = (place: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`
 
+/** What maps should look for: the pickup spot's street address, or the delivery address. */
+export function mapQuery(fulfilment: OrderFulfilmentView): string {
+  if (fulfilment.mode === 'pickup') return fulfilment.spotAddress ?? fulfilment.spotName ?? ''
+  return deliveryPlace(fulfilment)
+}
+
 const VIA: Record<string, string> = {
   self: 'I’ll deliver it myself',
   rider: 'Dispatch rider',
@@ -38,8 +44,8 @@ export function PlaceRow({ fulfilment }: { fulfilment: OrderFulfilmentView }) {
         </p>
         <p className="text-[12px] leading-4 font-medium text-black/50">{place}</p>
       </div>
-      {place && (
-        <a href={mapLink(place)} target="_blank" rel="noreferrer" className={PILL_CLASS}>
+      {mapQuery(fulfilment) && (
+        <a href={mapLink(mapQuery(fulfilment))} target="_blank" rel="noreferrer" className={PILL_CLASS}>
           VIEW
         </a>
       )}

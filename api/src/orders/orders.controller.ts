@@ -14,6 +14,11 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import {
+  RefundOrderDto,
+  SellerCancelDto,
+  SendChangeDto,
+} from "./dto/order-cancel.dto";
 import { UpdateOrderSettingsDto } from "./dto/order-settings.dto";
 import {
   AddRiderDto,
@@ -23,6 +28,8 @@ import {
   OrderListQueryDto,
   TrackingNoteDto,
 } from "./dto/seller-order.dto";
+import { OrderCancelService } from "./order-cancel.service";
+import { OrderChangeService } from "./order-change.service";
 import { OrderHandoverService } from "./order-handover.service";
 import { OrderSettingsService } from "./order-settings.service";
 import { SellerOrdersService } from "./seller-orders.service";
@@ -39,6 +46,8 @@ export class OrdersController {
     private readonly settings: OrderSettingsService,
     private readonly orders: SellerOrdersService,
     private readonly handover: OrderHandoverService,
+    private readonly cancels: OrderCancelService,
+    private readonly changes: OrderChangeService,
   ) {}
 
   @Get("settings")
@@ -138,5 +147,42 @@ export class OrdersController {
     @UploadedFile() photo?: Express.Multer.File,
   ) {
     return this.handover.handOverWithoutPin(req.user.userId, id, dto, photo);
+  }
+
+  @Post(":id/cancel")
+  @ApiOperation({ summary: "Cancel the order with a reason and refund it" })
+  async cancel(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: SellerCancelDto,
+  ) {
+    const order = await this.cancels.sellerCancel(
+      req.user.userId,
+      id,
+      dto.reason,
+    );
+    return this.orders.view(order);
+  }
+
+  @Post(":id/change")
+  @ApiOperation({ summary: "Lower quantities or remove items on a new order" })
+  async change(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: SendChangeDto,
+  ) {
+    const order = await this.changes.send(req.user.userId, id, dto);
+    return this.orders.view(order);
+  }
+
+  @Post(":id/refund")
+  @ApiOperation({ summary: "Refund a completed order in full or in part" })
+  async refund(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: RefundOrderDto,
+  ) {
+    const order = await this.cancels.refundCompleted(req.user.userId, id, dto);
+    return this.orders.view(order);
   }
 }

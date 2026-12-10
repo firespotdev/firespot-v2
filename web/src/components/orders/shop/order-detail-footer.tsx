@@ -7,6 +7,7 @@ import { useDrawerStore } from '@/services/drawer'
 import { ShopOrdersApi, useShopOrderAction, type ShopOrder } from '@/services/orders'
 import { useSale } from '@/services/sales/hooks'
 import { orderErrorMessage } from './order-errors'
+import { refundableLeft } from './order-refunds'
 
 type Tone = 'green' | 'blue' | 'black' | 'grey'
 type Step = { label: string; run: () => void; tone: Tone }
@@ -17,8 +18,6 @@ const TONES: Record<Tone, string> = {
   black: 'bg-black text-white hover:bg-black/90',
   grey: 'bg-[#F1F1F1] text-black hover:bg-[#E9EBED]',
 }
-
-const comingSoon = () => showNotificationToast({ message: 'Coming soon' })
 
 /** The order's buttons for its state, on the white bar at the bottom. */
 export function OrderDetailFooter({ order }: { order: ShopOrder }) {
@@ -37,8 +36,10 @@ export function OrderDetailFooter({ order }: { order: ShopOrder }) {
     const pickup = order.fulfilment.mode === 'pickup'
     switch (order.status) {
       case 'new':
+        // While the customer answers a change, there is nothing to do here.
+        if (order.changePending) return []
         return [
-          { label: 'Cancel', tone: 'grey', run: comingSoon },
+          { label: 'Cancel', tone: 'grey', run: () => openDrawer({ type: 'order-cancel', props: { order } }) },
           { label: 'Confirm', tone: 'green', run: () => call(ShopOrdersApi.confirm, 'Order confirmed') },
         ]
       case 'preparing': {
@@ -63,7 +64,9 @@ export function OrderDetailFooter({ order }: { order: ShopOrder }) {
           : []
       case 'completed':
         return [
-          { label: 'Refund', tone: 'grey', run: comingSoon },
+          ...(refundableLeft(order) > 0
+            ? [{ label: 'Refund', tone: 'grey' as const, run: () => openDrawer({ type: 'order-refund', props: { order } }) }]
+            : []),
           {
             label: 'Share receipt',
             tone: 'black',

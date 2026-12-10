@@ -12,7 +12,8 @@ import {
 } from '../shop/order-card-parts'
 import { PlaceRow } from '../shop/order-fulfilment-section'
 import { ngn } from '../shop/order-format'
-import { OrderCharges, OrderItemsRow, PersonRow } from '../shop/order-sections'
+import { OrderCharges, OrderItemsRow, PersonRow, RefundedRow } from '../shop/order-sections'
+import { refundedTotal } from '../shop/order-refunds'
 import { useMessageShop } from './use-message-shop'
 
 /** The PIN, and the way to the QR, while the order can be handed over. */
@@ -40,15 +41,26 @@ export function OrderPinSection({ order }: { order: MyOrder }) {
 }
 
 export function CustomerMoneySection({ order }: { order: MyOrder }) {
+  const refunded = refundedTotal(order)
   return (
     <OrderSection title="Order details">
       <OrderItemsRow order={order} />
       <div className="flex flex-col gap-3 px-3 pt-3 pb-5">
         <OrderCharges order={order} />
-        <div className="flex h-6 items-center justify-between text-[14px] leading-4.5 font-bold text-[#111827]">
-          <span>Total paid</span>
-          <span>{ngn(order.total)}</span>
-        </div>
+        {order.status === 'cancelled' ? (
+          <div className="flex h-6 items-center justify-between text-[14px] leading-4.5 font-bold text-[#111827]">
+            <span>Refunded</span>
+            <span>{ngn(refunded)}</span>
+          </div>
+        ) : (
+          <>
+            <div className="flex h-6 items-center justify-between text-[14px] leading-4.5 font-bold text-[#111827]">
+              <span>Total paid</span>
+              <span>{ngn(order.total)}</span>
+            </div>
+            {refunded > 0 && <RefundedRow amount={refunded} />}
+          </>
+        )}
       </div>
     </OrderSection>
   )

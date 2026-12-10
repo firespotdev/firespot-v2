@@ -7,6 +7,7 @@ import type { OrderLineView, ShopOrder } from '@/services/orders'
 import { DetailRow, OrderSection, RingAvatar, RoundIconLink } from './order-card-parts'
 import { itemsLabel, ngn, placedLabel } from './order-format'
 import { OrderThumb } from './order-list-card'
+import { refundedTotal, shopTakeHome } from './order-refunds'
 
 export { OrderSection } from './order-card-parts'
 
@@ -31,15 +32,18 @@ export function useOpenOrderItems() {
 /** ORDER #001 · 2 items . 2 minutes ago, opening the items. */
 export function OrderItemsRow({
   order,
+  onOpen,
 }: {
   order: Pick<ShopOrder, 'number' | 'itemCount' | 'placedAt' | 'imageUrl' | 'items'>
+  /** Replaces the items list, e.g. the shop reviewing a new order. */
+  onOpen?: () => void
 }) {
   const openItems = useOpenOrderItems()
   return (
     <Button
       type="button"
       variant="ghost"
-      onClick={() => openItems(order.items)}
+      onClick={onOpen ?? (() => openItems(order.items))}
       className="flex h-15 w-full items-center gap-2 rounded-none border-b border-[#F1F1F1] p-3 text-left hover:bg-white"
     >
       <OrderThumb src={order.imageUrl} />
@@ -71,31 +75,53 @@ export function OrderCharges({ order }: { order: Pick<ShopOrder, 'subtotal' | 'v
   )
 }
 
+/** "Refunded NGN 4,300.00" in orange, when any money went back. */
+export function RefundedRow({ amount }: { amount: number }) {
+  return (
+    <div className="flex h-6 items-center justify-between text-[14px] leading-4.5 font-bold text-[#FF8D28]">
+      <span>Refunded</span>
+      <span>{ngn(amount)}</span>
+    </div>
+  )
+}
+
 /** The order line, the totals, and what the shop takes home. */
 export function OrderMoneySection({ order }: { order: ShopOrder }) {
   const openDrawer = useDrawerStore((state) => state.openDrawer)
   const openFees = () => openDrawer({ type: 'order-fees', props: { order } })
+  const cancelled = order.status === 'cancelled'
+  const refunded = refundedTotal(order)
+  const canModify = order.status === 'new' && !order.changePending
+  const review = () => openDrawer({ type: 'order-review-selection', props: { order } })
   return (
     <OrderSection title="Order details">
-      <OrderItemsRow order={order} />
+      <OrderItemsRow order={order} onOpen={canModify ? review : undefined} />
       <div className="flex flex-col gap-3 px-3 pt-3 pb-5">
         <OrderCharges order={order} />
         <div className="flex flex-col gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={openFees}
-            className="flex h-6 justify-between px-0 py-0.5 text-[14px] leading-4.5 font-bold text-[#111827] hover:bg-transparent"
-          >
-            <span>Total paid</span>
-            <span className="flex items-center gap-0.5">
-              {ngn(order.total)}
-              <CaretRightIcon weight="bold" className="size-4" aria-hidden />
-            </span>
-          </Button>
+          {cancelled ? (
+            <div className="flex h-6 items-center justify-between text-[14px] leading-4.5 font-bold text-[#111827]">
+              <span>Refunded</span>
+              <span>{ngn(refunded)}</span>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={openFees}
+              className="flex h-6 justify-between px-0 py-0.5 text-[14px] leading-4.5 font-bold text-[#111827] hover:bg-transparent"
+            >
+              <span>Total paid</span>
+              <span className="flex items-center gap-0.5">
+                {ngn(order.total)}
+                <CaretRightIcon weight="bold" className="size-4" aria-hidden />
+              </span>
+            </Button>
+          )}
+          {!cancelled && refunded > 0 && <RefundedRow amount={refunded} />}
           <div className="flex h-6 items-center justify-between text-[14px] leading-4.5 font-bold text-[#24C166]">
             <span>You’ll get</span>
-            <span>+ {ngn(order.payout.net)}</span>
+            <span>{cancelled ? ngn(0) : `+ ${ngn(shopTakeHome(order))}`}</span>
           </div>
         </div>
         <div className="h-px bg-[#F1F1F1]" />

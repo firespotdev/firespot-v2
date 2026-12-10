@@ -21,22 +21,20 @@ import {
   verifiedPayment,
 } from "./order-payment.service";
 import { OrderCompletionService } from "./order-completion.service";
+import { OrderChangeService } from "./order-change.service";
+import { OrderRefunder } from "./order-refunder";
 import { applyOrderEvent } from "./order-state";
+import { markStrike } from "./order-strikes";
 import { transitionOrder } from "./order-transition";
 
 const TICK_MS = 60_000;
 const BATCH = 50;
-const MAX_REFUND_TRIES = 5;
 /** An own-delivery order still out after this long completes on its own. */
 export const AUTO_COMPLETE_MS = 24 * 60 * 60_000;
 
-/** Paystack's refund statuses that mean the money has gone back. */
-const REFUND_DONE = new Set(["processed"]);
-const REFUND_FAILED = new Set(["failed", "reversed"]);
-
 /**
- * The clock behind orders: a new order the shop doesn't confirm in time is
- * cancelled and refunded, an own delivery still out after 24 hours
+ * The clock behind orders: an unanswered change applies after an hour, a new
+ * order the shop doesn't confirm in time is cancelled and refunded, an own delivery still out after 24 hours
  * completes, and an unpaid checkout lapses.
  */
 @Injectable()
@@ -54,6 +52,8 @@ export class OrderTimersService implements OnModuleInit, OnModuleDestroy {
     private readonly payments: OrderPaymentService,
     private readonly notifier: OrderNotifier,
     private readonly completion: OrderCompletionService,
+    private readonly refunder: OrderRefunder,
+    private readonly changes: OrderChangeService,
   ) {}
 
   onModuleInit() {
@@ -69,10 +69,11 @@ export class OrderTimersService implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
+      await this.changes.applyDue(now);
       await this.cancelMissedOrders(now);
       await this.autoCompleteOrders(now);
       await this.completion.retryMissingSales();
-      await this.retryFailedRefunds();
+      await this.refunder.retryFailed();
       await this.lapseUnpaidCheckouts(now);
     } catch (error) {
       this.logger.error(`Order timers failed: ${(error as Error).message}`);
@@ -115,7 +116,8 @@ export class OrderTimersService implements OnModuleInit, OnModuleDestroy {
         .exec();
       if (!updated) continue;
       cancelled += 1;
-      await this.refund(updated);
+      await this.refunder.full(updated);
+      await markStrike(this.orderModel, updated);
       await this.tellMissed(updated);
     }
     return cancelled;
@@ -146,93 +148,12 @@ export class OrderTimersService implements OnModuleInit, OnModuleDestroy {
     return completed;
   }
 
-  /** Refunds the whole payment. Safe to repeat: a refund already asked for is skipped. */
-  async refund(order: OrderDocument): Promise<void> {
-    if (!order.paystackReference || order.refund?.status === "processed")
-      return;
-    if (order.refund?.status === "pending" && order.refund.paystackRefundId)
-      return;
-    const tries =
-      ((order.refund as { tries?: number } | undefined)?.tries ?? 0) + 1;
-    try {
-      const refund = await this.paystack.createRefund({
-        transaction: order.paystackReference,
-        amount: Math.round(order.total * 100),
-        customerNote: `Refund for order ${formatOrderNumber(order.sequence)}`,
-      });
-      await this.orderModel.updateOne(
-        { _id: order._id },
-        {
-          $set: {
-            refund: {
-              status: REFUND_DONE.has(refund.status) ? "processed" : "pending",
-              amount: order.total,
-              paystackRefundId: refund.id,
-              requestedAt: new Date(),
-              tries,
-            },
-          },
-        },
-      );
-    } catch (error) {
-      const message = (error as Error).message;
-      this.logger.error(
-        `Refund for order ${String(order._id)} failed: ${message}`,
-      );
-      await this.orderModel.updateOne(
-        { _id: order._id },
-        {
-          $set: {
-            refund: {
-              status: "failed",
-              amount: order.total,
-              requestedAt: new Date(),
-              error: message,
-              tries,
-            },
-          },
-        },
-      );
-    }
-  }
-
-  async retryFailedRefunds(): Promise<void> {
-    const failed = await this.orderModel
-      .find({
-        status: "cancelled",
-        "refund.status": "failed",
-        "refund.tries": { $lt: MAX_REFUND_TRIES },
-      })
-      .limit(BATCH)
-      .exec();
-    for (const order of failed) await this.refund(order);
-  }
-
   /** Paystack's word on an order refund, from refund.* webhooks. */
-  async handleRefundWebhook(
+  handleRefundWebhook(
     event: string,
     data: { id?: number; transaction?: { reference?: string } | number },
   ): Promise<void> {
-    const status = event.replace("refund.", "");
-    const reference =
-      typeof data?.transaction === "object"
-        ? data.transaction.reference
-        : undefined;
-    const match = [
-      ...(data?.id ? [{ "refund.paystackRefundId": data.id }] : []),
-      ...(reference ? [{ paystackReference: reference }] : []),
-    ];
-    if (!match.length) return;
-    const next = REFUND_DONE.has(status)
-      ? "processed"
-      : REFUND_FAILED.has(status)
-        ? "failed"
-        : null;
-    if (!next) return;
-    await this.orderModel.updateOne(
-      { $or: match, refund: { $exists: true } },
-      { $set: { "refund.status": next } },
-    );
+    return this.refunder.handleWebhook(event, data);
   }
 
   /** Unpaid checkouts past their time: ask Paystack once, then let them go. */

@@ -2,6 +2,7 @@ import { format } from 'date-fns'
 import { BasketIcon, CheckIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import type { MyOrder, ShopOrder } from '@/services/orders'
+import { CANCEL_REASONS } from './order-change-math'
 import { channelLabel, itemsLabel, ngn } from './order-format'
 import { OrderSection } from './order-sections'
 
@@ -21,26 +22,25 @@ export function orderSteps(order: ShopOrder | MyOrder, side: 'shop' | 'customer'
   const at = (type: string) => order.timeline.find((entry) => entry.type === type)?.at
   const pickup = order.fulfilment.mode === 'pickup'
   const paidAt = at('paid') ?? order.placedAt
+  const paid = order.total + (order.changeRefund?.amount ?? 0)
   const steps: Step[] = [
     { title: 'Order received', detail: when(order.placedAt), aside: itemsLabel(order.itemCount), done: true },
     {
       title: `Paid . via ${channelLabel(order.paymentChannel)}`,
       detail: when(paidAt),
-      aside: ngn(order.total).replace('.00', ''),
+      aside: ngn(paid).replace('.00', ''),
       done: true,
       green: true,
     },
   ]
-  if (order.status === 'cancelled') {
-    const cancelled = order.timeline.at(-1)
-    return [
-      ...steps,
-      {
-        title: 'Order cancelled',
-        detail: order.refund ? `Refund ${order.refund.status === 'processed' ? 'sent' : 'on its way'}` : when(cancelled?.at),
-        done: true,
-      },
-    ]
+  const changedAt = at('change_accepted') ?? at('change_applied')
+  if (changedAt && order.changeRequest) {
+    steps.push({
+      title: 'Order changed',
+      detail: when(changedAt),
+      aside: `- ${ngn(order.changeRequest.refund).replace('.00', '')}`,
+      done: true,
+    })
   }
   const confirmed = at('confirmed')
   const ready = at('ready')
@@ -84,7 +84,32 @@ export function orderSteps(order: ShopOrder | MyOrder, side: 'shop' | 'customer'
         : 'Last mile',
     done: Boolean(closed),
   })
-  return steps
+  for (const entry of order.timeline.filter((e) => e.type === 'refunded')) {
+    steps.push({ title: 'Refunded', detail: when(entry.at), aside: entry.note, done: true })
+  }
+  if (order.status !== 'cancelled') return steps
+  const stop = steps.findIndex((step) => !step.done)
+  return steps.map((step, index) =>
+    index === stop ? { ...step, detail: cancelLabel(order, side) } : step,
+  )
+}
+
+/** Where a cancelled order stopped, as the timeline puts it. */
+function cancelLabel(order: ShopOrder | MyOrder, side: 'shop' | 'customer'): string {
+  const cancellation = order.cancellation
+  const shop = side === 'shop'
+  switch (cancellation?.cause) {
+    case 'timeout':
+      return 'Not confirmed in time'
+    case 'seller_cancel': {
+      const reason = CANCEL_REASONS.find((r) => r.value === cancellation.reason)?.label
+      return `Cancelled by ${shop ? 'you' : 'the shop'}${reason ? ` · ${reason}` : ''}`
+    }
+    case 'change_rejected':
+      return shop ? 'Customer didn’t accept your change' : 'You didn’t accept the change'
+    default:
+      return `Cancelled by ${shop ? 'the customer' : 'you'}`
+  }
 }
 
 export function OrderTimelineSection({

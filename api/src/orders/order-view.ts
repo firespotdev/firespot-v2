@@ -21,6 +21,8 @@ type OrderRow = Order & { _id: Types.ObjectId; createdAt?: Date };
 
 export interface OrderPlace {
   spotName?: string;
+  /** Street, city and state of the pickup spot, for the map link. */
+  spotAddress?: string;
 }
 
 const itemCount = (order: OrderRow) =>
@@ -44,6 +46,7 @@ function fulfilmentView(order: OrderRow, place: OrderPlace) {
     areaName: fulfilment.areaName,
     address: fulfilment.address,
     spotName: place.spotName,
+    spotAddress: place.spotAddress,
     rider: fulfilment.rider
       ? { name: fulfilment.rider.name, phone: fulfilment.rider.phone }
       : undefined,
@@ -62,6 +65,11 @@ export function toOrderListItem(order: OrderRow, place: OrderPlace) {
     total: order.total,
     placedAt: order.paidAt ?? order.createdAt,
     confirmDeadline: order.confirmDeadline,
+    /** Set while the customer has a change from the shop to answer. */
+    changeDeadline:
+      order.changePending && order.changeRequest?.status === "pending"
+        ? order.changeRequest.deadline
+        : undefined,
     customerName: order.customerName,
     fulfilment: fulfilmentView(order, place),
   };
@@ -93,6 +101,22 @@ function sharedDetail(order: OrderRow, place: OrderPlace) {
       ? { status: order.refund.status, amount: order.refund.amount }
       : undefined,
     changePending: order.changePending,
+    changeRequest: order.changeRequest
+      ? {
+          status: order.changeRequest.status,
+          deadline: order.changeRequest.deadline,
+          reason: order.changeRequest.reason,
+          lines: order.changeRequest.lines,
+          subtotal: order.changeRequest.subtotal,
+          vat: order.changeRequest.vat,
+          deliveryFee: order.changeRequest.deliveryFee,
+          total: order.changeRequest.total,
+          refund: order.changeRequest.refund,
+        }
+      : undefined,
+    changeRefund: order.changeRefund
+      ? { status: order.changeRefund.status, amount: order.changeRefund.amount }
+      : undefined,
     timeline: order.timeline.map((entry) => ({
       type: entry.type,
       at: entry.at,

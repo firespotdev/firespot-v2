@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
 import { EventsModule } from "../events/events.module";
+import { PaymentCasesModule } from "../payment-cases/payment-cases.module";
 import { SalesModule } from "../sales/sales.module";
 import {
   OrderCheckout,
@@ -13,6 +14,7 @@ import {
 import { OrderRider, OrderRiderSchema } from "../schemas/order-rider.schema";
 import { Order, OrderSchema } from "../schemas/order.schema";
 import { Product, ProductSchema } from "../schemas/product.schema";
+import { Refund, RefundSchema } from "../schemas/refund.schema";
 import { Sale, SaleSchema } from "../schemas/sale.schema";
 import { Spot, SpotSchema } from "../schemas/spot.schema";
 import { User, UserSchema } from "../schemas/user.schema";
@@ -22,6 +24,8 @@ import {
   OrderCheckoutController,
   PublicOrderCheckoutController,
 } from "./order-checkout.controller";
+import { OrderCancelService } from "./order-cancel.service";
+import { OrderChangeService } from "./order-change.service";
 import { OrderCheckoutService } from "./order-checkout.service";
 import { OrderCompletionService } from "./order-completion.service";
 import { OrderHandoverService } from "./order-handover.service";
@@ -30,6 +34,7 @@ import { CustomerOrdersService } from "./customer-orders.service";
 import { SellerOrdersService } from "./seller-orders.service";
 import { OrderNotifier } from "./order-notifier";
 import { OrderPaymentService } from "./order-payment.service";
+import { OrderRefunder } from "./order-refunder";
 import { OrderSettingsService } from "./order-settings.service";
 import { OrderTimersService } from "./order-timers.service";
 import { OrdersController } from "./orders.controller";
@@ -42,12 +47,14 @@ import { OrdersController } from "./orders.controller";
       { name: OrderCheckout.name, schema: OrderCheckoutSchema },
       { name: OrderRider.name, schema: OrderRiderSchema },
       { name: Product.name, schema: ProductSchema },
+      { name: Refund.name, schema: RefundSchema },
       { name: Sale.name, schema: SaleSchema },
       { name: Spot.name, schema: SpotSchema },
       { name: User.name, schema: UserSchema },
     ]),
     EventsModule,
     FirebaseModule,
+    PaymentCasesModule,
     SalesModule,
     UsersModule,
   ],
@@ -67,6 +74,9 @@ import { OrdersController } from "./orders.controller";
     SellerOrdersService,
     OrderHandoverService,
     CustomerOrdersService,
+    OrderRefunder,
+    OrderCancelService,
+    OrderChangeService,
   ],
   exports: [OrderSettingsService, OrderPaymentService, OrderTimersService],
 })

@@ -15,6 +15,8 @@ export interface OrderFulfilmentView {
   areaName?: string
   address?: string
   spotName?: string
+  /** Street, city and state of the pickup spot, for the map link. */
+  spotAddress?: string
   rider?: { name: string; phone: string }
   trackingNote?: string
 }
@@ -29,6 +31,8 @@ export interface OrderListItem {
   total: number
   placedAt: string
   confirmDeadline?: string
+  /** Set while the customer has a change from the shop to answer. */
+  changeDeadline?: string
   customerName?: string
   fulfilment: OrderFulfilmentView
 }
@@ -66,9 +70,19 @@ interface OrderDetailBase extends OrderListItem {
   sentOutAt?: string
   completedAt?: string
   handover?: OrderHandoverView
-  cancellation?: { by: string; cause: string; reason?: string; at: string }
+  cancellation?: {
+    by: string
+    cause: string
+    reason?: SellerCancelReason
+    at: string
+    countsAgainstShop?: boolean
+  }
   refund?: { status: 'pending' | 'processed' | 'failed'; amount: number }
   changePending: boolean
+  changeRequest?: OrderChangeRequest
+  changeRefund?: { status: 'pending' | 'processed' | 'failed'; amount: number }
+  /** Refunds the shop made after the order completed. */
+  refunds: OrderSaleRefund[]
   timeline: OrderTimelineEntry[]
   saleId?: string
 }
@@ -114,3 +128,37 @@ export type NoPinReason =
   | 'phone_off'
   | 'refused'
   | 'other'
+
+export type SellerCancelReason =
+  | 'out_of_stock'
+  | 'cant_fulfil_today'
+  | 'zone_not_covered'
+  | 'details_unclear'
+  | 'other'
+
+export interface OrderChangeLine {
+  index: number
+  name: string
+  from: number
+  to: number
+}
+
+export interface OrderChangeRequest {
+  status: 'pending' | 'accepted' | 'expired' | 'rejected' | 'withdrawn'
+  deadline: string
+  reason?: SellerCancelReason
+  lines: OrderChangeLine[]
+  subtotal: number
+  vat: number
+  deliveryFee: number
+  total: number
+  refund: number
+}
+
+export interface OrderSaleRefund {
+  amount: number
+  /** pending_approval, approved, pending, processing, processed, failed, rejected … */
+  status: string
+  reason?: string
+  at?: string
+}

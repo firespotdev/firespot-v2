@@ -1,10 +1,21 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { Document, Types } from "mongoose";
+import type { ChangeRequest } from "../orders/order-change";
 import type {
   DeliveredBy,
   FulfilmentMode,
   OrderStatus,
 } from "../orders/order-state";
+
+/** Money sent back through Paystack, in naira. */
+export interface OrderRefund {
+  status: "pending" | "processed" | "failed";
+  amount: number;
+  paystackRefundId?: number;
+  requestedAt: Date;
+  error?: string;
+  tries?: number;
+}
 
 export const ORDER_STATUSES: OrderStatus[] = [
   "draft",
@@ -216,14 +227,15 @@ export class Order {
 
   /** The automatic refund when the order is cancelled. */
   @Prop({ type: Object })
-  refund?: {
-    status: "pending" | "processed" | "failed";
-    amount: number;
-    paystackRefundId?: number;
-    requestedAt: Date;
-    error?: string;
-    tries?: number;
-  };
+  refund?: OrderRefund;
+
+  /** The seller's latest change to a new order. One open at a time. */
+  @Prop({ type: Object })
+  changeRequest?: ChangeRequest;
+
+  /** The difference refunded when a change applies. */
+  @Prop({ type: Object })
+  changeRefund?: OrderRefund;
 
   /** The sale written when the order is handed over. */
   @Prop({ type: Types.ObjectId, ref: "Sale" })
@@ -249,4 +261,12 @@ OrderSchema.index(
 OrderSchema.index(
   { status: 1, sentOutAt: 1 },
   { partialFilterExpression: { status: "on_the_way" } },
+);
+OrderSchema.index(
+  { status: 1, "changeRequest.deadline": 1 },
+  { partialFilterExpression: { changePending: true } },
+);
+OrderSchema.index(
+  { merchantId: 1, "cancellation.cause": 1, "cancellation.at": -1 },
+  { partialFilterExpression: { status: "cancelled" } },
 );

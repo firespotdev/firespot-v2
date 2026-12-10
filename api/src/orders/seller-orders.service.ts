@@ -9,6 +9,7 @@ import { Model, Types } from "mongoose";
 import { OrderRider, OrderRiderDocument } from "../schemas/order-rider.schema";
 import { Order, OrderDocument } from "../schemas/order.schema";
 import { Product, ProductDocument } from "../schemas/product.schema";
+import { Refund, RefundDocument } from "../schemas/refund.schema";
 import { Sale } from "../schemas/sale.schema";
 import { Spot } from "../schemas/spot.schema";
 import { User, UserDocument } from "../schemas/user.schema";
@@ -20,6 +21,8 @@ import {
 import { formatOrderNumber } from "./order-money";
 import { OrderNotifier } from "./order-notifier";
 import { OrderEvent, OrderStatus, OrderTransitionError } from "./order-state";
+import { orderSpots } from "./order-spots";
+import { saleRefunds } from "./order-sale-refunds";
 import { reserveStock, releaseStock } from "./order-stock";
 import { transitionOrder } from "./order-transition";
 import {
@@ -68,6 +71,8 @@ export class SellerOrdersService {
     @InjectModel(Sale.name) private readonly saleModel: Model<Sale>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly notifier: OrderNotifier,
+    @InjectModel(Refund.name)
+    private readonly refundModel?: Model<RefundDocument>,
   ) {}
 
   async list(merchantId: string, query: OrderListQueryDto) {
@@ -98,14 +103,15 @@ export class SellerOrdersService {
         .exec(),
       this.tabCounts(merchant),
     ]);
-    const spotNames = await this.spotNames(orders.map((o) => o.spotId));
+    const spots = await orderSpots(
+      this.spotModel,
+      orders.map((o) => o.spotId),
+    );
     return {
       tab,
       counts,
       orders: orders.map((order) =>
-        toOrderListItem(order, {
-          spotName: spotNames.get(String(order.spotId)),
-        }),
+        toOrderListItem(order, spots.get(String(order.spotId)) ?? {}),
       ),
     };
   }
@@ -284,15 +290,19 @@ export class SellerOrdersService {
   }
 
   async view(order: OrderDocument) {
-    const [names, visits] = await Promise.all([
-      this.spotNames([order.spotId]),
+    const [spots, visits, refunds] = await Promise.all([
+      orderSpots(this.spotModel, [order.spotId]),
       this.visits(order),
+      saleRefunds(this.refundModel, order.saleId),
     ]);
-    return toSellerOrder(
-      order.toObject() as Order & { _id: Types.ObjectId },
-      { spotName: names.get(String(order.spotId)) },
-      { visits },
-    );
+    return {
+      ...toSellerOrder(
+        order.toObject() as Order & { _id: Types.ObjectId },
+        spots.get(String(order.spotId)) ?? {},
+        { visits },
+      ),
+      refunds,
+    };
   }
 
   private async simpleStep(
@@ -340,15 +350,6 @@ export class SellerOrdersService {
       new: by.get("new") ?? 0,
       ongoing: ORDER_TABS.ongoing.reduce((sum, s) => sum + (by.get(s) ?? 0), 0),
     };
-  }
-
-  private async spotNames(ids: Types.ObjectId[]) {
-    const spots = await this.spotModel
-      .find({ _id: { $in: ids } })
-      .select("name")
-      .lean<Array<{ _id: Types.ObjectId; name: string }>>()
-      .exec();
-    return new Map(spots.map((spot) => [String(spot._id), spot.name]));
   }
 
   /** Times the customer has bought here: past sales plus open orders. */

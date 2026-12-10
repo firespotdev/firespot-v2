@@ -75,6 +75,13 @@ import { WhoDeliveringDrawer } from '@/components/orders/shop/drawers/who-delive
 import { AddRiderDrawer } from '@/components/orders/shop/drawers/add-rider-drawer'
 import { OrderFeesDrawer } from '@/components/orders/shop/drawers/order-fees-drawer'
 import { TrackingNoteDrawer } from '@/components/orders/shop/drawers/tracking-note-drawer'
+import { CancelOrderDrawer } from '@/components/orders/shop/drawers/cancel-order-drawer'
+import { ReviewSelectionDrawer } from '@/components/orders/shop/drawers/review-selection-drawer'
+import { RefundOrderDrawer } from '@/components/orders/shop/drawers/refund-order-drawer'
+import { ShopOrderOptionsDrawer } from '@/components/orders/shop/drawers/shop-order-options-drawer'
+import { MyOrderOptionsDrawer } from '@/components/orders/customer/drawers/my-order-options-drawer'
+import { MyOrderCancelDrawer } from '@/components/orders/customer/drawers/my-order-cancel-drawer'
+import { MyOrderChangeDrawer } from '@/components/orders/customer/drawers/my-order-change-drawer'
 import { SpotFormDrawer } from './spot-form-drawer'
 import { ExpenseRepaymentDrawer } from './expense-repayment-drawer'
 import { RecordRepaymentDrawer } from './record-repayment-drawer'
@@ -395,6 +402,59 @@ const DRAWER_CONFIG: Record<
   'order-tracking-note': {
     title: 'Tracking info',
     Content: TrackingNoteDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+  },
+  'order-cancel': {
+    title: 'Why are you cancelling?',
+    Content: CancelOrderDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'order-review-selection': {
+    title: 'Review selection',
+    Content: ReviewSelectionDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+  },
+  'order-refund': {
+    title: 'Refund',
+    Content: RefundOrderDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'shop-order-options': {
+    title: 'Select an option',
+    Content: ShopOrderOptionsDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'my-order-options': {
+    title: 'Select an option',
+    Content: MyOrderOptionsDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'my-order-cancel': {
+    title: 'Cancel this order?',
+    Content: MyOrderCancelDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+  },
+  'my-order-change': {
+    title: 'Order changed',
+    Content: MyOrderChangeDrawer,
     noHeader: true,
     direction: 'bottom',
     dismissible: true,

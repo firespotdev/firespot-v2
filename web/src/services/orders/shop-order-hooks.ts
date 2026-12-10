@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { DeliveryRider, OrderTab, ShopOrder } from './order-types'
+import type { DeliveryRider, MyOrder, OrderTab, ShopOrder } from './order-types'
 import { MyOrdersApi, ShopOrdersApi } from './shop-orders-api'
 
 export const shopOrdersKey = ['orders', 'shop'] as const
@@ -87,3 +87,17 @@ export const useMyOrder = (id?: string) =>
         : false
     },
   })
+
+/** Runs one of the customer's actions, then refreshes the order and the list. */
+export const useMyOrderAction = <TInput>(
+  action: (input: TInput) => Promise<MyOrder>,
+) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: action,
+    onSuccess: (order) => {
+      queryClient.setQueryData(myOrderKey(order.id), order)
+      void queryClient.invalidateQueries({ queryKey: myOrdersKey })
+    },
+  })
+}

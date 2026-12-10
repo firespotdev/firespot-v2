@@ -4,6 +4,7 @@ import type {
   MyOrder,
   MyOrderListItem,
   NoPinReason,
+  SellerCancelReason,
   OrderTab,
   ShopOrder,
   ShopOrderList,
@@ -57,6 +58,27 @@ export const ShopOrdersApi = {
     ).data
   },
 
+  cancel: (id: string, reason: SellerCancelReason) =>
+    post(`/orders/${id}/cancel`, { reason }),
+
+  sendChange: (
+    id: string,
+    change: {
+      lines: Array<{ index: number; quantity: number }>
+      reason?: SellerCancelReason
+    },
+  ) => post(`/orders/${id}/change`, change),
+
+  refund: (
+    id: string,
+    refund: {
+      kind: 'full' | 'part'
+      amount?: number
+      reason?: string
+      idempotencyKey: string
+    },
+  ) => post(`/orders/${id}/refund`, refund),
+
   riders: async (): Promise<DeliveryRider[]> =>
     (await apiClient.get<DeliveryRider[]>('/orders/riders')).data,
 
@@ -74,4 +96,13 @@ export const MyOrdersApi = {
 
   get: async (id: string): Promise<MyOrder> =>
     (await apiClient.get<MyOrder>(`/my-orders/${id}`)).data,
+
+  cancel: async (id: string): Promise<MyOrder> =>
+    (await apiClient.post<MyOrder>(`/my-orders/${id}/cancel`)).data,
+
+  acceptChange: async (id: string): Promise<MyOrder> =>
+    (await apiClient.post<MyOrder>(`/my-orders/${id}/change/accept`)).data,
+
+  rejectChange: async (id: string): Promise<MyOrder> =>
+    (await apiClient.post<MyOrder>(`/my-orders/${id}/change/reject`)).data,
 }

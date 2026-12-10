@@ -1,5 +1,9 @@
 import { Types } from "mongoose";
+import { OrderRefunder } from "./order-refunder";
 import { OrderTimersService } from "./order-timers.service";
+
+/** A jest matcher typed as unknown, so lint accepts it in objects. */
+const like = (shape: object): unknown => expect.objectContaining(shape);
 
 const NOW = new Date("2026-12-09T12:00:00.000Z");
 const merchantId = new Types.ObjectId();
@@ -56,6 +60,7 @@ function setup(
         ),
     ),
     updateOne: jest.fn(() => Promise.resolve({})),
+    countDocuments: jest.fn(() => Promise.resolve(0)),
   };
   const checkoutModel = {
     find: jest.fn(() => ({ limit: () => exec(opts.lapsed ?? []) })),
@@ -94,6 +99,7 @@ function setup(
     finish: jest.fn(() => Promise.resolve()),
     retryMissingSales: jest.fn(() => Promise.resolve()),
   };
+  const changes = { applyDue: jest.fn(() => Promise.resolve(0)) };
   const service = new OrderTimersService(
     orderModel as never,
     checkoutModel as never,
@@ -102,8 +108,11 @@ function setup(
     payments as never,
     notifier as never,
     completion as never,
+    new OrderRefunder(orderModel as never, paystack as never),
+    changes as never,
   );
   return {
+    changes,
     service,
     orderModel,
     checkoutModel,
@@ -155,6 +164,14 @@ describe("OrderTimersService.cancelMissedOrders", () => {
     );
   });
 
+  it("records whether the missed order counts against the shop", async () => {
+    const { service, orderModel } = setup({ due: [newOrder()] });
+    await service.cancelMissedOrders(NOW);
+    expect(orderModel.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $set: { "cancellation.countsAgainstShop": false },
+    });
+  });
+
   it("leaves an order the shop confirmed at the last moment", async () => {
     const { service, paystack } = setup({ due: [newOrder()], raced: true });
     expect(await service.cancelMissedOrders(NOW)).toBe(0);
@@ -169,7 +186,7 @@ describe("OrderTimersService.cancelMissedOrders", () => {
     await service.cancelMissedOrders(NOW);
     expect(orderModel.updateOne).toHaveBeenCalledWith(expect.anything(), {
       $set: {
-        refund: expect.objectContaining({
+        refund: like({
           status: "failed",
           error: "Paystack is down",
           tries: 1,
@@ -179,13 +196,11 @@ describe("OrderTimersService.cancelMissedOrders", () => {
   });
 });
 
-describe("OrderTimersService.refund", () => {
-  it("doesn't ask twice for a refund already under way", async () => {
-    const { service, paystack } = setup();
-    await service.refund(
-      newOrder({ refund: { status: "pending", paystackRefundId: 5 } }) as never,
-    );
-    expect(paystack.createRefund).not.toHaveBeenCalled();
+describe("OrderTimersService.tick", () => {
+  it("applies unanswered changes before cancelling missed orders", async () => {
+    const { service, changes } = setup();
+    await service.tick(NOW);
+    expect(changes.applyDue).toHaveBeenCalledWith(NOW);
   });
 });
 
@@ -197,13 +212,7 @@ describe("OrderTimersService.handleRefundWebhook", () => {
       transaction: { reference: "CHK-ABC" },
     });
     expect(orderModel.updateOne).toHaveBeenCalledWith(
-      {
-        $or: [
-          { "refund.paystackRefundId": 99 },
-          { paystackReference: "CHK-ABC" },
-        ],
-        refund: { $exists: true },
-      },
+      { "refund.paystackRefundId": 99 },
       { $set: { "refund.status": "processed" } },
     );
   });

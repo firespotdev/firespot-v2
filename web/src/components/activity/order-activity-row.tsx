@@ -16,10 +16,12 @@ const STATUS: Record<OrderStatus, { label: string; className: string }> = {
   cancelled: { label: 'Cancelled', className: 'text-[#00000066]' },
 }
 
-const statusFor = (order: MyOrderListItem) =>
-  order.status === 'ready' && order.fulfilment.mode === 'pickup'
+const statusFor = (order: MyOrderListItem) => {
+  if (order.changeDeadline) return { ...STATUS.new, label: 'Waiting for you' }
+  return order.status === 'ready' && order.fulfilment.mode === 'pickup'
     ? { ...STATUS.ready, label: 'Ready for pickup' }
     : STATUS[order.status]
+}
 
 /** One of the customer's orders, opening its tracking page. */
 export function OrderActivityRow({ order }: { order: MyOrderListItem }) {

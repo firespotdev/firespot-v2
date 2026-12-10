@@ -88,6 +88,13 @@ export type DrawerContentType =
   | 'add-delivery-rider'
   | 'order-fees'
   | 'order-tracking-note'
+  | 'order-cancel'
+  | 'order-review-selection'
+  | 'order-refund'
+  | 'shop-order-options'
+  | 'my-order-options'
+  | 'my-order-cancel'
+  | 'my-order-change'
   | 'expense-repayment'
 
 export type DrawerDirection = 'left' | 'right' | 'top' | 'bottom'

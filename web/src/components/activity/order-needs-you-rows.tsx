@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { format } from 'date-fns'
 import { ChevronRight } from 'lucide-react'
 import { MerchantAvatar } from '@/components/layout'
 import { itemsLabel } from '@/components/orders/shop/order-format'
@@ -10,12 +11,20 @@ import { useMyOrders, type MyOrderListItem } from '@/services/orders'
 export function useOpenOrders(enabled: boolean): MyOrderListItem[] {
   const { data } = useMyOrders()
   if (!enabled) return []
-  return (data ?? []).filter((order) =>
+  const open = (data ?? []).filter((order) =>
     ['new', 'preparing', 'ready', 'on_the_way'].includes(order.status),
   )
+  // A change waiting for an answer goes first: it applies on its own after an hour.
+  return [...open.filter((o) => o.changeDeadline), ...open.filter((o) => !o.changeDeadline)]
 }
 
 function rowText(order: MyOrderListItem) {
+  if (order.changeDeadline) {
+    return {
+      title: 'Shop changed your order',
+      line: `Answer by ${format(new Date(order.changeDeadline), 'h:mm a')}`,
+    }
+  }
   if (order.status === 'new') {
     return { title: 'Order pending', line: 'Waiting for the shop to confirm' }
   }

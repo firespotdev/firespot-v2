@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { FlagPennantIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
-import type { ShopOrder } from '@/services/orders'
+import type { SellerCancelReason, ShopOrder } from '@/services/orders'
+import { refundedTotal, shopTakeHome } from './order-refunds'
 import { ngn, timeLeft } from './order-format'
 import { format } from 'date-fns'
 
@@ -12,16 +13,41 @@ interface StatusCopy {
 
 const firstName = (name?: string) => name?.trim().split(/\s+/)[0] || 'The customer'
 
+/** "because you can’t fulfil today", from the seller's side. */
+const SELLER_BECAUSE: Record<SellerCancelReason, string> = {
+  out_of_stock: 'because you’re out of stock',
+  cant_fulfil_today: 'because you can’t fulfil today',
+  zone_not_covered: 'because the delivery zone isn’t covered',
+  details_unclear: 'because the order details were unclear',
+  other: '',
+}
+
 function cancelledBody(order: ShopOrder, who: string, at: string): string {
-  const refund = ngn(order.total)
-  const reason = order.cancellation?.reason
-  if (order.cancellation?.cause === 'timeout') {
-    return `You didn’t confirm in time. This order was cancelled at ${at} and ${who} was refunded ${refund} automatically.`
+  const refund = ngn(refundedTotal(order))
+  const cancellation = order.cancellation
+  switch (cancellation?.cause) {
+    case 'timeout':
+      return `You didn’t confirm in time. This order was cancelled at ${at} and ${who} was refunded ${refund} automatically. Missed orders count against your shop. The first in 30 days doesn’t.`
+    case 'seller_cancel': {
+      const because = cancellation.reason ? SELLER_BECAUSE[cancellation.reason] : ''
+      const strike = cancellation.countsAgainstShop
+        ? 'It counts against your shop, because it isn’t your first in 30 days.'
+        : 'It’s your first cancellation in 30 days, so it doesn’t count against your shop.'
+      return `You cancelled this order at ${at}${because ? ` ${because}` : ''}. ${who} was refunded ${refund} and told why. ${strike}`
+    }
+    case 'change_rejected':
+      return `${who} didn’t accept your change, so the order was cancelled at ${at} and ${refund} refunded. It doesn’t count against your shop.`
+    default:
+      return `${who} cancelled before you confirmed and was refunded ${refund}. It doesn’t count against your shop.`
   }
-  if (order.cancellation?.by === 'seller') {
-    return `You cancelled this order at ${at}${reason ? ` because ${reason}` : ''}. ${who} was refunded ${refund} and told why.`
-  }
-  return `${who} cancelled this order at ${at} and was refunded ${refund}.`
+}
+
+function changeSentBody(order: ShopOrder, who: string): string {
+  const change = order.changeRequest
+  if (!change) return ''
+  const changed = change.lines.filter((line) => line.to < line.from).length
+  const by = format(new Date(change.deadline), 'h:mm a')
+  return `Waiting for ${who} to agree. You changed ${changed === 1 ? '1 item' : `${changed} items`}, so the new total is ${ngn(change.total)}. ${who} has until ${by} to answer. If not, the change applies and ${who} gets ${ngn(change.refund)} back.`
 }
 
 /** The chip and the one card that says what's happening and what to do. */
@@ -31,6 +57,9 @@ export function statusCopy(order: ShopOrder, now = new Date()): StatusCopy {
   const time = (value?: string) => (value ? format(new Date(value), 'h:mm a') : '')
   switch (order.status) {
     case 'new': {
+      if (order.changePending) {
+        return { chip: `Waiting for ${who}`, body: changeSentBody(order, who) }
+      }
       const left = timeLeft(order.confirmDeadline, now)
       const by = order.confirmDeadline
         ? format(new Date(order.confirmDeadline), "h:mm a 'on' MMM d")
@@ -84,7 +113,7 @@ export function statusCopy(order: ShopOrder, now = new Date()): StatusCopy {
             <b className="font-bold text-black">
               {pickup ? 'Handed over' : 'Delivered'} at {time(order.completedAt)}.
             </b>{' '}
-            Saved to your Sales and {who}’s receipts. {ngn(order.payout.net)} reaches
+            Saved to your Sales and {who}’s receipts. {ngn(shopTakeHome(order))} reaches
             your bank on the next working day.
           </>
         ),
@@ -96,7 +125,7 @@ export function statusCopy(order: ShopOrder, now = new Date()): StatusCopy {
             ? 'Cancelled · not confirmed'
             : order.cancellation?.by === 'seller'
               ? 'Cancelled by you'
-              : 'Cancelled',
+              : 'Cancelled by the customer',
         body: cancelledBody(order, who, time(order.cancellation?.at)),
       }
   }

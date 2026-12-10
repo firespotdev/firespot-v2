@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
 import { Order, OrderDocument } from "../schemas/order.schema";
+import { Refund, RefundDocument } from "../schemas/refund.schema";
 import { Spot } from "../schemas/spot.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import {
@@ -10,6 +11,8 @@ import {
   toCustomerOrder,
   toOrderListItem,
 } from "./order-view";
+import { orderSpots } from "./order-spots";
+import { saleRefunds } from "./order-sale-refunds";
 import type { OrderStatus } from "./order-state";
 
 type OrderRow = Order & { _id: Types.ObjectId; createdAt?: Date };
@@ -41,6 +44,8 @@ export class CustomerOrdersService {
     @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
     @InjectModel(Spot.name) private readonly spotModel: Model<Spot>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    @InjectModel(Refund.name)
+    private readonly refundModel?: Model<RefundDocument>,
   ) {}
 
   async list(customerId: string) {
@@ -54,11 +59,14 @@ export class CustomerOrdersService {
       .lean<OrderRow[]>()
       .exec();
     const [spots, shops] = await Promise.all([
-      this.spotNames(orders.map((o) => o.spotId)),
+      orderSpots(
+        this.spotModel,
+        orders.map((o) => o.spotId),
+      ),
       this.shops(orders.map((o) => o.merchantId)),
     ]);
     return orders.map((order) => ({
-      ...toOrderListItem(order, { spotName: spots.get(String(order.spotId)) }),
+      ...toOrderListItem(order, spots.get(String(order.spotId)) ?? {}),
       shop: toShop(shops.get(String(order.merchantId))),
     }));
   }
@@ -83,24 +91,19 @@ export class CustomerOrdersService {
           .lean<{ pin: string; handoverToken: string }>()
           .exec()
       : null;
-    const [spots, shops] = await Promise.all([
-      this.spotNames([order.spotId]),
+    const [spots, shops, refunds] = await Promise.all([
+      orderSpots(this.spotModel, [order.spotId]),
       this.shops([order.merchantId]),
+      saleRefunds(this.refundModel, order.saleId),
     ]);
-    return toCustomerOrder(
-      { ...order, pin: secrets?.pin, handoverToken: secrets?.handoverToken },
-      { spotName: spots.get(String(order.spotId)) },
-      toShop(shops.get(String(order.merchantId))),
-    );
-  }
-
-  private async spotNames(ids: Types.ObjectId[]) {
-    const spots = await this.spotModel
-      .find({ _id: { $in: ids } })
-      .select("name")
-      .lean<Array<{ _id: Types.ObjectId; name: string }>>()
-      .exec();
-    return new Map(spots.map((spot) => [String(spot._id), spot.name]));
+    return {
+      ...toCustomerOrder(
+        { ...order, pin: secrets?.pin, handoverToken: secrets?.handoverToken },
+        spots.get(String(order.spotId)) ?? {},
+        toShop(shops.get(String(order.merchantId))),
+      ),
+      refunds,
+    };
   }
 
   private async shops(ids: Types.ObjectId[]) {
