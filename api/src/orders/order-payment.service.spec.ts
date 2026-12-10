@@ -6,6 +6,7 @@ const merchantId = new Types.ObjectId();
 const customerId = new Types.ObjectId();
 const spotId = new Types.ObjectId();
 const productId = new Types.ObjectId();
+const draftId = new Types.ObjectId();
 const REF = "CHK-ABC";
 const PAID_AT = "2026-12-09T10:00:00.000Z";
 
@@ -67,6 +68,7 @@ function setup(
     claimed?: boolean;
     settings?: Record<string, unknown>;
     stockOk?: boolean;
+    draftTaken?: boolean;
   } = {},
 ) {
   const checkout = opts.checkout === undefined ? checkoutDoc() : opts.checkout;
@@ -87,6 +89,14 @@ function setup(
   const orderModel = {
     findById: jest.fn(() => exec({ _id: "existing-order" })),
     findOne: jest.fn(() => exec(null)),
+    findOneAndUpdate: jest.fn(
+      (_filter: unknown, update: { $set: Record<string, unknown> }) =>
+        exec(
+          opts.draftTaken
+            ? null
+            : { _id: draftId, sequence: 4, status: "draft", ...update.$set },
+        ),
+    ),
     create: jest.fn((doc: Record<string, unknown>) => {
       created.push(doc);
       return Promise.resolve({ _id: new Types.ObjectId(), ...doc });
@@ -237,5 +247,42 @@ describe("OrderPaymentService.failPayment", () => {
       { returnDocument: "after" },
     );
     expect(sales.releaseOrderCollection).toHaveBeenCalled();
+  });
+});
+
+describe("OrderPaymentService paying a seller's link", () => {
+  it("makes the seller's draft New in place, keeping its number", async () => {
+    const { service, orderModel, created } = setup({
+      checkout: checkoutDoc({ draftOrderId: draftId }),
+    });
+    const order = await service.confirmPayment(REF, paid());
+    expect(created).toHaveLength(0);
+    const [filter, update] = orderModel.findOneAndUpdate.mock
+      .calls[0] as unknown as [
+      unknown,
+      { $set: Record<string, unknown>; $unset: unknown },
+    ];
+    expect(filter).toEqual({
+      _id: draftId,
+      status: { $in: ["draft", "archived"] },
+    });
+    expect(update.$set).toMatchObject({
+      status: "new",
+      customerUserId: customerId,
+      total: 9025,
+      paystackReference: REF,
+    });
+    expect(update.$unset).toEqual({ payLink: 1 });
+    expect(order?.sequence).toBe(4);
+  });
+
+  it("still makes an order when the draft was paid another way", async () => {
+    const { service, created } = setup({
+      checkout: checkoutDoc({ draftOrderId: draftId }),
+      draftTaken: true,
+    });
+    await service.confirmPayment(REF, paid());
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({ source: "seller", sequence: 7 });
   });
 });

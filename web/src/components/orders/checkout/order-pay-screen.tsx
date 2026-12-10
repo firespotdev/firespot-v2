@@ -12,6 +12,10 @@ import type { SavedCard } from '@/services/sales/interface'
 
 interface OrderPayScreenProps {
   checkout: OrderCheckout
+  /** In place of when the order was made, e.g. "Pay by tomorrow, 3:10 PM". */
+  timeNote?: string
+  /** In place of where it goes, e.g. "plus delivery, or free pickup". */
+  fulfilmentNote?: string
   /** Saved card, or Paystack with a channel picked on Pay. */
   selectedRail: Extract<PaymentRail, 'saved' | 'multiple'>
   /** The card charged when the rail is "saved". */
@@ -31,6 +35,8 @@ const fulfilmentText = (checkout: OrderCheckout) =>
 /** "Pay" for an order: who it's from, the total, what and where, and how. */
 export function OrderPayScreen({
   checkout,
+  timeNote,
+  fulfilmentNote,
   selectedRail,
   savedCard,
   onChangeMethod,
@@ -129,10 +135,10 @@ export function OrderPayScreen({
               {checkout.itemCount} item{checkout.itemCount === 1 ? '' : 's'}
               <ChevronDown className="size-3.5" />
             </Button>
-            <span>{fulfilmentText(checkout)}</span>
+            <span>{fulfilmentNote ?? fulfilmentText(checkout)}</span>
           </p>
           <p className="mt-2 text-sm font-medium text-[#00000066]">
-            {formatSaleTime(checkout.createdAt)}
+            {timeNote ?? formatSaleTime(checkout.createdAt)}
           </p>
         </div>
 

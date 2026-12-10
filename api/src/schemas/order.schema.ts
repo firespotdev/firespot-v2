@@ -59,7 +59,8 @@ const OrderItemSchema = SchemaFactory.createForClass(OrderItem);
 /** How the order reaches the customer. */
 @Schema({ _id: false })
 export class OrderFulfilment {
-  @Prop({ type: String, enum: ["delivery", "pickup"], required: true })
+  /** Empty only on a draft that leaves the choice to the customer. */
+  @Prop({ type: String, enum: ["delivery", "pickup"] })
   mode: FulfilmentMode;
 
   /** Not chosen yet until the seller picks it while preparing. */
@@ -201,6 +202,17 @@ export class Order {
   /** Who the rider link was made for, and when. */
   @Prop({ type: { phone: String, createdAt: Date }, _id: false })
   riderLink?: { phone: string; createdAt: Date };
+
+  /** The secret in a seller-created order's payment link. */
+  @Prop({ select: false, unique: true, sparse: true })
+  payLinkToken?: string;
+
+  /** A seller-created order's payment link: valid 24 hours from sending. */
+  @Prop({
+    type: { sentAt: Date, expiresAt: Date, customerChooses: Boolean },
+    _id: false,
+  })
+  payLink?: { sentAt: Date; expiresAt: Date; customerChooses: boolean };
 
   /** The shop policies in force when the customer paid. */
   @Prop({ type: Object })

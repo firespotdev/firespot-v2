@@ -137,6 +137,10 @@ export class OrderCheckout {
   @Prop({ type: Types.ObjectId, ref: "Order" })
   orderId?: Types.ObjectId;
 
+  /** The seller-created order this pays, when it came from a payment link. */
+  @Prop({ type: Types.ObjectId, ref: "Order", index: true })
+  draftOrderId?: Types.ObjectId;
+
   /** Unpaid checkouts stop being payable after this. */
   @Prop({ required: true })
   expiresAt: Date;

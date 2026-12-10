@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  GoneException,
   Injectable,
   Logger,
   NotFoundException,
@@ -26,6 +27,7 @@ import { User, UserDocument } from "../schemas/user.schema";
 import { PaystackService } from "../users/services/paystack.service";
 import {
   CheckoutCartDto,
+  CheckoutFulfilmentDto,
   CreateCheckoutDto,
   PayCheckoutDto,
 } from "./dto/order-checkout.dto";
@@ -47,6 +49,38 @@ import {
 } from "../payments/paystack-collection-channels";
 import { getEffectiveTier } from "../merchant-plans/constants/plans";
 import { OrderSettingsService } from "./order-settings.service";
+
+/**
+ * The cart behind a payment link: the seller's items, and the seller's
+ * delivery or pickup unless they left it to the customer.
+ */
+function linkCart(
+  link: OrderDocument,
+  chosen: CheckoutFulfilmentDto,
+): CreateCheckoutDto {
+  const { fulfilment } = link;
+  return {
+    merchantId: String(link.merchantId),
+    items: link.items
+      .filter((item) => item.productId)
+      .map((item) => ({
+        productId: String(item.productId),
+        quantity: item.quantity,
+        valueIds:
+          (item.selectedVariant as { valueIds?: string[] } | undefined)
+            ?.valueIds ?? [],
+      })),
+    fulfilment: link.payLink?.customerChooses
+      ? chosen
+      : {
+          mode: fulfilment.mode,
+          areaId: fulfilment.areaId,
+          address: fulfilment.address,
+          spotId:
+            fulfilment.mode === "pickup" ? String(link.spotId) : undefined,
+        },
+  };
+}
 
 /** How long a priced cart can be paid before the customer starts again. */
 const CHECKOUT_LIFETIME_MS = 60 * 60_000;
@@ -108,17 +142,12 @@ export class OrderCheckoutService {
     };
   }
 
-  async create(customerId: string, dto: CreateCheckoutDto) {
-    if (customerId === dto.merchantId) {
-      throw new ForbiddenException("You can't order from your own shop");
-    }
-    const customer = await this.userModel
-      .findById(customerId)
-      .select("fullName fullPhoneNumber")
-      .exec();
-    if (!customer?.fullPhoneNumber) {
-      throw new ForbiddenException("Add your phone number to order");
-    }
+  /**
+   * Prices a cart the way checkout does. With no fulfilment it is a seller's
+   * draft that leaves delivery or pickup to the customer: no fee yet, and it
+   * belongs to the location the shop sells from.
+   */
+  async quote(dto: CheckoutCartDto & { fulfilment?: CheckoutFulfilmentDto }) {
     const { merchant, settings, spots, products, lines } =
       await this.loadCart(dto);
     if (!takesOrders(settings)) {
@@ -135,33 +164,90 @@ export class OrderCheckoutService {
       priceLines(products, lines, String(merchant._id)),
     );
     const choices = checkoutChoices({ settings, spots, products, lines });
-    const fulfilment = this.pickFulfilment(dto, choices);
+    if (!dto.fulfilment) this.assertSomeOptionFits(choices);
+    const picked = dto.fulfilment
+      ? this.pickFulfilment(dto.fulfilment, choices)
+      : null;
+    const spotId = picked?.spotId ?? choices.shoppingSpot?._id;
+    if (!spotId) {
+      throw new UnprocessableEntityException("This shop has no open location");
+    }
     const totals = orderTotals({
       items: priced,
-      deliveryFee: fulfilment.fee,
+      deliveryFee: picked?.fee ?? 0,
     });
+    return { merchant, priced, picked, spotId, totals };
+  }
+
+  async create(customerId: string, dto: CreateCheckoutDto) {
+    const link = dto.linkToken ? await this.openLink(dto.linkToken) : null;
+    const cart = link ? linkCart(link, dto.fulfilment) : dto;
+    if (customerId === cart.merchantId) {
+      throw new ForbiddenException("You can't order from your own shop");
+    }
+    const customer = await this.userModel
+      .findById(customerId)
+      .select("fullName fullPhoneNumber")
+      .exec();
+    if (!customer?.fullPhoneNumber) {
+      throw new ForbiddenException("Add your phone number to order");
+    }
+    if (link && !link.payLink?.customerChooses) {
+      const open = await this.openLinkCheckout(link, customerId);
+      if (open)
+        return this.view(open, await this.merchantRecord(cart.merchantId));
+    }
+    const { merchant, priced, picked, spotId, totals } = await this.quote(cart);
 
     const checkout = await this.checkoutModel.create({
       merchantId: merchant._id,
       customerUserId: customer._id,
-      customerName: customer.fullName,
+      customerName: customer.fullName ?? link?.customerName,
       customerPhone: customer.fullPhoneNumber,
-      spotId: new Types.ObjectId(fulfilment.spotId),
+      spotId: new Types.ObjectId(spotId),
       items: priced.map((line) => ({
         ...line,
         productId: new Types.ObjectId(line.productId),
       })),
       fulfilment: {
-        mode: dto.fulfilment.mode,
-        areaId: fulfilment.areaId,
-        areaName: fulfilment.areaName,
-        address: fulfilment.address,
+        mode: cart.fulfilment.mode,
+        areaId: picked?.areaId,
+        areaName: picked?.areaName,
+        address: picked?.address,
       },
       ...totals,
       status: "pending",
-      expiresAt: new Date(Date.now() + CHECKOUT_LIFETIME_MS),
+      draftOrderId: link?._id,
+      // A payment link is payable until it expires; a cart for an hour.
+      expiresAt:
+        link?.payLink?.expiresAt ?? new Date(Date.now() + CHECKOUT_LIFETIME_MS),
     });
     return this.view(checkout, merchant);
+  }
+
+  /** The seller's order behind a payment link, while it can still be paid. */
+  private async openLink(token: string): Promise<OrderDocument> {
+    const order = await this.orderModel.findOne({ payLinkToken: token }).exec();
+    if (!order || order.status !== "draft" || !order.payLink) {
+      throw new GoneException("This payment link no longer works");
+    }
+    if (order.payLink.expiresAt.getTime() <= Date.now()) {
+      throw new GoneException("This payment link has expired");
+    }
+    return order;
+  }
+
+  /** Opening the same link again picks up the customer's unpaid checkout. */
+  private openLinkCheckout(link: OrderDocument, customerId: string) {
+    return this.checkoutModel
+      .findOne({
+        draftOrderId: link._id,
+        customerUserId: new Types.ObjectId(customerId),
+        status: { $in: ["pending", "failed"] },
+        expiresAt: { $gt: new Date() },
+      })
+      .sort({ createdAt: -1 })
+      .exec();
   }
 
   async get(customerId: string, checkoutId: string) {
@@ -424,8 +510,10 @@ export class OrderCheckoutService {
     return null;
   }
 
-  private pickFulfilment(dto: CreateCheckoutDto, choices: CheckoutChoices) {
-    const { fulfilment } = dto;
+  private pickFulfilment(
+    fulfilment: CheckoutFulfilmentDto,
+    choices: CheckoutChoices,
+  ) {
     if (fulfilment.mode === "delivery") {
       const area = choices.delivery?.areas.find(
         (candidate) => candidate.id === fulfilment.areaId,
@@ -450,6 +538,24 @@ export class OrderCheckoutService {
     }
     this.assertInStock(spot.missing);
     return { spotId: spot.spotId, fee: 0 };
+  }
+
+  /** Leaving the choice to the customer needs one option that can fill it. */
+  private assertSomeOptionFits(choices: CheckoutChoices) {
+    const options = [
+      ...(choices.delivery ? [choices.delivery.missing] : []),
+      ...choices.pickup.map((spot) => spot.missing),
+    ];
+    if (
+      options.length === 0 ||
+      options.some((missing) => missing.length === 0)
+    ) {
+      return;
+    }
+    const missing = [...new Set(options.flat())];
+    throw new UnprocessableEntityException(
+      `${missing.join(", ")} ${missing.length === 1 ? "isn't" : "aren't"} in stock for delivery or pickup`,
+    );
   }
 
   private assertInStock(missing: string[]) {

@@ -138,7 +138,9 @@ export class OrderPaymentService {
       .exec();
     if (!claimed) return this.existingOrder(checkout._id);
 
-    const order = await this.createOrder(claimed, data, paidAt);
+    const order =
+      (claimed.draftOrderId && (await this.payDraft(claimed, data, paidAt))) ||
+      (await this.createOrder(claimed, data, paidAt));
     await this.checkoutModel.updateOne(
       { _id: claimed._id },
       { $set: { orderId: order._id }, $unset: { authorizationUrl: 1 } },
@@ -192,11 +194,15 @@ export class OrderPaymentService {
       : null;
   }
 
-  private async createOrder(
+  /**
+   * What a paid checkout puts on its order: the customer, items, choice and
+   * money, and the move from unpaid to New (or on to Preparing on auto-accept).
+   */
+  private async paidFields(
     checkout: OrderCheckoutDocument,
     data: PaystackPaymentData,
     paidAt: Date,
-  ): Promise<OrderDocument> {
+  ) {
     const merchantId = String(checkout.merchantId);
     const settings = await this.settings.get(merchantId);
     const actor: OrderActor = {
@@ -235,19 +241,14 @@ export class OrderPaymentService {
       );
       confirmDeadline = undefined;
     }
-    const last = steps[steps.length - 1];
     const policies = await this.userModel
       .findById(merchantId)
       .select("shopPolicies")
       .lean<{ shopPolicies?: Record<string, unknown> }>()
       .exec();
-
-    try {
-      return await this.orderModel.create({
-        merchantId: checkout.merchantId,
-        sequence: await nextOrderSequence(this.counterModel, merchantId),
+    return {
+      fields: {
         spotId: checkout.spotId,
-        source: "checkout",
         customerUserId: checkout.customerUserId,
         customerName: checkout.customerName,
         customerPhone: checkout.customerPhone,
@@ -263,14 +264,12 @@ export class OrderPaymentService {
           lineTotal: item.lineTotal,
         })),
         fulfilment: { ...checkout.fulfilment, deliveredBy: null },
-        status: last.status,
+        status: steps[steps.length - 1].status,
         subtotal: checkout.subtotal,
         vatRate: checkout.vatRate,
         vat: checkout.vat,
         deliveryFee: checkout.deliveryFee,
         total: checkout.total,
-        pin: generateOrderPin(),
-        handoverToken: generateHandoverToken(),
         confirmDeadline,
         policySnapshot: policies?.shopPolicies,
         checkoutId: checkout._id,
@@ -281,7 +280,54 @@ export class OrderPaymentService {
         paystackFee:
           typeof data.fees === "number" ? data.fees / 100 : undefined,
         paymentChannel: data.channel,
-        timeline: steps.map((step) => step.timeline),
+      },
+      timeline: steps.map((step) => step.timeline),
+    };
+  }
+
+  /**
+   * A seller-created order paid from its link becomes New in place, keeping
+   * its number. Money taken on a link the seller archived meanwhile still
+   * makes the order. Null when another payment got there first.
+   */
+  private async payDraft(
+    checkout: OrderCheckoutDocument,
+    data: PaystackPaymentData,
+    paidAt: Date,
+  ): Promise<OrderDocument | null> {
+    const { fields, timeline } = await this.paidFields(checkout, data, paidAt);
+    return this.orderModel
+      .findOneAndUpdate(
+        {
+          _id: checkout.draftOrderId,
+          status: { $in: ["draft", "archived"] },
+        },
+        {
+          $set: fields,
+          $unset: { payLink: 1 },
+          $push: { timeline: { $each: timeline } },
+        },
+        { returnDocument: "after" },
+      )
+      .exec();
+  }
+
+  private async createOrder(
+    checkout: OrderCheckoutDocument,
+    data: PaystackPaymentData,
+    paidAt: Date,
+  ): Promise<OrderDocument> {
+    const merchantId = String(checkout.merchantId);
+    const { fields, timeline } = await this.paidFields(checkout, data, paidAt);
+    try {
+      return await this.orderModel.create({
+        ...fields,
+        merchantId: checkout.merchantId,
+        sequence: await nextOrderSequence(this.counterModel, merchantId),
+        source: checkout.draftOrderId ? "seller" : "checkout",
+        pin: generateOrderPin(),
+        handoverToken: generateHandoverToken(),
+        timeline,
       });
     } catch (error) {
       // A redelivered webhook racing this one already made the order.

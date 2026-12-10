@@ -31,6 +31,8 @@ interface OrderTotalsProps {
   vatRate: number
   fulfilment: CheckoutFulfilment | null
   onChooseFulfilment: () => void
+  /** The Delivery/Pickup row before a choice. */
+  emptyLabel?: string
 }
 
 /** Subtotal, VAT, the Delivery/Pickup choice and the total. */
@@ -39,6 +41,7 @@ export function OrderTotals({
   vatRate,
   fulfilment,
   onChooseFulfilment,
+  emptyLabel = 'Add',
 }: OrderTotalsProps) {
   const fee = fulfilment?.mode === 'delivery' ? fulfilment.fee : 0
   const { vat, total } = orderTotals(subtotal, vatRate, fee)
@@ -63,7 +66,7 @@ export function OrderTotals({
           className="h-auto w-auto min-w-0 gap-1 p-0 text-[15px] font-bold text-[#0A7AFF] hover:bg-transparent hover:text-[#0A7AFF]"
         >
           <span className="truncate">
-            {fulfilment ? fulfilmentLabel(fulfilment) : 'Add'}
+            {fulfilment ? fulfilmentLabel(fulfilment) : emptyLabel}
           </span>
           <ChevronRight className="size-5" />
         </Button>

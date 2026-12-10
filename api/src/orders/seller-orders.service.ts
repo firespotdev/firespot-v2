@@ -97,7 +97,11 @@ export class SellerOrdersService {
     const [orders, counts] = await Promise.all([
       this.orderModel
         .find(filter)
-        .sort({ paidAt: tab === "new" ? 1 : -1, createdAt: -1 })
+        .sort(
+          tab === "drafts"
+            ? { "payLink.sentAt": -1 }
+            : { paidAt: tab === "new" ? 1 : -1, createdAt: -1 },
+        )
         .limit(LIST_LIMIT)
         .lean<Array<Order & { _id: Types.ObjectId; createdAt?: Date }>>()
         .exec(),

@@ -66,7 +66,14 @@ export const useCreateCheckout = () =>
       merchantId: string
       items: CheckoutLine[]
       fulfilment: CheckoutFulfilment
-    }) => CheckoutApi.create(input.merchantId, input.items, input.fulfilment),
+      linkToken?: string
+    }) =>
+      CheckoutApi.create(
+        input.merchantId,
+        input.items,
+        input.fulfilment,
+        input.linkToken,
+      ),
   })
 
 export const usePayCheckout = () =>

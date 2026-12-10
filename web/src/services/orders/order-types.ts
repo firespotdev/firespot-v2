@@ -7,7 +7,15 @@ export type OrderStatus =
   | 'completed'
   | 'cancelled'
 
-export type OrderTab = 'new' | 'ongoing' | 'completed' | 'cancelled'
+export type OrderTab = 'new' | 'ongoing' | 'completed' | 'drafts' | 'cancelled'
+
+/** A seller-created order's payment link, while it is unpaid. */
+export interface PayLinkInfo {
+  sentAt: string
+  expiresAt: string
+  /** The customer picks delivery or pickup on the link. */
+  customerChooses: boolean
+}
 
 export interface OrderFulfilmentView {
   mode: 'delivery' | 'pickup'
@@ -35,6 +43,7 @@ export interface OrderListItem {
   changeDeadline?: string
   customerName?: string
   fulfilment: OrderFulfilmentView
+  payLink?: PayLinkInfo
 }
 
 export interface OrderLineView {

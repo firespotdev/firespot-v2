@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { X, Search, ChevronRight, ArrowLeft } from 'lucide-react'
-import { Skeleton } from '@/components/ui'
+import { Button, Skeleton } from '@/components/ui'
 import { useCustomers } from '@/services/customers/hooks'
 import { useDrawerStore } from '@/services/drawer'
 import { MerchantAvatar } from '../layout/MerchantAvatar'
@@ -15,6 +15,8 @@ interface Props {
   /** Shows the additional balance-attribution guidance for part payments. */
   requireCustomer?: boolean
   title?: string
+  /** Shows Skip in place of the back arrow, as on Create order. */
+  showSkip?: boolean
 }
 
 export function CustomerSelectDrawer({
@@ -22,6 +24,7 @@ export function CustomerSelectDrawer({
   onBack,
   requireCustomer = false,
   title = 'Who paid you?',
+  showSkip = false,
 }: Props) {
   const closeDrawer = useDrawerStore((state) => state.closeDrawer)
   const openDrawer = useDrawerStore((state) => state.openDrawer)
@@ -40,7 +43,7 @@ export function CustomerSelectDrawer({
         onBack: () => {
           openDrawer({
             type: 'customer-select',
-            props: { onSelect, onBack, requireCustomer, title },
+            props: { onSelect, onBack, requireCustomer, title, showSkip },
           })
         },
       },
@@ -58,6 +61,16 @@ export function CustomerSelectDrawer({
       <div className="flex flex-col gap-3 py-2">
         {/* Header */}
         <div className="flex justify-between items-center pb-1">
+          {showSkip ? (
+            // Drawn on Create order; it has no action yet.
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto w-auto p-2 text-[14px] font-medium text-black underline underline-offset-4 hover:bg-transparent"
+            >
+              Skip
+            </Button>
+          ) : (
           <button
             onClick={onBack || closeDrawer}
             type="button"
@@ -66,6 +79,7 @@ export function CustomerSelectDrawer({
           >
             <ArrowLeft className="w-5 h-5 text-black" />
           </button>
+          )}
 
           <h2 className="text-[16px] font-bold text-black flex-1 text-center">
             {title}

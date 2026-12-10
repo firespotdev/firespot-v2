@@ -15,6 +15,7 @@ import {
   showNotificationToast,
 } from '@/components/ui'
 import { cn } from '@/lib/utils'
+import { useStartOrder } from '@/components/orders/create/use-start-order'
 import { CustomerProfileHeader } from '@/components/customers/customer-profile-header'
 import { CustomerActivityTab } from '@/components/customers/customer-activity-tab'
 import { CustomerFeedbackTab } from '@/components/customers/customer-feedback-tab'
@@ -39,6 +40,7 @@ export default function CustomerDetailPage({
   const { data, isLoading } = useCustomerDetails(customerId)
   const setFavorite = useSetCustomerFavorite(customerId)
   const openDrawer = useDrawerStore((state) => state.openDrawer)
+  const startOrder = useStartOrder()
   const [activeTab, setActiveTab] = useState<CustomerTab>('activity')
 
   if (isLoading) {
@@ -105,6 +107,7 @@ export default function CustomerDetailPage({
         onMessage: () => openPhone('sms'),
         onRecordSale: () => recordSale(),
         onRecordOutstanding: () => recordSale(true),
+        onCreateOrder: () => startOrder.forCustomer(customer),
       },
     })
 

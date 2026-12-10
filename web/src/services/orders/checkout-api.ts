@@ -130,15 +130,18 @@ export const CheckoutApi = {
     return data
   },
 
+  /** With a link token, the seller's order behind the link is what's priced. */
   create: async (
     merchantId: string,
     items: CheckoutLine[],
     fulfilment: CheckoutFulfilment,
+    linkToken?: string,
   ): Promise<OrderCheckout> => {
     const { data } = await apiClient.post<OrderCheckout>('/orders/checkout', {
       merchantId,
       items,
       fulfilment: fulfilmentPayload(fulfilment),
+      ...(linkToken ? { linkToken } : {}),
     })
     return data
   },

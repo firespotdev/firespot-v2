@@ -101,6 +101,7 @@ import { PayCatalogueDrawer } from './pay-catalogue-drawer'
 import { PayCurrentPurchaseDrawer } from './pay-current-purchase-drawer'
 import { OrderSummaryDrawer } from './order-summary-drawer'
 import { CheckoutFulfilmentDrawer } from '@/components/orders/checkout/checkout-fulfilment-drawer'
+import { CreateOrderDrawer } from '@/components/orders/create/create-order-drawer'
 import { UnconfirmedDetailsDrawer } from './unconfirmed-details-drawer'
 import { PaymentMethodsActiveDrawer } from './payment-methods-active-drawer'
 import { MultiplePaymentOptionsDrawer } from './multiple-payment-options-drawer'
@@ -737,6 +738,14 @@ const DRAWER_CONFIG: Record<
   'order-summary': {
     title: 'Your order',
     Content: OrderSummaryDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'overflow-hidden bg-white',
+  },
+  'create-order': {
+    title: 'Create order',
+    Content: CreateOrderDrawer,
     noHeader: true,
     direction: 'bottom',
     dismissible: true,

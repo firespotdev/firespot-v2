@@ -63,6 +63,7 @@ export type DrawerContentType =
   | 'pay-current-purchase'
   | 'order-summary'
   | 'checkout-fulfilment'
+  | 'create-order'
   | 'unconfirmed-details'
   | 'payment-methods-active'
   | 'multiple-payment-options'

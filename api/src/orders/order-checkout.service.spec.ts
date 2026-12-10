@@ -56,6 +56,8 @@ function setup(
     takesOrders?: boolean;
     checkout?: Record<string, unknown>;
     chargeOk?: boolean;
+    link?: Record<string, unknown> | null;
+    openLinkCheckout?: Record<string, unknown> | null;
   } = {},
 ) {
   const saved: Record<string, unknown>[] = [];
@@ -75,7 +77,10 @@ function setup(
       saved.push(doc);
       return Promise.resolve({ _id: checkoutId, ...doc });
     }),
-    findOne: jest.fn(() => exec(checkout)),
+    findOne: jest.fn(() => ({
+      ...exec(checkout),
+      sort: () => exec(opts.openLinkCheckout ?? null),
+    })),
     findById: jest.fn(() => exec(checkout)),
     findOneAndUpdate: jest.fn(
       (_f: unknown, update: { $set: Record<string, unknown> }) =>
@@ -112,7 +117,10 @@ function setup(
     findById: jest.fn(() => query({ name: "Wuse", address: "14 Aminu" })),
   };
   const productModel = { find: jest.fn(() => query([product])) };
-  const orderModel = { findById: jest.fn(() => query(null)) };
+  const orderModel = {
+    findById: jest.fn(() => query(null)),
+    findOne: jest.fn(() => exec(opts.link ?? null)),
+  };
   const settingsService = {
     get: jest.fn(() =>
       Promise.resolve(opts.takesOrders === false ? withDefaults({}) : settings),
@@ -219,6 +227,14 @@ describe("OrderCheckoutService.create", () => {
         cart({ mode: "pickup", spotId: String(wuse) }),
       ),
     ).rejects.toThrow("Sunset Spritz isn't in stock there");
+  });
+
+  it("refuses to leave the choice to the customer when no option has the items", async () => {
+    const { service } = setup({ stock: 1 });
+    const open = { merchantId, items: cart({}).items };
+    await expect(service.quote(open)).rejects.toThrow(
+      "Sunset Spritz isn't in stock for delivery or pickup",
+    );
   });
 
   it("refuses an area the shop doesn't deliver to", async () => {
@@ -394,5 +410,85 @@ describe("OrderCheckoutService.get", () => {
     });
     await service.get(customerId, String(checkoutId));
     expect(paystack.verifyTransaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("OrderCheckoutService.create from a payment link", () => {
+  const linkToken = "a".repeat(43);
+  const expiresAt = new Date(Date.now() + 3_600_000);
+  const link = (overrides: Record<string, unknown> = {}) => ({
+    _id: new Types.ObjectId(),
+    merchantId: merchant._id,
+    spotId: wuse,
+    status: "draft",
+    customerName: "Ada from the shop",
+    items: [{ productId, quantity: 1, selectedVariant: undefined }],
+    fulfilment: { mode: "pickup", deliveredBy: null },
+    payLink: { sentAt: new Date(), expiresAt, customerChooses: false },
+    ...overrides,
+  });
+  // What the page sends; the seller's link wins over it.
+  const sent = {
+    ...cart({ mode: "delivery", areaId: "island", address: "1 Broad St" }, 9),
+    linkToken,
+  };
+
+  it("uses the seller's items and pickup, payable until the link expires", async () => {
+    const draft = link();
+    const { service, saved } = setup({ link: draft });
+    await service.create(customerId, sent);
+    expect(saved[0]).toMatchObject({
+      draftOrderId: draft._id,
+      spotId: wuse,
+      fulfilment: { mode: "pickup" },
+      deliveryFee: 0,
+      expiresAt,
+    });
+    expect((saved[0].items as Array<{ quantity: number }>)[0].quantity).toBe(1);
+  });
+
+  it("takes the customer's choice when the seller left it to them", async () => {
+    const { service, saved } = setup({
+      link: link({
+        payLink: { sentAt: new Date(), expiresAt, customerChooses: true },
+        fulfilment: { deliveredBy: null },
+      }),
+    });
+    await service.create(customerId, sent);
+    expect(saved[0]).toMatchObject({
+      fulfilment: { mode: "delivery", areaId: "island" },
+      deliveryFee: 1500,
+    });
+  });
+
+  it("picks up the customer's unpaid checkout when they open the link again", async () => {
+    const { service, saved } = setup({
+      link: link(),
+      openLinkCheckout: {
+        _id: checkoutId,
+        status: "pending",
+        items: [],
+        fulfilment: { mode: "pickup" },
+        createdAt: new Date(),
+      },
+    });
+    const view = await service.create(customerId, sent);
+    expect(saved).toHaveLength(0);
+    expect(view.id).toBe(String(checkoutId));
+  });
+
+  it("refuses an expired or archived link", async () => {
+    const expired = setup({
+      link: link({
+        payLink: { sentAt: new Date(), expiresAt: new Date(0) },
+      }),
+    });
+    await expect(expired.service.create(customerId, sent)).rejects.toThrow(
+      "expired",
+    );
+    const archived = setup({ link: link({ status: "archived" }) });
+    await expect(archived.service.create(customerId, sent)).rejects.toThrow(
+      "no longer works",
+    );
   });
 });

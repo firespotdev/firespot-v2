@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useRouter } from '@bprogress/next/app'
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import {
@@ -11,21 +12,26 @@ import {
   LoaderCircle,
   showNotificationToast,
 } from '@/components/ui'
+import { useStartOrder } from '@/components/orders/create/use-start-order'
+import { DraftOrderCard } from '@/components/orders/shop/draft-order-card'
 import { OrderListCard } from '@/components/orders/shop/order-list-card'
+import { orderErrorMessage } from '@/components/orders/shop/order-errors'
 import { OrdersTopBar } from '@/components/orders/shop/orders-top-bar'
 import { useShopListAction } from '@/components/orders/shop/use-shop-list-action'
 import { useSafeBack } from '@/hooks/use-safe-back'
-import { useShopOrders, type OrderTab } from '@/services/orders'
+import { useArchiveDraft, useShopOrders, type OrderTab } from '@/services/orders'
 import { useUserProfile } from '@/services/users'
 
-type Chip = OrderTab | 'drafts'
+const CHIPS: OrderTab[] = ['new', 'ongoing', 'completed', 'drafts', 'cancelled']
 
-const CHIPS: Chip[] = ['new', 'ongoing', 'completed', 'drafts', 'cancelled']
+const isTab = (value: string | null): value is OrderTab =>
+  CHIPS.includes(value as OrderTab)
 
 const SUMMARY: Record<OrderTab, (n: number) => string> = {
   new: (n) => `${n} new order${n === 1 ? '' : 's'} . Confirm availability`,
   ongoing: (n) => `${n} ongoing order${n === 1 ? '' : 's'} . Update status accordingly`,
   completed: (n) => `${n} complete order${n === 1 ? '' : 's'} . Tap to see details`,
+  drafts: (n) => `${n} draft order${n === 1 ? '' : 's'} . Complete order creation`,
   cancelled: (n) => `${n} cancelled order${n === 1 ? '' : 's'} . Tap to see details`,
 }
 
@@ -33,13 +39,15 @@ const EMPTY: Record<OrderTab, string> = {
   new: 'No new orders yet . Share your shop link',
   ongoing: 'No ongoing orders yet',
   completed: 'No completed orders yet',
+  drafts: 'No draft orders',
   cancelled: 'No cancelled orders',
 }
 
 const NEXT_TAB: Record<OrderTab, OrderTab> = {
   new: 'ongoing',
   ongoing: 'completed',
-  completed: 'cancelled',
+  completed: 'drafts',
+  drafts: 'cancelled',
   cancelled: 'new',
 }
 
@@ -51,9 +59,26 @@ const CHIP =
   'h-9 shrink-0 border-0 px-4 text-[10px] leading-4 font-bold tracking-[1px] shadow-none'
 
 export default function OrdersPage() {
+  return (
+    <Suspense>
+      <OrdersScreen />
+    </Suspense>
+  )
+}
+
+function OrdersScreen() {
   const close = useSafeBack('/profile')
   const router = useRouter()
-  const [tab, setTab] = useState<OrderTab>('new')
+  const asked = useSearchParams().get('tab')
+  const [tab, setTab] = useState<OrderTab>(isTab(asked) ? asked : 'new')
+  // Sending a payment link lands here with ?tab=drafts, even when open.
+  const [seenAsked, setSeenAsked] = useState(asked)
+  if (asked !== seenAsked) {
+    setSeenAsked(asked)
+    if (isTab(asked)) setTab(asked)
+  }
+  const startOrder = useStartOrder()
+  const archive = useArchiveDraft()
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const { data, isPending, isError, refetch } = useShopOrders(tab, query.trim() || undefined)
@@ -62,8 +87,14 @@ export default function OrdersPage() {
   const orders = data?.orders ?? []
   const emptyNew = tab === 'new' && orders.length === 0 && !query
 
-  const pickChip = (chip: Chip) =>
-    chip === 'drafts' ? showNotificationToast({ message: 'Coming soon' }) : setTab(chip)
+  const pickChip = (chip: OrderTab) => setTab(chip)
+
+  const archiveDraft = (id: string) =>
+    archive.mutate(id, {
+      onSuccess: () => showNotificationToast({ message: 'Draft archived. Its link no longer works.' }),
+      onError: (error) =>
+        showNotificationToast({ message: orderErrorMessage(error), mode: 'error' }),
+    })
 
   const copyShopLink = async () => {
     if (!profile?.id) return
@@ -79,7 +110,7 @@ export default function OrdersPage() {
   return (
     <div className="min-h-dvh bg-linear-to-b from-white to-[#F2F4F6] font-satoshi">
       <div className="mx-auto flex min-h-dvh max-w-125 flex-col">
-        <OrdersTopBar onClose={close} />
+        <OrdersTopBar onClose={close} onNewOrder={startOrder.pickCustomer} />
 
         <div className="flex flex-1 flex-col gap-4 px-3 pt-4 pb-10">
           <h1 className="text-[32px] leading-9 font-bold tracking-[-0.4px] text-black">
@@ -163,14 +194,27 @@ export default function OrdersPage() {
                       : EMPTY[tab]
                     : SUMMARY[tab](orders.length)}
                 </p>
-                {orders.map((order) => (
+                {orders.map((order) =>
+                  tab === 'drafts' ? (
+                    <DraftOrderCard
+                      key={order.id}
+                      order={order}
+                      busy={
+                        (archive.isPending && archive.variables === order.id) ||
+                        (startOrder.reopen.isPending && startOrder.reopen.variables === order.id)
+                      }
+                      onArchive={() => archiveDraft(order.id)}
+                      onCreate={() => startOrder.reopen.mutate(order.id)}
+                    />
+                  ) : (
                   <OrderListCard
                     key={order.id}
                     order={order}
                     busy={busyId === order.id}
                     onAction={(picked) => run(picked, () => router.push(`/orders/${picked.id}`))}
                   />
-                ))}
+                  ),
+                )}
               </div>
 
               {emptyNew ? (

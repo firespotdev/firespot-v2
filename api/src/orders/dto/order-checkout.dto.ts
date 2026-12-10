@@ -10,6 +10,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -86,6 +87,13 @@ export class CreateCheckoutDto extends CheckoutCartDto {
   @ValidateNested()
   @Type(() => CheckoutFulfilmentDto)
   fulfilment: CheckoutFulfilmentDto;
+
+  /** Pay a seller-created order: its items and choices win over the cart's. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{40,64}$/)
+  linkToken?: string;
 }
 
 export class PayCheckoutDto {

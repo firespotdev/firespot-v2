@@ -2,6 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { Button, Spinner, showNotificationToast } from '@/components/ui'
+import { shareOrCopy } from '@/lib/utils/share-or-copy'
 import { ShopOrdersApi, type ShopOrder } from '@/services/orders'
 import { PILL_CLASS } from '../order-card-parts'
 import { orderErrorMessage } from '../order-errors'
@@ -10,19 +11,6 @@ import { deliveryPlace } from '../order-format'
 /** "Order #001 to 32 Ajose Adeogun Street. Open this at the door to hand it over: …" */
 const riderMessage = (order: ShopOrder, url: string) =>
   `You have a delivery. Order ${order.number} to ${deliveryPlace(order.fulfilment)}. Open this at the door to hand it over: ${url}`
-
-async function shareOrCopy(text: string): Promise<'shared' | 'copied' | 'cancelled'> {
-  if (typeof navigator.share === 'function') {
-    try {
-      await navigator.share({ text })
-      return 'shared'
-    } catch (error) {
-      if ((error as Error).name === 'AbortError') return 'cancelled'
-    }
-  }
-  await navigator.clipboard.writeText(text)
-  return 'copied'
-}
 
 /**
  * Sends the rider their handover link from the shop's phone, through any app.

@@ -8,6 +8,7 @@ import {
   useCheckoutChoices,
   useCheckoutFulfilmentStore,
   type CheckoutChoices,
+  type CheckoutFulfilment,
   type CheckoutLine,
 } from '@/services/orders'
 import { DeliveryAddressStep } from './delivery-address-step'
@@ -26,6 +27,12 @@ interface CheckoutFulfilmentDrawerProps {
   merchantId: string
   lines: CheckoutLine[]
   initialTab?: Tab
+  /**
+   * Takes the choice instead of the customer's checkout store: the seller's
+   * new order, or a payment link. With it the sheet can sit inside another.
+   */
+  onChoose?: (fulfilment: CheckoutFulfilment) => void
+  onClose?: () => void
 }
 
 const TABS = [
@@ -49,14 +56,18 @@ export function CheckoutFulfilmentDrawer({
   merchantId,
   lines,
   initialTab = 'delivery',
+  onChoose,
+  onClose,
 }: CheckoutFulfilmentDrawerProps) {
   const closeDrawer = useDrawerStore((state) => state.closeDrawer)
-  const choose = useCheckoutFulfilmentStore((state) => state.choose)
+  const storeChoice = useCheckoutFulfilmentStore((state) => state.choose)
+  const choose = (shop: string, fulfilment: CheckoutFulfilment) =>
+    onChoose ? onChoose(fulfilment) : storeChoice(shop, fulfilment)
   const { data: choices, isLoading } = useCheckoutChoices(merchantId, lines)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [area, setArea] = useState<Area | null>(null)
 
-  const close = () => closeDrawer('checkout-fulfilment')
+  const close = onClose ?? (() => closeDrawer('checkout-fulfilment'))
   const canPickUp = Boolean(choices?.pickup.length)
   const pickupInstead = canPickUp
     ? () => {

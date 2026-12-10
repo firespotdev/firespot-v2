@@ -11,10 +11,12 @@ import {
 import type { NoPinReason } from "../order-state";
 
 export class OrderListQueryDto {
-  @ApiPropertyOptional({ enum: ["new", "ongoing", "completed", "cancelled"] })
+  @ApiPropertyOptional({
+    enum: ["new", "ongoing", "completed", "drafts", "cancelled"],
+  })
   @IsOptional()
-  @IsIn(["new", "ongoing", "completed", "cancelled"])
-  tab?: "new" | "ongoing" | "completed" | "cancelled";
+  @IsIn(["new", "ongoing", "completed", "drafts", "cancelled"])
+  tab?: "new" | "ongoing" | "completed" | "drafts" | "cancelled";
 
   /** Order number or customer name. */
   @ApiPropertyOptional()

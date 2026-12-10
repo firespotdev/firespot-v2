@@ -38,6 +38,10 @@ export function timeLeft(deadline?: string, now = new Date()): string | null {
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`
 }
 
+/** True once the time has gone by, e.g. a payment link's 24 hours. */
+export const hasPassed = (value?: string, now = new Date()) =>
+  Boolean(value) && new Date(value ?? '').getTime() <= now.getTime()
+
 export const itemsLabel = (count: number) =>
   `${count} item${count === 1 ? '' : 's'}`
 

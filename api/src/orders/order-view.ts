@@ -9,6 +9,7 @@ export const ORDER_TABS = {
   new: ["new"],
   ongoing: ["preparing", "ready", "on_the_way"],
   completed: ["completed"],
+  drafts: ["draft"],
   cancelled: ["cancelled"],
 } satisfies Record<string, OrderStatus[]>;
 
@@ -72,6 +73,8 @@ export function toOrderListItem(order: OrderRow, place: OrderPlace) {
         : undefined,
     customerName: order.customerName,
     fulfilment: fulfilmentView(order, place),
+    /** A seller-created order's payment link, while it is unpaid. */
+    payLink: order.payLink,
   };
 }
 

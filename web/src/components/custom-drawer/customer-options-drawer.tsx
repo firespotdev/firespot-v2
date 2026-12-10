@@ -1,6 +1,6 @@
 'use client'
 
-import { Call, Messages2, Moneys, ReceiveSquare2 } from 'iconsax-reactjs'
+import { BoxAdd, Call, Messages2, Moneys, ReceiveSquare2 } from 'iconsax-reactjs'
 import { ActionList, ActionListItem, CircularIconButton, TagFooter } from '../ui'
 
 interface CustomerOptionsDrawerProps {
@@ -9,6 +9,7 @@ interface CustomerOptionsDrawerProps {
   onMessage: () => void
   onRecordSale: () => void
   onRecordOutstanding: () => void
+  onCreateOrder?: () => void
 }
 
 const ICON = { size: 24, color: '#111827' } as const
@@ -20,6 +21,7 @@ export function CustomerOptionsDrawer({
   onMessage,
   onRecordSale,
   onRecordOutstanding,
+  onCreateOrder,
 }: CustomerOptionsDrawerProps) {
   const run = (action: () => void) => () => {
     closeDrawer()
@@ -61,6 +63,13 @@ export function CustomerOptionsDrawer({
             title="Record outstanding"
             onClick={run(onRecordOutstanding)}
           />
+          {onCreateOrder && (
+            <ActionListItem
+              icon={<BoxAdd {...ICON} />}
+              title="Create order"
+              onClick={onCreateOrder}
+            />
+          )}
         </ActionList>
       </div>
       <TagFooter />
