@@ -27,9 +27,32 @@ import {
 } from '@/components/activity'
 import { Map1, Scan, Setting2 } from 'iconsax-reactjs'
 
-type ActivityTab = 'ALL' | 'ORDERS' | 'PAYMENTS' | 'RECENTS'
+type ActivityTab =
+  | 'ALL'
+  | 'ORDERS'
+  | 'BOOKINGS'
+  | 'PURCHASES'
+  | 'PAYMENTS'
+  | 'RECENTS'
 
-const TABS: ActivityTab[] = ['ALL', 'ORDERS', 'PAYMENTS', 'RECENTS']
+const TABS: ActivityTab[] = [
+  'ALL',
+  'ORDERS',
+  'BOOKINGS',
+  'PURCHASES',
+  'PAYMENTS',
+  'RECENTS',
+]
+
+/** What each tab will list, for its empty state. */
+const EMPTY_DETAILS: Record<ActivityTab, string> = {
+  ALL: 'Your payments, orders and scanned businesses will appear here.',
+  ORDERS: 'Orders you place on Firespot will appear here.',
+  BOOKINGS: 'Bookings you make will appear here.',
+  PURCHASES: 'Items you buy in store will appear here.',
+  PAYMENTS: 'Payments you make will appear here.',
+  RECENTS: 'Businesses you scan will appear here.',
+}
 
 interface DayGroup<T> {
   key: string
@@ -112,14 +135,17 @@ function ActivityContent() {
   )
   const filteredSales = useMemo(() => {
     switch (activeTab) {
-      // Firespot orders list as orders here, not as their sales.
-      case 'ORDERS':
+      // Items bought in store; Firespot orders list under ORDERS instead.
+      case 'PURCHASES':
         return scopedSales.filter(
           (sale) => saleItemCount(sale) > 0 && sale.source !== 'Order',
         )
       case 'PAYMENTS':
         return scopedSales.filter((sale) => saleItemCount(sale) === 0)
-      // RECENTS lists only the businesses scanned recently.
+      // ORDERS lists Firespot orders, RECENTS scanned businesses, and
+      // bookings don't exist yet: none of them list sales.
+      case 'ORDERS':
+      case 'BOOKINGS':
       case 'RECENTS':
         return []
       case 'ALL':
@@ -286,9 +312,7 @@ function ActivityContent() {
               details={
                 merchantFilter
                   ? `No matching activity with ${merchantFilter.name}.`
-                  : activeTab === 'RECENTS'
-                    ? 'Businesses you scan will appear here.'
-                    : 'Your payments, orders and scanned businesses will appear here.'
+                  : EMPTY_DETAILS[activeTab]
               }
               cta={
                 <div className="flex items-center gap-3 mt-6">
