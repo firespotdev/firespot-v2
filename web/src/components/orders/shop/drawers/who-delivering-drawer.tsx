@@ -3,7 +3,6 @@
 import { PlusIcon } from '@phosphor-icons/react'
 import { ActionList, ActionListItem, LoaderCircle, TagFooter, showNotificationToast } from '@/components/ui'
 import { RingAvatar } from '../order-card-parts'
-import { useDrawerStore } from '@/services/drawer'
 import {
   ShopOrdersApi,
   useDeliveryRiders,
@@ -12,6 +11,7 @@ import {
 } from '@/services/orders'
 import { orderErrorMessage } from '../order-errors'
 import { SheetHeader } from './sheet-header'
+import { useSwapDrawer } from '../../use-swap-drawer'
 
 interface Props {
   order: ShopOrder
@@ -27,7 +27,7 @@ const localPhone = (phone: string) =>
 
 /** Delivery via: the shop itself or one of its saved riders. */
 export function WhoDeliveringDrawer({ order, thenReady, closeDrawer }: Props) {
-  const openDrawer = useDrawerStore((state) => state.openDrawer)
+  const swapDrawer = useSwapDrawer()
   const { data: riders, isPending } = useDeliveryRiders()
   const choose = useShopOrderAction(async (choice: Choice) => {
     const updated = await ShopOrdersApi.chooseDelivery(order.id, choice)
@@ -85,9 +85,17 @@ export function WhoDeliveringDrawer({ order, thenReady, closeDrawer }: Props) {
             title={<span className="text-[#0075FF]">Add a rider</span>}
             trailing={null}
             onClick={() =>
-              openDrawer({
+              swapDrawer({
                 type: 'add-delivery-rider',
-                props: { onAdded: (riderId: string) => pick({ by: 'rider', riderId }) },
+                props: {
+                  // This sheet is closed by then, so the choice can't wait on it.
+                  onAdded: (riderId: string) =>
+                    choose
+                      .mutateAsync({ by: 'rider', riderId })
+                      .then(() => showNotificationToast({ message: thenReady ? 'Marked as ready' : 'Delivery via saved' }))
+                      .catch((error: unknown) => showNotificationToast({ message: orderErrorMessage(error) })),
+                  onBack: () => swapDrawer({ type: 'who-delivering', props: { order, thenReady } }),
+                },
               })
             }
           />

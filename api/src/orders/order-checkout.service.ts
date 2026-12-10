@@ -41,6 +41,11 @@ import {
 } from "./order-checkout-rules";
 import { formatOrderNumber, orderTotals, VAT_RATE } from "./order-money";
 import { OrderPaymentService, verifiedPayment } from "./order-payment.service";
+import {
+  getMerchantPaystackChannels,
+  type PaystackCollectionChannel,
+} from "../payments/paystack-collection-channels";
+import { getEffectiveTier } from "../merchant-plans/constants/plans";
 import { OrderSettingsService } from "./order-settings.service";
 
 /** How long a priced cart can be paid before the customer starts again. */
@@ -62,6 +67,8 @@ type MerchantRecord = Pick<
   | "businessImageUrl"
   | "paystackSubaccountCode"
   | "savedCardsCheckoutEnabled"
+  | "paystackCollectionEnabled"
+  | "paystackCollectionChannels"
 >;
 
 /** A customer's checkout: what they can choose, the priced cart, paying it. */
@@ -215,8 +222,10 @@ export class OrderCheckoutService {
     }
     const settled = await this.settlePreviousAttempt(checkout);
     if (settled) return settled;
+    // A picked channel needs a new Paystack page limited to it.
     if (
       !dto.cardId &&
+      !dto.channel &&
       checkout.status === "pending" &&
       checkout.authorizationUrl
     ) {
@@ -232,6 +241,9 @@ export class OrderCheckoutService {
         "This shop can't take online payments right now",
       );
     }
+    const channel = dto.cardId
+      ? undefined
+      : this.paystackChannel(merchant, dto.channel);
     // A still-open Paystack page stays payable: its reference is kept and
     // its share of the daily limit is given back before the new attempt.
     const latest = await this.checkoutModel.findById(checkout._id).exec();
@@ -277,7 +289,7 @@ export class OrderCheckoutService {
     try {
       return dto.cardId
         ? await this.chargeSavedCard(claimed, merchant, customerId, dto.cardId)
-        : await this.startPaystack(claimed, merchant, customerId);
+        : await this.startPaystack(claimed, merchant, customerId, channel);
     } catch (error) {
       await this.payments.failPayment(
         reference,
@@ -289,10 +301,30 @@ export class OrderCheckoutService {
 
   // ---- helpers --------------------------------------------------------
 
+  /**
+   * The channel Paystack opens on, as for QR payments: Lite shops get their
+   * one channel; others get the one picked, if the shop has it turned on.
+   */
+  private paystackChannel(
+    merchant: MerchantRecord,
+    requested?: PaystackCollectionChannel,
+  ): PaystackCollectionChannel | undefined {
+    const enabled = getMerchantPaystackChannels(merchant);
+    const channel =
+      getEffectiveTier(merchant as never) === "LITE" ? enabled[0] : requested;
+    if (channel && !enabled.includes(channel)) {
+      throw new BadRequestException(
+        "That payment channel is not currently available.",
+      );
+    }
+    return channel;
+  }
+
   private async startPaystack(
     checkout: OrderCheckoutDocument,
     merchant: MerchantRecord,
     customerId: string,
+    channel?: PaystackCollectionChannel,
   ): Promise<PayResult> {
     const customer = await this.userModel
       .findById(customerId)
@@ -306,6 +338,7 @@ export class OrderCheckoutService {
       subaccount: merchant.paystackSubaccountCode,
       transactionCharge: firespotChargeKobo(checkout.total),
       bearer: "subaccount",
+      channels: channel ? [channel] : undefined,
       metadata: {
         type: "order",
         checkoutId: String(checkout._id),
@@ -467,7 +500,7 @@ export class OrderCheckoutService {
     const merchant = await this.userModel
       .findById(merchantId)
       .select(
-        `${PLAN_STATE_PROJECTION} businessName merchantSlug businessImageUrl paystackSubaccountCode savedCardsCheckoutEnabled`,
+        `${PLAN_STATE_PROJECTION} businessName merchantSlug businessImageUrl paystackSubaccountCode savedCardsCheckoutEnabled paystackCollectionEnabled paystackCollectionChannels`,
       )
       .exec();
     if (!merchant) throw new NotFoundException("Shop not found");
@@ -546,6 +579,7 @@ export class OrderCheckoutService {
         slug: merchant.merchantSlug,
         imageUrl: merchant.businessImageUrl,
         acceptsSavedCards: merchant.savedCardsCheckoutEnabled !== false,
+        paystackChannels: getMerchantPaystackChannels(merchant),
       },
       items: checkout.items.map((item) => ({
         productId: String(item.productId),

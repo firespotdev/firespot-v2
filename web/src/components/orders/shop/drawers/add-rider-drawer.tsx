@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CaretRightIcon, MopedIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, CaretRightIcon, MopedIcon, XIcon } from '@phosphor-icons/react'
 import {
   Button,
   ContactCardIcon,
@@ -19,6 +19,8 @@ import { orderErrorMessage } from '../order-errors'
 interface Props {
   /** Runs with the new rider's id once saved. */
   onAdded?: (riderId: string) => void
+  /** Back to the sheet this was opened from. */
+  onBack?: () => void
   closeDrawer: () => void
 }
 
@@ -53,7 +55,7 @@ function useShareInvite() {
 }
 
 /** Add new delivery rider: a name and a phone number, saved for the shop. */
-export function AddRiderDrawer({ onAdded, closeDrawer }: Props) {
+export function AddRiderDrawer({ onAdded, onBack, closeDrawer }: Props) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const add = useAddDeliveryRider()
@@ -77,7 +79,18 @@ export function AddRiderDrawer({ onAdded, closeDrawer }: Props) {
 
   return (
     <div className="mx-auto flex w-full max-w-125 flex-col px-4 pb-4 font-satoshi">
-      <div className="flex justify-end py-2">
+      <div className={`flex py-2 ${onBack ? 'justify-between' : 'justify-end'}`}>
+        {onBack && (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label="Back"
+            onClick={onBack}
+            className="size-9 rounded-full p-0"
+          >
+            <ArrowLeftIcon className="size-6 text-black" />
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"

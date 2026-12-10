@@ -20,6 +20,8 @@ interface RailPickerDrawerProps {
   onSelectRail: (rail: PaymentRail) => void
   onOpenBankPicker?: () => void
   onOpenSavedCards?: () => void
+  /** Off for orders: they're paid through Paystack only. */
+  allowBankTransfer?: boolean
 }
 
 export function RailPickerDrawer({
@@ -31,6 +33,7 @@ export function RailPickerDrawer({
   onSelectRail,
   onOpenBankPicker,
   onOpenSavedCards,
+  allowBankTransfer = true,
 }: RailPickerDrawerProps) {
   const closeDrawer = useDrawerStore((state) => state.closeDrawer)
   const hasMultiplePaymentOptions = Boolean(paystackChannels?.length)
@@ -119,6 +122,7 @@ export function RailPickerDrawer({
           )}
 
           {/* Transfer directly to bank account */}
+          {allowBankTransfer && (
           <button
             type="button"
             onClick={() => handleSelect('transfer')}
@@ -140,6 +144,7 @@ export function RailPickerDrawer({
             </div>
             <ChevronRight className="ml-2 size-4 shrink-0 text-[#738095]" />
           </button>
+          )}
         </div>
       </div>
 

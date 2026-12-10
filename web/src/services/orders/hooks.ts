@@ -71,6 +71,6 @@ export const useCreateCheckout = () =>
 
 export const usePayCheckout = () =>
   useMutation({
-    mutationFn: (input: { id: string; cardId?: string }) =>
-      CheckoutApi.pay(input.id, input.cardId),
+    mutationFn: (input: { id: string; cardId?: string; channel?: string }) =>
+      CheckoutApi.pay(input.id, { cardId: input.cardId, channel: input.channel }),
   })

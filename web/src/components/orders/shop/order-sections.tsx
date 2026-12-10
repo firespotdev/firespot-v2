@@ -7,14 +7,15 @@ import type { OrderLineView, ShopOrder } from '@/services/orders'
 import { DetailRow, OrderSection, RingAvatar, RoundIconLink } from './order-card-parts'
 import { itemsLabel, ngn, placedLabel } from './order-format'
 import { OrderThumb } from './order-list-card'
+import { useSwapDrawer } from '../use-swap-drawer'
 import { refundedTotal, shopTakeHome } from './order-refunds'
 
 export { OrderSection } from './order-card-parts'
 
 export function useOpenOrderItems() {
-  const openDrawer = useDrawerStore((state) => state.openDrawer)
+  const swapDrawer = useSwapDrawer()
   return (items: OrderLineView[]) =>
-    openDrawer({
+    swapDrawer({
       type: 'sale-items',
       props: {
         items: items.map((item) => ({

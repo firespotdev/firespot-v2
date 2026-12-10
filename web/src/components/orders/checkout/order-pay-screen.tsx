@@ -2,11 +2,9 @@
 
 import Image from 'next/image'
 import { ChevronDown, Share, X } from 'lucide-react'
-import { Button, Spinner, TagFooter } from '@/components/ui'
-import {
-  PaymentRailIcon,
-  SavedCardIcon,
-} from '@/components/pay/payment-checkout-footer'
+import { Button } from '@/components/ui'
+import type { PaymentRail } from '@/components/custom-drawer/rail-picker-drawer'
+import { PaymentCheckoutFooter } from '@/components/pay/payment-checkout-footer'
 import { formatAmount, formatSaleTime } from '@/components/pay/utils'
 import { useDrawerStore } from '@/services/drawer'
 import type { OrderCheckout } from '@/services/orders'
@@ -14,9 +12,11 @@ import type { SavedCard } from '@/services/sales/interface'
 
 interface OrderPayScreenProps {
   checkout: OrderCheckout
-  /** The card that will be charged; none means Paystack's own page. */
+  /** Saved card, or Paystack with a channel picked on Pay. */
+  selectedRail: Extract<PaymentRail, 'saved' | 'multiple'>
+  /** The card charged when the rail is "saved". */
   savedCard?: SavedCard
-  onChangeMethod?: () => void
+  onChangeMethod: () => void
   onPay: () => void
   onShare: () => void
   onClose: () => void
@@ -31,6 +31,7 @@ const fulfilmentText = (checkout: OrderCheckout) =>
 /** "Pay" for an order: who it's from, the total, what and where, and how. */
 export function OrderPayScreen({
   checkout,
+  selectedRail,
   savedCard,
   onChangeMethod,
   onPay,
@@ -135,39 +136,20 @@ export function OrderPayScreen({
           </p>
         </div>
 
-        <section className="shrink-0 rounded-t-[12px] border-t border-[#E7E9EC] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-1px_1px_0px_rgba(0,0,0,0.08)]">
-          <div className="flex min-w-0 items-center gap-3">
-            {savedCard ? (
-              <SavedCardIcon brand={savedCard.brand} />
-            ) : (
-              <PaymentRailIcon rail="multiple" />
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium text-[#64748B]">
-                Payment method
-              </p>
-              <p className="truncate text-sm font-bold">
-                {savedCard
-                  ? `${savedCard.brand.toUpperCase()} (***${savedCard.last4})`
-                  : 'Card, bank transfer or USSD'}
-              </p>
-            </div>
-            {onChangeMethod && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onChangeMethod}
-                className="h-9 w-auto shrink-0 rounded-full bg-[#F1F1F1] px-3.5 text-[10px] font-bold tracking-[1px] text-black uppercase"
-              >
-                Change
-              </Button>
-            )}
-          </div>
-          <Button onClick={onPay} disabled={isPaying} className="mt-4">
-            {isPaying ? <Spinner /> : 'Pay instantly ⚡'}
-          </Button>
-          <TagFooter className="pt-7 pb-0" />
-        </section>
+        {/* The same footer and payment drawers as QR payments. */}
+        <PaymentCheckoutFooter
+          merchant={{
+            hasPaystackCollection: true,
+            paystackCollectionChannels: checkout.merchant.paystackChannels,
+          }}
+          selectedRail={selectedRail}
+          qrType="dynamic"
+          savedCard={savedCard}
+          onAction={onPay}
+          onChangePaymentMethod={onChangeMethod}
+          onChangeAccount={onChangeMethod}
+          isSubmitting={isPaying}
+        />
       </div>
     </div>
   )

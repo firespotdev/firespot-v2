@@ -129,7 +129,7 @@ export function PaymentCheckoutFooter({
   savedCard,
   isSubmitting = false,
 }: {
-  merchant: MerchantProfile
+  merchant: Pick<MerchantProfile, 'hasPaystackCollection' | 'paystackCollectionChannels'>
   account?: BankAccount
   selectedRail: PaymentRail
   qrType: 'static' | 'dynamic'

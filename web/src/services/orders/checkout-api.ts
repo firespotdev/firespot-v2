@@ -56,6 +56,8 @@ export interface OrderCheckout {
     slug?: string
     imageUrl?: string
     acceptsSavedCards: boolean
+    /** The Paystack channels this shop has turned on. */
+    paystackChannels: string[]
   }
   items: Array<{
     productId: string
@@ -148,10 +150,14 @@ export const CheckoutApi = {
     return data
   },
 
-  pay: async (id: string, cardId?: string): Promise<PayCheckoutResult> => {
+  /** A saved card charges at once; a channel opens Paystack on it. */
+  pay: async (
+    id: string,
+    how: { cardId?: string; channel?: string } = {},
+  ): Promise<PayCheckoutResult> => {
     const { data } = await apiClient.post<PayCheckoutResult>(
       `/orders/checkout/${encodeURIComponent(id)}/pay`,
-      cardId ? { cardId } : {},
+      how.cardId ? { cardId: how.cardId } : how.channel ? { channel: how.channel } : {},
     )
     return data
   },

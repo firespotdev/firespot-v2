@@ -1,7 +1,7 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { Button, EmptyState, LoaderCircle, TagFooter } from '@/components/ui'
+import { LoaderCircle, TagFooter } from '@/components/ui'
 import { OrderDetailFooter } from '@/components/orders/shop/order-detail-footer'
 import { OrderDetailTopBar } from '@/components/orders/shop/order-detail-top-bar'
 import { OrderFulfilmentSection } from '@/components/orders/shop/order-fulfilment-section'
@@ -15,6 +15,7 @@ import { OrderStepper } from '@/components/orders/shop/order-stepper'
 import { OrderTimelineSection } from '@/components/orders/shop/order-timeline-section'
 import { useSafeBack } from '@/hooks/use-safe-back'
 import { useDrawerStore } from '@/services/drawer'
+import { OrderLoadError } from '@/components/orders/order-load-error'
 import { useShopOrder } from '@/services/orders'
 
 const PAGE = 'min-h-dvh bg-linear-to-b from-white to-[#F2F4F6] font-satoshi'
@@ -36,13 +37,15 @@ export default function ShopOrderPage() {
   if (isError || !order) {
     return (
       <div className={PAGE}>
-        <OrderDetailTopBar onBack={back} />
-        <EmptyState
-          emoji="📦"
-          title="Couldn't open this order"
-          details="It may have been removed, or your connection dropped."
-          cta={<Button onClick={() => void refetch()}>Try again</Button>}
-        />
+        <div className="mx-auto flex min-h-dvh max-w-125 flex-col">
+          <OrderDetailTopBar onBack={back} showMore={false} />
+          <OrderLoadError
+            emoji="📦"
+            title="Couldn’t open this order"
+            details="It may have been removed, or your connection dropped."
+            onRetry={() => void refetch()}
+          />
+        </div>
       </div>
     )
   }

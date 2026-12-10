@@ -12,12 +12,12 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { showNotificationToast } from '@/components/ui'
-import { useDrawerStore } from '@/services/drawer'
 import { useAddFavorite, useFavorites, useRemoveFavorite } from '@/services/favorites'
 import type { MyOrder } from '@/services/orders'
 import { useOpenOrderItems } from '../../shop/order-sections'
 import { OptionsSheet, type SheetOption } from '../../shop/drawers/options-sheet'
 import { useOpenReceipt } from '../use-open-receipt'
+import { useSwapDrawer } from '../../use-swap-drawer'
 
 interface Props {
   order: MyOrder
@@ -29,7 +29,7 @@ const comingSoon = () => showNotificationToast({ message: 'Coming soon' })
 /** The customer's "…" menu on an order. */
 export function MyOrderOptionsDrawer({ order, closeDrawer }: Props) {
   const router = useRouter()
-  const openDrawer = useDrawerStore((state) => state.openDrawer)
+  const swapDrawer = useSwapDrawer()
   const openItems = useOpenOrderItems()
   const receipt = useOpenReceipt(order.saleId)
   const { data: faves } = useFavorites()
@@ -85,7 +85,7 @@ export function MyOrderOptionsDrawer({ order, closeDrawer }: Props) {
                 {
                   icon: <XCircleIcon weight="fill" />,
                   label: 'Cancel order',
-                  onSelect: () => openDrawer({ type: 'my-order-cancel', props: { order } }),
+                  onSelect: () => swapDrawer({ type: 'my-order-cancel', props: { order } }),
                 },
               ]
             : []),

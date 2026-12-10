@@ -16,6 +16,10 @@ import {
   ValidateIf,
   ValidateNested,
 } from "class-validator";
+import {
+  PAYSTACK_COLLECTION_CHANNELS,
+  type PaystackCollectionChannel,
+} from "../../payments/paystack-collection-channels";
 import { MAX_CART_LINES, MAX_LINE_QUANTITY } from "../order-checkout-rules";
 
 export class CheckoutLineDto {
@@ -90,4 +94,10 @@ export class PayCheckoutDto {
   @IsOptional()
   @IsMongoId()
   cardId?: string;
+
+  /** The Paystack channel picked in the app: card, bank transfer, USSD… */
+  @ApiPropertyOptional({ enum: PAYSTACK_COLLECTION_CHANNELS })
+  @IsOptional()
+  @IsIn(PAYSTACK_COLLECTION_CHANNELS)
+  channel?: PaystackCollectionChannel;
 }

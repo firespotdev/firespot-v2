@@ -14,17 +14,20 @@ import {
 import { CANCEL_REASONS } from '../order-change-math'
 import { orderErrorMessage } from '../order-errors'
 import { SheetHeader } from './sheet-header'
+import { useSwapDrawer } from '../../use-swap-drawer'
 
 interface Props {
   order: ShopOrder
+  /** The reason picked before, when coming back from Review selection. */
+  reason?: SellerCancelReason
   closeDrawer: () => void
 }
 
 /** "Why are you cancelling?": a reason the customer sees, then a full refund. */
-export function CancelOrderDrawer({ order, closeDrawer }: Props) {
+export function CancelOrderDrawer({ order, reason: picked, closeDrawer }: Props) {
   const closeAll = useDrawerStore((state) => state.closeAllDrawers)
-  const openDrawer = useDrawerStore((state) => state.openDrawer)
-  const [reason, setReason] = useState<SellerCancelReason | null>(null)
+  const swapDrawer = useSwapDrawer()
+  const [reason, setReason] = useState<SellerCancelReason | null>(picked ?? null)
   const cancel = useShopOrderAction((why: SellerCancelReason) =>
     ShopOrdersApi.cancel(order.id, why),
   )
@@ -42,9 +45,9 @@ export function CancelOrderDrawer({ order, closeDrawer }: Props) {
   }
 
   const modify = () =>
-    openDrawer({
+    swapDrawer({
       type: 'order-review-selection',
-      props: { order, reason: reason ?? undefined },
+      props: { order, reason: reason ?? undefined, fromCancel: true },
     })
 
   return (

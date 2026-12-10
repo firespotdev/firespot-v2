@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { XIcon } from '@phosphor-icons/react'
+import { XIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 import { useDrawerStore } from '@/services/drawer'
 import { Button, Spinner, showNotificationToast } from '@/components/ui'
 import {
@@ -13,18 +13,22 @@ import {
 import { previewChange } from '../order-change-math'
 import { ChangeCharges, ChangeLineRow, TotalRow } from '../order-change-rows'
 import { orderErrorMessage } from '../order-errors'
+import { useSwapDrawer } from '../../use-swap-drawer'
 import { ngn } from '../order-format'
 
 interface Props {
   order: ShopOrder
   /** Carried over when the seller came from the cancel sheet. */
   reason?: SellerCancelReason
+  /** Opened from "Why are you cancelling?": the back arrow returns there. */
+  fromCancel?: boolean
   closeDrawer: () => void
 }
 
 /** "Review selection": lower quantities or remove items, then refund the rest. */
-export function ReviewSelectionDrawer({ order, reason, closeDrawer }: Props) {
+export function ReviewSelectionDrawer({ order, reason, fromCancel, closeDrawer }: Props) {
   const closeAll = useDrawerStore((state) => state.closeAllDrawers)
+  const swapDrawer = useSwapDrawer()
   const [quantities, setQuantities] = useState(() => order.items.map((item) => item.quantity))
   const preview = useMemo(() => previewChange(order, quantities), [order, quantities])
   const changed = quantities.some((quantity, index) => quantity < order.items[index].quantity)
@@ -55,6 +59,17 @@ export function ReviewSelectionDrawer({ order, reason, closeDrawer }: Props) {
       <header className="relative flex min-h-13 flex-col items-center justify-center border-b border-[#F1F1F1]/10 px-12 py-1.5 text-center">
         <h2 className="text-[16px] leading-5 font-bold text-black">Review selection</h2>
         <p className="text-[14px] leading-5 font-medium text-black/50">Modify based on availability</p>
+        {fromCancel && (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label="Back"
+            onClick={() => swapDrawer({ type: 'order-cancel', props: { order, reason } })}
+            className="absolute top-1/2 left-2 size-10 -translate-y-1/2 p-0 hover:bg-transparent"
+          >
+            <ArrowLeftIcon className="size-6" />
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"

@@ -26,6 +26,8 @@ const merchant = {
   planTier: "PRO",
   planStatus: "active",
   kycCompletedAt: new Date(),
+  paystackCollectionEnabled: true,
+  paystackCollectionChannels: ["card", "bank_transfer", "ussd"],
 };
 
 const customer = {
@@ -285,6 +287,41 @@ describe("OrderCheckoutService.pay", () => {
       authorizationUrl: "https://open",
     });
     expect(paystack.initializeTransaction).not.toHaveBeenCalled();
+  });
+
+  it("opens Paystack on the channel the customer picked", async () => {
+    const { service, paystack } = setup();
+    await service.pay(customerId, String(checkoutId), { channel: "ussd" });
+    expect(paystack.initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ channels: ["ussd"] }),
+    );
+  });
+
+  it("refuses a channel the shop hasn't turned on", async () => {
+    const { service, paystack } = setup();
+    await expect(
+      service.pay(customerId, String(checkoutId), { channel: "qr" }),
+    ).rejects.toThrow("payment channel is not currently available");
+    expect(paystack.initializeTransaction).not.toHaveBeenCalled();
+  });
+
+  it("starts a new Paystack page when the customer picks another channel", async () => {
+    const { service, paystack } = setup({
+      checkout: {
+        paystackReference: "CHK-OLD",
+        authorizationUrl: "https://open",
+      },
+    });
+    paystack.verifyTransaction.mockResolvedValueOnce({
+      id: 1,
+      status: "abandoned",
+      amount: 0,
+      paidAt: "",
+    });
+    await service.pay(customerId, String(checkoutId), { channel: "card" });
+    expect(paystack.initializeTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ channels: ["card"] }),
+    );
   });
 
   it("charges a saved card and makes the order at once", async () => {

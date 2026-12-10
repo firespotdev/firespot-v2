@@ -1,7 +1,9 @@
 'use client'
 
 import { useParams } from 'next/navigation'
-import { Button, EmptyState, LoaderCircle } from '@/components/ui'
+import { BackButton, LoaderCircle } from '@/components/ui'
+import { OrderLoadError } from '@/components/orders/order-load-error'
+import { useSafeBack } from '@/hooks/use-safe-back'
 import { RiderLinkView } from '@/components/orders/rider/rider-link-view'
 import { useRiderLink } from '@/services/orders'
 
@@ -12,6 +14,8 @@ const statusOf = (error: unknown) =>
 export default function RiderLinkPage() {
   const { token } = useParams<{ token: string }>()
   const { data: view, isPending, error, refetch } = useRiderLink(token)
+  // Riders usually arrive from WhatsApp or SMS, with no page here to go back to.
+  const back = useSafeBack('/')
 
   if (isPending) {
     return (
@@ -23,8 +27,11 @@ export default function RiderLinkPage() {
   if (!view) {
     const unknown = statusOf(error) === 404
     return (
-      <div className="mx-auto min-h-dvh max-w-125 bg-white pt-24 font-satoshi">
-        <EmptyState
+      <div className="mx-auto flex min-h-dvh max-w-125 flex-col bg-white font-satoshi">
+        <header className="flex h-13 items-center p-2">
+          <BackButton onClick={back} />
+        </header>
+        <OrderLoadError
           emoji="🔗"
           title={unknown ? 'This link isn’t valid' : 'Couldn’t open this delivery'}
           details={
@@ -32,7 +39,7 @@ export default function RiderLinkPage() {
               ? 'Check you opened the whole link the shop sent you, or call the shop.'
               : 'No connection. Move to where you have signal, then try again.'
           }
-          cta={unknown ? undefined : <Button onClick={() => void refetch()}>Try again</Button>}
+          onRetry={unknown ? undefined : () => void refetch()}
         />
       </div>
     )

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { useRouter } from '@bprogress/next/app'
 import { toast } from 'sonner'
-import { LoaderCircle } from '@/components/ui'
+import { LoaderCircle, showNotificationToast } from '@/components/ui'
 import { OrderPayScreen } from '@/components/orders/checkout/order-pay-screen'
 import { PaymentFailedScreen } from '@/components/pay/payment-failed-screen'
 import { PaymentOutcomeScreen } from '@/components/pay/payment-outcome-screen'
@@ -19,6 +19,8 @@ import { useDrawerStore } from '@/services/drawer'
 import { useOrderCheckout, usePayCheckout } from '@/services/orders'
 import { useCustomerSavedCards } from '@/services/sales/hooks'
 import type { SavedCard } from '@/services/sales/interface'
+
+type OrderRail = 'saved' | 'multiple'
 
 const shopHref = (merchantId: string) =>
   `/business?businessId=${encodeURIComponent(merchantId)}`
@@ -39,14 +41,17 @@ export default function OrderCheckoutPage() {
   const payCheckout = usePayCheckout()
   const { isRedirectingToPaystack, startPaystackRedirect } =
     usePaystackRedirectState()
-  // Undefined: the first saved card. Null: Paystack's own page.
-  const [cardId, setCardId] = useState<string | null | undefined>()
+  const [cardId, setCardId] = useState<string | undefined>()
+  // Undefined until the customer picks: a saved card if they have one.
+  const [pickedRail, setPickedRail] = useState<OrderRail | undefined>()
+  const [channel, setChannel] = useState<string | undefined>()
   const [failure, setFailure] = useState<string | null>(null)
 
+  const usableCards = acceptsSavedCards ? savedCards : []
   const savedCard: SavedCard | undefined =
-    cardId === null || !acceptsSavedCards
-      ? undefined
-      : (savedCards.find((card) => card.id === cardId) ?? savedCards[0])
+    usableCards.find((card) => card.id === cardId) ?? usableCards[0]
+  const rail: OrderRail =
+    pickedRail ?? (savedCard ? 'saved' : 'multiple')
 
   useEffect(() => {
     if (checkout?.status === 'paid') {
@@ -101,18 +106,17 @@ export default function OrderCheckoutPage() {
         onOkay={() => setFailure(null)}
         onUseAnotherMethod={() => {
           setFailure(null)
-          setCardId(null)
+          setPickedRail('multiple')
         }}
       />
     )
   }
 
-  const pay = async () => {
+  const channels = checkout.merchant.paystackChannels
+
+  const pay = async (how: { cardId?: string; channel?: string }) => {
     try {
-      const result = await payCheckout.mutateAsync({
-        id: checkout.id,
-        cardId: savedCard?.id,
-      })
+      const result = await payCheckout.mutateAsync({ id: checkout.id, ...how })
       if (result.status === 'redirect') {
         startPaystackRedirect()
         window.location.assign(result.authorizationUrl)
@@ -121,27 +125,71 @@ export default function OrderCheckoutPage() {
       router.replace(`/checkout/status?id=${encodeURIComponent(checkout.id)}`)
     } catch (error) {
       setFailure(
-        savedCard
+        how.cardId
           ? cardFailureReason(paymentStartFailureReason(error))
           : paymentStartFailureReason(error),
       )
     }
   }
 
-  const changeMethod =
-    savedCards.length > 0 && acceptsSavedCards
-      ? () =>
-          openDrawer({
-            type: 'saved-cards',
-            direction: 'bottom',
-            props: {
-              savedCards,
-              selectedCardId: savedCard?.id,
-              onSelectCard: (card: SavedCard) => setCardId(card.id),
-              onAddNewCard: () => setCardId(null),
-            },
-          })
-      : undefined
+  // As on QR payments: a saved card charges at once; otherwise the customer
+  // picks a Paystack channel first.
+  const payNow = () => {
+    if (rail === 'saved' && savedCard) {
+      void pay({ cardId: savedCard.id })
+      return
+    }
+    if (channels.length === 0) {
+      showNotificationToast({ message: 'No instant payment method is currently available.', mode: 'error' })
+      return
+    }
+    openDrawer({
+      type: 'channel-picker',
+      direction: 'bottom',
+      props: {
+        selectedChannel: channel && channels.includes(channel) ? channel : channels[0],
+        availableChannels: channels,
+        onSelectChannel: (picked: string) => {
+          setChannel(picked)
+          void pay({ channel: picked })
+        },
+      },
+    })
+  }
+
+  const openSavedCards = () =>
+    openDrawer({
+      type: 'saved-cards',
+      direction: 'bottom',
+      props: {
+        savedCards: usableCards,
+        selectedCardId: savedCard?.id,
+        onSelectCard: (card: SavedCard) => {
+          setCardId(card.id)
+          setPickedRail('saved')
+        },
+        onAddNewCard: () => setPickedRail('multiple'),
+        onBack: changeMethod,
+      },
+    })
+
+  // Orders are paid through Paystack only, so no bank transfer option.
+  function changeMethod() {
+    openDrawer({
+      type: 'rail-picker',
+      direction: 'bottom',
+      props: {
+        savedCardPaymentsEnabled: acceptsSavedCards,
+        isCustomerAuthenticated: true,
+        hasSavedCards: usableCards.length > 0,
+        selectedRail: rail,
+        paystackChannels: channels,
+        allowBankTransfer: false,
+        onSelectRail: (picked: OrderRail) => setPickedRail(picked),
+        onOpenSavedCards: openSavedCards,
+      },
+    })
+  }
 
   const share = async () => {
     const url = `${window.location.origin}${shopHref(checkout.merchant.id)}`
@@ -159,9 +207,10 @@ export default function OrderCheckoutPage() {
   return (
     <OrderPayScreen
       checkout={checkout}
+      selectedRail={rail}
       savedCard={savedCard}
       onChangeMethod={changeMethod}
-      onPay={() => void pay()}
+      onPay={payNow}
       onShare={() => void share()}
       onClose={backToShop}
       isPaying={payCheckout.isPending}
