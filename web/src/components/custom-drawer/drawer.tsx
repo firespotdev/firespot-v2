@@ -71,6 +71,10 @@ import { ExpenseOptionsDrawer } from './expense-options-drawer'
 import { CustomerOptionsDrawer } from './customer-options-drawer'
 import { ChatOptionsDrawer } from './chat-options-drawer'
 import { OrderRulesDrawer } from './order-rules-drawer'
+import { WhoDeliveringDrawer } from '@/components/orders/shop/drawers/who-delivering-drawer'
+import { AddRiderDrawer } from '@/components/orders/shop/drawers/add-rider-drawer'
+import { OrderFeesDrawer } from '@/components/orders/shop/drawers/order-fees-drawer'
+import { TrackingNoteDrawer } from '@/components/orders/shop/drawers/tracking-note-drawer'
 import { SpotFormDrawer } from './spot-form-drawer'
 import { ExpenseRepaymentDrawer } from './expense-repayment-drawer'
 import { RecordRepaymentDrawer } from './record-repayment-drawer'
@@ -89,6 +93,7 @@ import { ProductOptionEditorDrawer } from './product-option-editor-drawer'
 import { PayCatalogueDrawer } from './pay-catalogue-drawer'
 import { PayCurrentPurchaseDrawer } from './pay-current-purchase-drawer'
 import { OrderSummaryDrawer } from './order-summary-drawer'
+import { CheckoutFulfilmentDrawer } from '@/components/orders/checkout/checkout-fulfilment-drawer'
 import { UnconfirmedDetailsDrawer } from './unconfirmed-details-drawer'
 import { PaymentMethodsActiveDrawer } from './payment-methods-active-drawer'
 import { MultiplePaymentOptionsDrawer } from './multiple-payment-options-drawer'
@@ -363,6 +368,36 @@ const DRAWER_CONFIG: Record<
     fullScreen: true,
     hideHandle: true,
     direction: 'right',
+  },
+  'who-delivering': {
+    title: 'Who’s delivering?',
+    Content: WhoDeliveringDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'add-delivery-rider': {
+    title: 'Add new delivery rider',
+    Content: AddRiderDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+  },
+  'order-fees': {
+    title: 'Fees and payouts',
+    Content: OrderFeesDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'order-tracking-note': {
+    title: 'Tracking info',
+    Content: TrackingNoteDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
   },
   'order-rules': {
     title: 'Order rules',
@@ -642,6 +677,14 @@ const DRAWER_CONFIG: Record<
   'order-summary': {
     title: 'Your order',
     Content: OrderSummaryDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'overflow-hidden bg-white',
+  },
+  'checkout-fulfilment': {
+    title: 'Delivery or pickup',
+    Content: CheckoutFulfilmentDrawer,
     noHeader: true,
     direction: 'bottom',
     dismissible: true,

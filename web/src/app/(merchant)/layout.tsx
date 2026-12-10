@@ -44,7 +44,9 @@ export default function MerchantLayout({
     if (!ready || waitingForServer) return
     if (!isAuthenticated || !token || isTokenExpired(token)) {
       if (token && isTokenExpired(token)) logout()
-      router.replace('/login')
+      // Come back here after login, e.g. to an order QR's hand-over link.
+      const here = window.location.pathname + window.location.search
+      router.replace(`/login?redirect=${encodeURIComponent(here)}`)
       return
     }
     if (!onboardingCompleted) {

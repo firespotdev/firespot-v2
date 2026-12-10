@@ -2,6 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { OrdersApi, type OrderSettings } from './orders-api'
+import {
+  CheckoutApi,
+  type CheckoutFulfilment,
+  type CheckoutLine,
+} from './checkout-api'
 
 export const ORDER_SETTINGS_KEY = ['orders', 'settings']
 
@@ -20,3 +25,52 @@ export const useUpdateOrderSettings = () => {
       queryClient.setQueryData(ORDER_SETTINGS_KEY, settings),
   })
 }
+
+export const checkoutChoicesKey = (merchantId?: string, lines?: CheckoutLine[] | null) => [
+  'orders',
+  'checkout-choices',
+  merchantId,
+  lines,
+]
+
+/** What this cart can be delivered with or picked up from. */
+export const useCheckoutChoices = (
+  merchantId?: string,
+  lines?: CheckoutLine[] | null,
+) =>
+  useQuery({
+    queryKey: checkoutChoicesKey(merchantId, lines),
+    queryFn: () => CheckoutApi.choices(merchantId ?? '', lines ?? []),
+    enabled: Boolean(merchantId && lines?.length),
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
+    retry: false,
+  })
+
+export const checkoutKey = (id?: string) => ['orders', 'checkout', id]
+
+/** A checkout, polled while its payment is still being settled. */
+export const useOrderCheckout = (id?: string, poll = false) =>
+  useQuery({
+    queryKey: checkoutKey(id),
+    queryFn: () => CheckoutApi.get(id ?? ''),
+    enabled: Boolean(id),
+    refetchInterval: (query) =>
+      poll && query.state.data?.status === 'pending' ? 2500 : false,
+    retry: false,
+  })
+
+export const useCreateCheckout = () =>
+  useMutation({
+    mutationFn: (input: {
+      merchantId: string
+      items: CheckoutLine[]
+      fulfilment: CheckoutFulfilment
+    }) => CheckoutApi.create(input.merchantId, input.items, input.fulfilment),
+  })
+
+export const usePayCheckout = () =>
+  useMutation({
+    mutationFn: (input: { id: string; cardId?: string }) =>
+      CheckoutApi.pay(input.id, input.cardId),
+  })

@@ -33,6 +33,10 @@ import {
 import { CustomersService } from '../customers/customers.service'
 import { MerchantReferralsService } from '../merchant-referrals/merchant-referrals.service'
 import { PaystackService } from '../users/services/paystack.service'
+import {
+  OrderCheckout,
+  OrderCheckoutDocument,
+} from '../schemas/order-checkout.schema'
 import { firespotChargeKobo, splitBreakdown } from '../payments/fees'
 import { validatePaystackPaidValue } from '../payments/payment-validation'
 import { CreatePaystackCollectSaleDto } from './dto/create-paystack-collect-sale.dto'
@@ -76,6 +80,30 @@ const FAILED_PAYSTACK_ATTEMPTS: Array<'failed' | 'abandoned'> = ['failed', 'aban
 // A customer's activity with one business is short; this caps a runaway list.
 const CUSTOMER_MERCHANT_ACTIVITY_LIMIT = 200
 
+/** What recordOrderSale needs from a handed-over order. */
+export interface OrderSaleInput {
+  id: Types.ObjectId
+  merchantId: Types.ObjectId
+  total: number
+  description: string
+  completedAt: Date
+  customerUserId?: Types.ObjectId
+  customerName?: string
+  customerPhone?: string
+  channel?: string
+  paystackFee?: number
+  paystackReference?: string
+  paystackTransactionId?: number
+  items: Array<{
+    productId: string
+    productName: string
+    productImageUrl?: string
+    price: number
+    quantity: number
+    selectedVariant?: Record<string, unknown>
+  }>
+}
+
 @Injectable()
 export class SalesService {
   private readonly logger = new Logger(SalesService.name)
@@ -100,6 +128,8 @@ export class SalesService {
     private paystackPaymentAttemptModel: Model<PaystackPaymentAttemptDocument>,
     @InjectModel(MerchantSaleDraft.name)
     private merchantSaleDraftModel: Model<MerchantSaleDraftDocument>,
+    @InjectModel(OrderCheckout.name)
+    private orderCheckoutModel: Model<OrderCheckoutDocument>,
   ) {}
 
   private saleDraftExpiry() {
@@ -416,16 +446,129 @@ export class SalesService {
         isCollection: true,
         status: { $in: ['CONFIRMED', 'OUTSTANDING'] },
         recordedAt: { $gte: startOfDay, $lt: endOfDay },
+        orderId: { $exists: false },
       })
       .select('status amount amountPaid')
       .exec()
 
-    return todaysSales.reduce((sum, sale) => {
+    const fromSales = todaysSales.reduce((sum, sale) => {
       if (sale.status === 'CONFIRMED') {
         return sum + (sale.amountPaid ?? sale.amount ?? 0)
       }
       return sum + (sale.amountPaid ?? 0)
     }, 0)
+    // Order payments count from the moment they are paid. The sale written at
+    // handover carries orderId and is left out above.
+    const paidOrders = await this.orderCheckoutModel
+      .find({
+        merchantId: new Types.ObjectId(merchantId),
+        status: 'paid',
+        paidAt: { $gte: startOfDay, $lt: endOfDay },
+      })
+      .select('total')
+      .lean<Array<{ total: number }>>()
+      .exec()
+    return (
+      fromSales +
+      paidOrders.reduce((sum, checkout) => sum + (checkout.total || 0), 0)
+    )
+  }
+
+  /**
+   * Holds part of the shop's daily collection limit for an order payment and
+   * checks the shop can take online payments at all. Returns the day it is
+   * held against, for releaseOrderCollection.
+   */
+  async reserveOrderCollection(
+    merchantId: string,
+    amount: number,
+  ): Promise<string> {
+    const merchant = await this.userModel.findById(merchantId).exec()
+    if (!merchant) throw new NotFoundException('Merchant not found')
+    await this.assertCanCollect(merchant._id)
+    return this.reservePaystackDailyCap(merchant, amount)
+  }
+
+  async releaseOrderCollection(
+    merchantId: Types.ObjectId | string,
+    dayKey?: string,
+    amount?: number,
+  ): Promise<void> {
+    await this.releasePaystackDailyCap(
+      new Types.ObjectId(String(merchantId)),
+      dayKey,
+      amount,
+    )
+  }
+
+  /**
+   * The sale for a handed-over order: Collected, paid through Paystack when
+   * the customer checked out. Safe to repeat; one sale per order.
+   */
+  async recordOrderSale(order: OrderSaleInput): Promise<SaleDocument> {
+    const existing = await this.saleModel.findOne({ orderId: order.id }).exec()
+    if (existing) return existing
+    const breakdown = splitBreakdown(order.total, order.paystackFee)
+    const paymentMethod = this.paymentMethodForPaystackChannel(order.channel)
+    const relationship = order.customerUserId
+      ? await this.customersService.findOrCreateForUser(
+          order.merchantId,
+          order.customerUserId,
+        )
+      : undefined
+    try {
+      const sale = await this.saleModel.create({
+        merchantId: order.merchantId,
+        orderId: order.id,
+        source: 'Order',
+        status: 'CONFIRMED',
+        description: order.description,
+        amount: order.total,
+        customerUserId: order.customerUserId,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerId: relationship?._id,
+        items: order.items,
+        recordedAt: order.completedAt,
+        isCollection: true,
+        paymentRail: 'paystack',
+        paymentMethod,
+        channel: order.channel,
+        paystackReference: order.paystackReference,
+        paystackTransactionId: order.paystackTransactionId,
+        grossAmount: breakdown.gross,
+        paystackFee: breakdown.paystackFee,
+        firespotFee: breakdown.firespotFee,
+        netAmount: breakdown.net,
+        settlementStatus: 'pending',
+        isPaidInFull: true,
+        amountPaid: breakdown.gross,
+        totalDue: breakdown.gross,
+        balanceOwed: 0,
+        repayments: [
+          {
+            amount: breakdown.gross,
+            paymentMethod,
+            recordedAt: order.completedAt,
+          },
+        ],
+      })
+      this.emitSaleEvent('sale.confirmed', sale)
+      return sale
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        const raced = await this.saleModel
+          .findOne({ orderId: order.id })
+          .exec()
+        if (raced) return raced
+      }
+      throw error
+    }
+  }
+
+  /** The Paystack email for a customer, the same one QR payments use. */
+  paystackEmailFor(user?: { fullPhoneNumber?: string } | null): string {
+    return this.payerEmailForUser(user)
   }
 
   private async notifyMerchantOfCollectionLimit(params: {

@@ -8,6 +8,8 @@ interface CartCheckoutBarProps {
   onCheckout: () => void
   /** Opens the selection; defaults to checking out. */
   onViewSelection?: () => void
+  /** The grey line under the count; defaults to "View selection ›". */
+  selectionHint?: string
   className?: string
 }
 
@@ -16,6 +18,7 @@ export function CartCheckoutBar({
   itemCount,
   onCheckout,
   onViewSelection = onCheckout,
+  selectionHint = 'View selection ›',
   className,
 }: CartCheckoutBarProps) {
   const isEmpty = itemCount === 0
@@ -37,7 +40,7 @@ export function CartCheckoutBar({
           {itemCount} {itemCount === 1 ? 'item' : 'items'} selected
         </span>
         <span className="mt-0.5 block text-xs font-medium text-[#9CA3AF]">
-          View selection ›
+          {selectionHint}
         </span>
       </button>
       <Button

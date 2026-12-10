@@ -120,6 +120,8 @@ const makeService = (validSignature = true) => {
   const refundsService = { handleWebhook: jest.fn() }
   const disputesService = { handleWebhook: jest.fn() }
 
+  const orderPayments = { confirmPayment: jest.fn().mockResolvedValue(null) }
+  const orderTimers = { handleRefundWebhook: jest.fn().mockResolvedValue(undefined) }
   const service = new PaymentsService(
     paystackService as any,
     qrKitsService as any,
@@ -129,6 +131,8 @@ const makeService = (validSignature = true) => {
     webhookEventModel as any,
     refundsService as any,
     disputesService as any,
+    orderPayments as any,
+    orderTimers as any,
   )
   jest.spyOn((service as any).logger, 'error').mockImplementation(() => {})
 

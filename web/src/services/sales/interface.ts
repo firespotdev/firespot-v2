@@ -1,6 +1,6 @@
 export type SaleStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'OUTSTANDING' | 'ARCHIVED';
 export type CustomerType = 'New' | 'Repeat';
-export type SaleSource = 'QR scan' | 'Link shared' | 'Manual';
+export type SaleSource = 'QR scan' | 'Link shared' | 'Manual' | 'Order';
 export type PaymentMethod = 'Bank Transfer' | 'Cash' | 'POS' | 'Other';
 
 export interface SaleItem {

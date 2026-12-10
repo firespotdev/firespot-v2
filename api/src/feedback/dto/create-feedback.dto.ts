@@ -1,6 +1,7 @@
 import {
   IsInt,
   IsMongoId,
+  IsOptional,
   IsString,
   Max,
   MaxLength,
@@ -12,9 +13,11 @@ export class CreateFeedbackDto {
   @IsMongoId()
   saleId: string;
 
+  /** The QR kit's serial; left out when rating a finished order. */
+  @IsOptional()
   @IsString()
   @MaxLength(80)
-  serialNumber: string;
+  serialNumber?: string;
 
   @IsInt()
   @Min(1)

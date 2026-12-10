@@ -86,6 +86,13 @@ function makeService(overrides: Record<string, any> = {}) {
     dailyUsageModel as any,
     paymentAttemptModel as any,
     {} as any,
+    {
+      find: jest.fn(() => ({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      })),
+    } as any,
   )
   jest.spyOn((service as any).logger, 'error').mockImplementation(() => {})
   jest.spyOn((service as any).logger, 'log').mockImplementation(() => {})
@@ -166,6 +173,8 @@ describe('SalesService Paystack collection integrity', () => {
       isCollection: true,
       status: { $in: ['CONFIRMED', 'OUTSTANDING'] },
       recordedAt: { $gte: start, $lt: end },
+      // Order sales counted when the order was paid, not at handover.
+      orderId: { $exists: false },
     })
   })
 

@@ -29,7 +29,10 @@ function BusinessPageContent() {
   const searchParams = useSearchParams()
   const identifier =
     searchParams.get('businessId') || searchParams.get('merchantSlug') || ''
-  const [activeTab, setActiveTab] = useState<BusinessTab>('items')
+  // Links can open a tab directly, e.g. ?tab=feedback after an order.
+  const [activeTab, setActiveTab] = useState<BusinessTab>(() =>
+    searchParams.get('tab') === 'feedback' ? 'feedback' : 'items',
+  )
   const [isScrolled, setIsScrolled] = useState(false)
   const openDrawer = useDrawerStore((state) => state.openDrawer)
   const profileQuery = useBusinessProfile(identifier)

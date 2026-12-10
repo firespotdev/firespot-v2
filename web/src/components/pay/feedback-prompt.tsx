@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
-import { Check, ChevronRight, MessageCircleHeart, Star, X } from 'lucide-react'
-import { Button, Label, Spinner, showNotificationToast } from '@/components/ui'
+import { Check, ChevronRight, MessageCircleHeart, X } from 'lucide-react'
+import { showNotificationToast } from '@/components/ui'
+import { FeedbackForm } from '@/components/feedback/feedback-form'
 import {
   useSubmitFeedback,
   type FeedbackEligibility,
@@ -200,56 +201,14 @@ export function FeedbackPrompt({
                 </p>
               </div>
 
-              <div
-                role="radiogroup"
-                aria-label="Feedback rating"
-                className="mt-6 flex justify-center gap-2"
-              >
-                {Array.from({ length: 5 }, (_, index) => {
-                  const value = index + 1
-                  const selected = value <= rating
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={rating === value}
-                      aria-label={`${value} star${value === 1 ? '' : 's'}`}
-                      onClick={() => setRating(value)}
-                    >
-                      <Star
-                        className={`h-10 w-10 ${
-                          selected
-                            ? 'fill-[#FDB022] text-[#FDB022]'
-                            : 'fill-transparent text-[#4C5563]'
-                        }`}
-                        strokeWidth={1}
-                      />
-                    </button>
-                  )
-                })}
-              </div>
-
-              <Label className="mt-6">Feedback</Label>
-              <textarea
-                id="feedback-comment"
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
-                maxLength={500}
-                placeholder="How was your experience?"
-                className="min-h-40 w-full resize-none rounded-[12px] border border-[#DDDDDD] bg-white px-3.5 py-2.5 text-base font-medium text-black shadow-[0px_4px_8px_0px_#0000000A] outline-none transition-[color,box-shadow] placeholder:font-normal placeholder:text-[#9CA3AF] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              <FeedbackForm
+                rating={rating}
+                comment={comment}
+                pending={submitFeedback.isPending}
+                onRating={setRating}
+                onComment={setComment}
+                onSubmit={handleSubmit}
               />
-
-              <Button
-                type="button"
-                onClick={handleSubmit}
-                disabled={
-                  !rating || !comment.trim() || submitFeedback.isPending
-                }
-                className="mt-6"
-              >
-                {submitFeedback.isPending ? <Spinner /> : 'Send feedback'}
-              </Button>
             </div>
 
             {submitted && (

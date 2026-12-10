@@ -62,6 +62,7 @@ export type DrawerContentType =
   | 'pay-catalogue'
   | 'pay-current-purchase'
   | 'order-summary'
+  | 'checkout-fulfilment'
   | 'unconfirmed-details'
   | 'payment-methods-active'
   | 'multiple-payment-options'
@@ -83,6 +84,10 @@ export type DrawerContentType =
   | 'chat-options'
   | 'spot-form'
   | 'order-rules'
+  | 'who-delivering'
+  | 'add-delivery-rider'
+  | 'order-fees'
+  | 'order-tracking-note'
   | 'expense-repayment'
 
 export type DrawerDirection = 'left' | 'right' | 'top' | 'bottom'

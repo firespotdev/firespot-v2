@@ -22,6 +22,8 @@ import {
   PaystackWebhookEventDocument,
 } from "../schemas/paystack-webhook-event.schema";
 import { RefundsService } from "../payment-cases/refunds.service";
+import { OrderPaymentService } from "../orders/order-payment.service";
+import { OrderTimersService } from "../orders/order-timers.service";
 import { DisputesService } from "../payment-cases/disputes.service";
 
 const WEBHOOK_POLL_MS = 5_000;
@@ -46,6 +48,8 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     private webhookEventModel: Model<PaystackWebhookEventDocument>,
     private refundsService: RefundsService,
     private disputesService: DisputesService,
+    private orderPayments: OrderPaymentService,
+    private orderTimers: OrderTimersService,
   ) {}
 
   onModuleInit() {
@@ -221,6 +225,8 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         await this.merchantPlansService.verifyPayment(reference);
       } else if (reference && reference.startsWith("COL-")) {
         await this.salesService.confirmPaystackSale(reference, data);
+      } else if (reference && reference.startsWith("CHK-")) {
+        await this.orderPayments.confirmPayment(reference, data);
       } else {
         await this.qrKitsService.completeActivationByWebhook(reference, data);
       }
@@ -228,6 +234,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
 
     if (event.startsWith("refund.")) {
       await this.refundsService.handleWebhook(event, data);
+      await this.orderTimers.handleRefundWebhook(event, data);
     }
 
     if (event.startsWith("charge.dispute.")) {

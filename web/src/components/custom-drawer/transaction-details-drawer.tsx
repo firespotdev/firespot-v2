@@ -605,7 +605,9 @@ const TransactionDetailsDrawer = ({
               <span className="text-[14px] font-medium text-black">
                 {sale.qrKitName
                   ? `${sale.qrKitName}`
-                  : sale.serialNumber || 'N/A'}
+                  : sale.source === 'Order'
+                    ? 'Firespot order'
+                    : sale.serialNumber || 'N/A'}
               </span>
             </div>
 

@@ -43,6 +43,7 @@ const VIA_LABELS: Record<string, string> = {
   'QR scan': 'QR code',
   'Link shared': 'Payment link',
   Manual: 'In person',
+  Order: 'Firespot order',
 }
 
 function DetailRow({

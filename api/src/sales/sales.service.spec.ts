@@ -4,6 +4,14 @@ import { SalesService } from "./sales.service";
 
 jest.mock("nanoid", () => ({ nanoid: () => "TEST1234" }));
 
+const orderCheckoutModel = {
+  find: jest.fn(() => ({
+    select: jest.fn().mockReturnThis(),
+    lean: jest.fn().mockReturnThis(),
+    exec: jest.fn().mockResolvedValue([]),
+  })),
+};
+
 describe("SalesService amount invariants", () => {
   const customerId = "507f1f77bcf86cd799439014";
   const customerUserId = "507f1f77bcf86cd799439015";
@@ -52,6 +60,7 @@ describe("SalesService amount invariants", () => {
         updateOne: jest.fn(),
       } as any,
       merchantSaleDraftModel as any,
+      orderCheckoutModel as any,
     );
   };
 

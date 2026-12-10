@@ -1,0 +1,91 @@
+'use client'
+
+import Link from 'next/link'
+import { format } from 'date-fns'
+import { BarcodeIcon, CaretRightIcon } from '@phosphor-icons/react'
+import type { ShopOrder } from '@/services/orders'
+import { BlueIcon, DetailRow, LINK_VALUE_CLASS, OrderSection, PILL_CLASS } from './order-card-parts'
+
+const firstName = (name?: string) => name?.trim().split(/\s+/)[0]
+
+/** Whether the shop can close this order at the door or counter now. */
+export const canHandOver = (order: ShopOrder) =>
+  order.fulfilment.mode === 'pickup'
+    ? order.status === 'ready'
+    : order.status === 'on_the_way' && order.fulfilment.deliveredBy !== 'courier'
+
+function howItClosed(order: ShopOrder): string {
+  const handover = order.handover
+  if (!handover) return ''
+  const place = order.fulfilment.mode === 'pickup' ? 'at the shop' : 'at the door'
+  const rider = firstName(order.fulfilment.rider?.name)
+  const by = rider && order.fulfilment.mode !== 'pickup' ? ` by ${rider}` : ''
+  switch (handover.method) {
+    case 'qr':
+      return `QR scanned${by} ${place}`
+    case 'pin':
+      return `PIN entered${by} ${place}`
+    case 'no_pin':
+      return handover.noPin
+        ? `Handed over without a PIN · collected by ${handover.noPin.collectorName}`
+        : 'Handed over without a PIN'
+    default:
+      return 'Closed on its own after 24 hours, no scan'
+  }
+}
+
+function HandoverHead({ title, line, action }: { title: string; line: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 p-3">
+      <BlueIcon>
+        <BarcodeIcon weight="bold" />
+      </BlueIcon>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] leading-5 font-bold text-black">{title}</p>
+        <p className="text-[12px] leading-4 font-medium text-black/50">{line}</p>
+      </div>
+      {action}
+    </div>
+  )
+}
+
+/** Scan or PIN while the order can be handed over; how it closed after. */
+export function OrderHandoverSection({ order }: { order: ShopOrder }) {
+  if (order.status === 'completed' && order.handover) {
+    return (
+      <OrderSection title="Handover">
+        <HandoverHead
+          title={`Handed over at ${format(new Date(order.handover.at), 'h:mm a')}`}
+          line={howItClosed(order)}
+        />
+      </OrderSection>
+    )
+  }
+  if (!canHandOver(order)) return null
+
+  const who = firstName(order.customer.name) ?? 'the customer'
+  const byRider = order.fulfilment.deliveredBy === 'rider'
+  return (
+    <OrderSection title="Handover">
+      <HandoverHead
+        title="Scan to hand over"
+        line={`Scan the QR on ${who}’s order`}
+        action={
+          <Link href={`/orders/${order.id}/hand-over`} className={PILL_CLASS}>
+            SCAN
+          </Link>
+        }
+      />
+      <div className="border-t border-[#F1F1F1] p-3">
+        <DetailRow label={byRider ? 'Rider can’t scan?' : 'No QR?'}>
+          <Link
+            href={`/orders/${order.id}/hand-over/pin`}
+            className={`inline-flex items-center ${LINK_VALUE_CLASS}`}
+          >
+            Enter the PIN <CaretRightIcon weight="bold" aria-hidden />
+          </Link>
+        </DetailRow>
+      </div>
+    </OrderSection>
+  )
+}

@@ -29,6 +29,7 @@ import { getBusinessImageUrl } from '@/lib/utils/business-image'
 import { ReactNode, useState } from 'react'
 import {
   ArrowCircleDown2,
+  BagTick,
   Bank,
   Box1,
   BoxAdd,
@@ -108,11 +109,7 @@ const MERCHANT_MENU_SECTIONS: SidebarMenuSection[] = [
   },
   {
     items: [
-      // {
-      //   label: 'Orders',
-      //   icon: <BagTick size={24} />,
-      //   proGateLabel: 'Available in',
-      // },
+      { label: 'Orders', icon: <BagTick size={24} />, href: '/orders' },
       // {
       //   label: 'Bookings',
       //   icon: <CalendarTick size={24} />,

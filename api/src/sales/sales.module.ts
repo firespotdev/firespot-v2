@@ -1,3 +1,7 @@
+import {
+  OrderCheckout,
+  OrderCheckoutSchema,
+} from '../schemas/order-checkout.schema'
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { SalesController } from './sales.controller';
@@ -50,6 +54,7 @@ import {
         name: MerchantSaleDraft.name,
         schema: MerchantSaleDraftSchema,
       },
+      { name: OrderCheckout.name, schema: OrderCheckoutSchema },
     ]),
     EventsModule,
     FirebaseModule,

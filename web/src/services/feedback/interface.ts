@@ -1,7 +1,8 @@
 export interface MerchantFeedback {
   _id: string
   saleId: string
-  qrKitId: string
+  /** None when the feedback is for an order. */
+  qrKitId?: string
   customerName: string
   customerPhotoUrl?: string
   rating: number
@@ -29,7 +30,8 @@ export interface FeedbackEligibility {
 
 export interface CreateFeedbackPayload {
   saleId: string
-  serialNumber: string
+  /** The QR kit's serial; left out for an order. */
+  serialNumber?: string
   rating: number
   comment: string
 }

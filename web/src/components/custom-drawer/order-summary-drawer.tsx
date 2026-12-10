@@ -3,11 +3,18 @@
 import Image from 'next/image'
 import { useRouter } from '@bprogress/next/app'
 import { ChevronDown, Image as ImageIcon, Minus, Plus, Trash2 } from 'lucide-react'
+import { OrderTotals, nairaExact, orderTotals } from '@/components/orders/checkout/order-totals'
+import { usePlaceOrder } from '@/components/orders/checkout/use-place-order'
 import { Button } from '@/components/ui'
 import { useDrawerStore } from '@/services/drawer'
 import { usePurchaseCartStore } from '@/services/pay/purchaseCartSlice'
 import { useDeleteCustomerCartDraft } from '@/services/customer-actions'
 import type { CartItem } from '@/components/sales/types'
+import {
+  cartLines,
+  useCheckoutChoices,
+  useChosenFulfilment,
+} from '@/services/orders'
 
 interface OrderSummaryDrawerProps {
   merchantId: string
@@ -111,6 +118,7 @@ export function OrderSummaryDrawer({
   const router = useRouter()
   const closeDrawer = useDrawerStore((state) => state.closeDrawer)
   const closeAllDrawers = useDrawerStore((state) => state.closeAllDrawers)
+  const openDrawer = useDrawerStore((state) => state.openDrawer)
   const items = usePurchaseCartStore((state) => state.items)
   const updateQuantity = usePurchaseCartStore((state) => state.updateQuantity)
   const clear = usePurchaseCartStore((state) => state.clear)
@@ -118,6 +126,20 @@ export function OrderSummaryDrawer({
   // here must remove that copy too.
   const deleteCartDraft = useDeleteCustomerCartDraft()
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const lines = cartLines(items)
+  const { data: choices } = useCheckoutChoices(merchantId, lines)
+  // A shop that takes orders and is paid online gets a real order with
+  // delivery or pickup; any other shop is paid on its pay page as before.
+  const isOrder = Boolean(lines && choices?.takesOrders && choices.canPayOnline)
+  const fulfilment = useChosenFulfilment(merchantId)
+  const { placeOrder: submitOrder, isPlacing } = usePlaceOrder()
+  const orderTotal = choices
+    ? orderTotals(
+        total,
+        choices.vatRate,
+        fulfilment?.mode === 'delivery' ? fulfilment.fee : 0,
+      ).total
+    : total
 
   const close = () => closeDrawer('order-summary')
 
@@ -138,7 +160,31 @@ export function OrderSummaryDrawer({
     }
   }
 
+  const chooseFulfilment = () =>
+    openDrawer({
+      type: 'checkout-fulfilment',
+      direction: 'bottom',
+      props: {
+        merchantId,
+        lines,
+        initialTab: fulfilment?.mode ?? (choices?.delivery ? 'delivery' : 'pickup'),
+      },
+    })
+
+  const payForOrder = () => {
+    if (!lines) return
+    if (!fulfilment) {
+      chooseFulfilment()
+      return
+    }
+    void submitOrder({ merchantId, items: lines, fulfilment })
+  }
+
   const placeOrder = () => {
+    if (isOrder) {
+      payForOrder()
+      return
+    }
     // Also closes the item search sheet when the order was opened from it.
     closeAllDrawers()
     router.push(`/pay/${encodeURIComponent(serialNumber)}?checkout=cart`)
@@ -175,24 +221,33 @@ export function OrderSummaryDrawer({
         ))}
       </main>
 
-      <section className="shrink-0 border-t border-[#F1F1F1] px-4 py-4">
-        <div className="flex items-center justify-between text-[15px] font-medium">
-          <span className="text-[#6B7280]">Subtotal</span>
-          <span className="text-[#111827]">NGN {money(total)}</span>
-        </div>
-        <div className="mt-4 flex items-center justify-between border-t border-[#F1F1F1] pt-4 text-[16px] font-bold">
-          <span>Total</span>
-          <span>NGN {money(total)}</span>
-        </div>
-      </section>
+      {isOrder && choices ? (
+        <OrderTotals
+          subtotal={total}
+          vatRate={choices.vatRate}
+          fulfilment={fulfilment}
+          onChooseFulfilment={chooseFulfilment}
+        />
+      ) : (
+        <section className="shrink-0 border-t border-[#F1F1F1] px-4 py-4">
+          <div className="flex items-center justify-between text-[15px] font-medium">
+            <span className="text-[#6B7280]">Subtotal</span>
+            <span className="text-[#111827]">NGN {money(total)}</span>
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-[#F1F1F1] pt-4 text-[16px] font-bold">
+            <span>Total</span>
+            <span>NGN {money(total)}</span>
+          </div>
+        </section>
+      )}
 
       <footer className="shrink-0 border-t border-[#F1F1F1] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <Button
           type="button"
           onClick={placeOrder}
-          disabled={items.length === 0}
+          disabled={items.length === 0 || isPlacing}
         >
-          Place order
+          {isOrder ? `Pay ${nairaExact(orderTotal)}` : 'Place order'}
         </Button>
       </footer>
     </div>

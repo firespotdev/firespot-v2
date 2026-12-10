@@ -5,6 +5,7 @@ import { useRouter } from '@bprogress/next/app'
 import { Search, X } from 'lucide-react'
 import { EmptyState, LoaderCircle } from '@/components/ui'
 import { CartCheckoutBar } from '@/components/pay/cart-checkout-bar'
+import { useCartCheckout } from '@/components/orders/checkout/use-cart-checkout'
 import { CatalogueProductRow } from '@/components/pay/catalogue-product-row'
 import { useAddToPurchase } from '@/hooks/use-add-to-purchase'
 import {
@@ -40,8 +41,11 @@ export function ItemSearchDrawer({
   closeDrawer,
 }: ItemSearchDrawerProps) {
   const router = useRouter()
+  const { checkout, deliveryAvailable } = useCartCheckout(
+    businessId,
+    serialNumber,
+  )
   const openDrawer = useDrawerStore((state) => state.openDrawer)
-  const closeAllDrawers = useDrawerStore((state) => state.closeAllDrawers)
   const { data, isLoading } = usePublicCatalogue(businessId)
   const { cartItems, quantityForProduct, addToPurchase } =
     useAddToPurchase(serialNumber)
@@ -156,10 +160,8 @@ export function ItemSearchDrawer({
       {serialNumber && (
         <CartCheckoutBar
           itemCount={cartItems.length}
-          onCheckout={() => {
-            closeAllDrawers()
-            router.push(`/pay/${serialNumber}?checkout=cart`)
-          }}
+          onCheckout={() => void checkout()}
+          selectionHint={deliveryAvailable ? 'Delivery available ›' : undefined}
           onViewSelection={() =>
             openDrawer({
               type: 'order-summary',

@@ -11,6 +11,7 @@ import { useCustomerHistory } from '@/services/sales/hooks'
 import { useMyRecentScans, type RecentScan } from '@/services/scans'
 import { useReportSaleContexts } from '@/services/reports'
 import { useFavorites } from '@/services/favorites'
+import { useMyOrders, type MyOrderListItem } from '@/services/orders'
 import { useDrawerStore } from '@/services/drawer'
 import type { CustomerSale } from '@/services/sales/interface'
 import {
@@ -21,6 +22,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import {
   ActivityRow,
   NeedsYouSection,
+  OrderActivityRow,
   ScanActivityRow,
 } from '@/components/activity'
 import { Map1, Scan, Setting2 } from 'iconsax-reactjs'
@@ -43,6 +45,7 @@ interface MerchantFilter {
 type FeedItem =
   | { kind: 'sale'; key: string; at: string | Date; sale: CustomerSale }
   | { kind: 'scan'; key: string; at: string; scan: RecentScan }
+  | { kind: 'order'; key: string; at: string; order: MyOrderListItem }
 
 const dayDetails = (raw?: string | Date) => {
   const date = raw ? new Date(raw) : new Date()
@@ -79,6 +82,8 @@ function ActivityContent() {
   const { data: sales, isLoading, isError } = useCustomerHistory()
   // Scans only add to the feed; if they fail to load, payments still show.
   const { data: recentScans } = useMyRecentScans()
+  // Orders bought on Firespot; a finished one also shows as its sale.
+  const { data: myOrders } = useMyOrders()
   useFavorites()
   const openDrawer = useDrawerStore((state) => state.openDrawer)
   const [activeTab, setActiveTab] = useState<ActivityTab>('ALL')
@@ -107,8 +112,11 @@ function ActivityContent() {
   )
   const filteredSales = useMemo(() => {
     switch (activeTab) {
+      // Firespot orders list as orders here, not as their sales.
       case 'ORDERS':
-        return scopedSales.filter((sale) => saleItemCount(sale) > 0)
+        return scopedSales.filter(
+          (sale) => saleItemCount(sale) > 0 && sale.source !== 'Order',
+        )
       case 'PAYMENTS':
         return scopedSales.filter((sale) => saleItemCount(sale) === 0)
       // RECENTS lists only the businesses scanned recently.
@@ -142,10 +150,26 @@ function ActivityContent() {
               scan,
             }))
         : []
-    return [...saleItems, ...scanItems].sort(
+    // ALL leaves out finished orders, which already show as sales.
+    const orderItems: FeedItem[] =
+      activeTab === 'ORDERS' || activeTab === 'ALL'
+        ? (myOrders || [])
+            .filter(
+              (order) =>
+                (activeTab === 'ORDERS' || order.status !== 'completed') &&
+                (!merchantFilter || order.shop.id === merchantFilter.id),
+            )
+            .map((order) => ({
+              kind: 'order',
+              key: `order-${order.id}`,
+              at: order.placedAt,
+              order,
+            }))
+        : []
+    return [...saleItems, ...scanItems, ...orderItems].sort(
       (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
     )
-  }, [filteredSales, recentScans, activeTab, merchantFilter])
+  }, [filteredSales, recentScans, myOrders, activeTab, merchantFilter])
 
   const feedGroups = useMemo(
     () => groupByDay(feedItems, (item) => item.at),
@@ -295,7 +319,9 @@ function ActivityContent() {
                   </h2>
                   <div className="space-y-2 overflow-hidden">
                     {group.items.map((item) =>
-                      item.kind === 'sale' ? (
+                      item.kind === 'order' ? (
+                        <OrderActivityRow key={item.key} order={item.order} />
+                      ) : item.kind === 'sale' ? (
                         <ActivityRow
                           key={item.key}
                           sale={item.sale}

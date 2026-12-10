@@ -6,8 +6,9 @@ export class Feedback extends Document {
   @Prop({ type: Types.ObjectId, ref: "User", required: true, index: true })
   merchantId: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: "QRKit", required: true, index: true })
-  qrKitId: Types.ObjectId;
+  /** The QR kit the payment came through; none for an order. */
+  @Prop({ type: Types.ObjectId, ref: "QRKit", index: true })
+  qrKitId?: Types.ObjectId;
 
   @Prop({
     type: Types.ObjectId,

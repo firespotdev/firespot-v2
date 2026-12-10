@@ -21,7 +21,7 @@ export const feedbackApi = {
 
   getEligibility: async (
     saleId: string,
-    serialNumber: string,
+    serialNumber?: string,
   ): Promise<FeedbackEligibility> => {
     const { data } = await apiClient.get<FeedbackEligibility>(
       '/feedback/eligibility',
@@ -60,6 +60,15 @@ export const useFeedbackEligibility = (
     queryKey: ['feedback-eligibility', saleId, serialNumber],
     queryFn: () => feedbackApi.getEligibility(saleId!, serialNumber!),
     enabled: Boolean(saleId && serialNumber),
+    retry: false,
+  })
+
+/** Whether the customer can still rate a finished order (by its sale). */
+export const useOrderFeedbackEligibility = (saleId?: string) =>
+  useQuery({
+    queryKey: ['feedback-eligibility', saleId, undefined],
+    queryFn: () => feedbackApi.getEligibility(saleId!),
+    enabled: Boolean(saleId),
     retry: false,
   })
 

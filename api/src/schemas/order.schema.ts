@@ -64,8 +64,11 @@ export class OrderFulfilment {
   @Prop()
   address?: string;
 
-  @Prop({ type: { name: String, phone: String }, _id: false })
-  rider?: { name: string; phone: string };
+  @Prop({
+    type: { riderId: Types.ObjectId, name: String, phone: String },
+    _id: false,
+  })
+  rider?: { riderId?: Types.ObjectId; name: string; phone: string };
 
   @Prop()
   trackingNote?: string;
@@ -184,7 +187,45 @@ export class Order {
   @Prop({ type: Object })
   policySnapshot?: Record<string, unknown>;
 
-  /** The payment behind this order. */
+  /** The checkout this order was paid from. */
+  @Prop({
+    type: Types.ObjectId,
+    ref: "OrderCheckout",
+    unique: true,
+    sparse: true,
+  })
+  checkoutId?: Types.ObjectId;
+
+  /** The Paystack payment for the order. */
+  @Prop({ index: true, sparse: true })
+  paystackReference?: string;
+
+  @Prop()
+  paystackTransactionId?: number;
+
+  @Prop()
+  paidAt?: Date;
+
+  /** Paystack's fee on the payment, in naira, when Paystack reported it. */
+  @Prop()
+  paystackFee?: number;
+
+  /** How the customer paid: card, bank_transfer, ussd … */
+  @Prop()
+  paymentChannel?: string;
+
+  /** The automatic refund when the order is cancelled. */
+  @Prop({ type: Object })
+  refund?: {
+    status: "pending" | "processed" | "failed";
+    amount: number;
+    paystackRefundId?: number;
+    requestedAt: Date;
+    error?: string;
+    tries?: number;
+  };
+
+  /** The sale written when the order is handed over. */
   @Prop({ type: Types.ObjectId, ref: "Sale" })
   saleId?: Types.ObjectId;
 

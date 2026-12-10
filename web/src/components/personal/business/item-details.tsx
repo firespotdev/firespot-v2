@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
-import { useRouter } from '@bprogress/next/app'
+import { useCartCheckout } from '@/components/orders/checkout/use-cart-checkout'
 import { Bookmark, Minus, Package, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { showNotificationToast } from '@/components/ui'
@@ -65,8 +65,8 @@ export function ItemDetails({
   otherProducts,
   onDone,
 }: ItemDetailsProps) {
-  const router = useRouter()
   const serialNumber = business.serialNumber
+  const { checkout } = useCartCheckout(business.id, serialNumber)
   const { addSelection, addToPurchase } = useAddToPurchase(serialNumber)
   const selection = useVariantSelection(product)
   const [quantity, setQuantity] = useState(1)
@@ -97,7 +97,7 @@ export function ItemDetails({
 
   const buyNow = () => {
     addCurrentSelection()
-    router.push(`/pay/${serialNumber}?checkout=cart`)
+    void checkout()
   }
 
   return (

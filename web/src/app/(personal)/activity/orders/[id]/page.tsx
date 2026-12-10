@@ -1,0 +1,67 @@
+'use client'
+
+import { useParams } from 'next/navigation'
+import { Button, EmptyState, LoaderCircle, TagFooter } from '@/components/ui'
+import { OrderDetailTopBar } from '@/components/orders/shop/order-detail-top-bar'
+import { CustomerOrderFooter } from '@/components/orders/customer/customer-order-footer'
+import {
+  CustomerFulfilmentSection,
+  CustomerMoneySection,
+  OrderPinSection,
+  OrderShopSection,
+} from '@/components/orders/customer/customer-order-sections'
+import { CustomerStatusCard } from '@/components/orders/customer/customer-status-card'
+import { OrderStepper } from '@/components/orders/shop/order-stepper'
+import { OrderTimelineSection } from '@/components/orders/shop/order-timeline-section'
+import { useSafeBack } from '@/hooks/use-safe-back'
+import { useMyOrder } from '@/services/orders'
+
+export default function MyOrderPage() {
+  const { id } = useParams<{ id: string }>()
+  const back = useSafeBack('/activity')
+  const { data: order, isPending, isError, refetch } = useMyOrder(id)
+
+  if (isPending) {
+    return (
+      <div className="flex h-dvh items-center justify-center bg-[#F4F6F8]">
+        <LoaderCircle innerBg="#F4F6F8" />
+      </div>
+    )
+  }
+
+  if (isError || !order) {
+    return (
+      <div className="min-h-dvh bg-linear-to-b from-white to-[#F2F4F6] font-satoshi">
+        <OrderDetailTopBar onBack={back} />
+        <EmptyState
+          emoji="📦"
+          title="Couldn't open this order"
+          details="It may have been removed, or your connection dropped."
+          cta={<Button onClick={() => void refetch()}>Try again</Button>}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-dvh bg-linear-to-b from-white to-[#F2F4F6] font-satoshi">
+      <div className="mx-auto flex min-h-dvh max-w-125 flex-col">
+        <OrderDetailTopBar onBack={back} />
+        <main className="flex flex-col gap-6 px-4 pt-4">
+          <h1 className="text-[32px] leading-9 font-bold tracking-[-0.4px] text-black">
+            Order {order.number}
+          </h1>
+          <OrderStepper status={order.status} />
+          <CustomerStatusCard order={order} />
+          <OrderPinSection order={order} />
+          <CustomerMoneySection order={order} />
+          <OrderShopSection order={order} />
+          <CustomerFulfilmentSection order={order} />
+          <OrderTimelineSection order={order} side="customer" />
+        </main>
+        <TagFooter className="pt-6 pb-8" />
+        <CustomerOrderFooter order={order} />
+      </div>
+    </div>
+  )
+}

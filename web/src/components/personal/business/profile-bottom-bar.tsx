@@ -1,8 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useRouter } from '@bprogress/next/app'
 import { CartCheckoutBar } from '@/components/pay/cart-checkout-bar'
+import { useCartCheckout } from '@/components/orders/checkout/use-cart-checkout'
 import { useAddToPurchase } from '@/hooks/use-add-to-purchase'
 import { useDrawerStore } from '@/services/drawer'
 import { cn } from '@/lib/utils'
@@ -30,15 +30,19 @@ export function ProfileBottomBar({
   subtitle,
   action,
 }: ProfileBottomBarProps) {
-  const router = useRouter()
   const openDrawer = useDrawerStore((state) => state.openDrawer)
   const { cartItems } = useAddToPurchase(serialNumber)
+  const { checkout, deliveryAvailable } = useCartCheckout(
+    businessId,
+    serialNumber,
+  )
 
   if (serialNumber && cartItems.length > 0) {
     return (
       <CartCheckoutBar
         itemCount={cartItems.length}
-        onCheckout={() => router.push(`/pay/${serialNumber}?checkout=cart`)}
+        onCheckout={() => void checkout()}
+        selectionHint={deliveryAvailable ? 'Delivery available ›' : undefined}
         onViewSelection={() =>
           openDrawer({
             type: 'order-summary',

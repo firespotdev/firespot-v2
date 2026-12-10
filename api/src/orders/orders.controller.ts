@@ -2,34 +2,141 @@ import {
   Body,
   Controller,
   Get,
+  Param,
   Patch,
+  Post,
+  Query,
   Request,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { UpdateOrderSettingsDto } from "./dto/order-settings.dto";
+import {
+  AddRiderDto,
+  ChooseDeliveryDto,
+  HandOverDto,
+  HandOverWithoutPinDto,
+  OrderListQueryDto,
+  TrackingNoteDto,
+} from "./dto/seller-order.dto";
+import { OrderHandoverService } from "./order-handover.service";
 import { OrderSettingsService } from "./order-settings.service";
+import { SellerOrdersService } from "./seller-orders.service";
 
+type AuthedRequest = { user: { userId: string } };
+
+/** The shop's orders. Fixed paths come before :id so they aren't read as ids. */
 @ApiTags("orders")
 @ApiBearerAuth()
 @Controller("orders")
 @UseGuards(JwtAuthGuard)
 export class OrdersController {
-  constructor(private readonly settings: OrderSettingsService) {}
+  constructor(
+    private readonly settings: OrderSettingsService,
+    private readonly orders: SellerOrdersService,
+    private readonly handover: OrderHandoverService,
+  ) {}
 
   @Get("settings")
   @ApiOperation({ summary: "How the shop takes remote orders" })
-  getSettings(@Request() req: { user: { userId: string } }) {
+  getSettings(@Request() req: AuthedRequest) {
     return this.settings.get(req.user.userId);
   }
 
   @Patch("settings")
   @ApiOperation({ summary: "Change how the shop takes remote orders" })
   updateSettings(
-    @Request() req: { user: { userId: string } },
+    @Request() req: AuthedRequest,
     @Body() dto: UpdateOrderSettingsDto,
   ) {
     return this.settings.update(req.user.userId, dto);
+  }
+
+  @Get("riders")
+  @ApiOperation({ summary: "The shop's saved delivery riders" })
+  riders(@Request() req: AuthedRequest) {
+    return this.orders.riders(req.user.userId);
+  }
+
+  @Post("riders")
+  @ApiOperation({ summary: "Save a delivery rider" })
+  addRider(@Request() req: AuthedRequest, @Body() dto: AddRiderDto) {
+    return this.orders.addRider(req.user.userId, dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: "The shop's orders on one tab, with tab counts" })
+  list(@Request() req: AuthedRequest, @Query() query: OrderListQueryDto) {
+    return this.orders.list(req.user.userId, query);
+  }
+
+  @Get(":id")
+  @ApiOperation({ summary: "One order, as the shop sees it" })
+  get(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.orders.get(req.user.userId, id);
+  }
+
+  @Post(":id/confirm")
+  @ApiOperation({ summary: "Confirm a new order and hold its stock" })
+  confirm(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.orders.confirm(req.user.userId, id);
+  }
+
+  @Patch(":id/delivery")
+  @ApiOperation({ summary: "Choose who delivers the order" })
+  chooseDelivery(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: ChooseDeliveryDto,
+  ) {
+    return this.orders.chooseDelivery(req.user.userId, id, dto);
+  }
+
+  @Patch(":id/tracking")
+  @ApiOperation({ summary: "Add tracking details for the customer" })
+  tracking(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: TrackingNoteDto,
+  ) {
+    return this.orders.setTrackingNote(req.user.userId, id, dto.note);
+  }
+
+  @Post(":id/ready")
+  @ApiOperation({ summary: "Mark the order packed and ready" })
+  ready(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.orders.markReady(req.user.userId, id);
+  }
+
+  @Post(":id/send-out")
+  @ApiOperation({ summary: "Send a ready delivery order out" })
+  sendOut(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.orders.sendOut(req.user.userId, id);
+  }
+
+  @Post(":id/hand-over")
+  @ApiOperation({ summary: "Close the order with the customer's QR or PIN" })
+  handOver(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: HandOverDto,
+  ) {
+    return this.handover.handOver(req.user.userId, id, dto);
+  }
+
+  @Post(":id/hand-over-without-pin")
+  @UseInterceptors(FileInterceptor("photo"))
+  @ApiOperation({ summary: "Close the order without a scan or PIN" })
+  handOverWithoutPin(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: HandOverWithoutPinDto,
+    @UploadedFile() photo?: Express.Multer.File,
+  ) {
+    return this.handover.handOverWithoutPin(req.user.userId, id, dto, photo);
   }
 }

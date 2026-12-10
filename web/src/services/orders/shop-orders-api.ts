@@ -1,0 +1,77 @@
+import { apiClient } from '@/lib/utils/axios'
+import type {
+  DeliveryRider,
+  MyOrder,
+  MyOrderListItem,
+  NoPinReason,
+  OrderTab,
+  ShopOrder,
+  ShopOrderList,
+} from './order-types'
+
+const post = async (path: string, body?: unknown) =>
+  (await apiClient.post<ShopOrder>(path, body)).data
+
+/** The shop's side of its orders. */
+export const ShopOrdersApi = {
+  list: async (tab: OrderTab, q?: string): Promise<ShopOrderList> =>
+    (
+      await apiClient.get<ShopOrderList>('/orders', {
+        params: { tab, ...(q ? { q } : {}) },
+      })
+    ).data,
+
+  get: async (id: string): Promise<ShopOrder> =>
+    (await apiClient.get<ShopOrder>(`/orders/${id}`)).data,
+
+  confirm: (id: string) => post(`/orders/${id}/confirm`),
+  markReady: (id: string) => post(`/orders/${id}/ready`),
+  sendOut: (id: string) => post(`/orders/${id}/send-out`),
+
+  chooseDelivery: async (
+    id: string,
+    choice: { by: 'self' } | { by: 'rider'; riderId: string },
+  ): Promise<ShopOrder> =>
+    (await apiClient.patch<ShopOrder>(`/orders/${id}/delivery`, choice)).data,
+
+  setTrackingNote: async (id: string, note: string): Promise<ShopOrder> =>
+    (await apiClient.patch<ShopOrder>(`/orders/${id}/tracking`, { note }))
+      .data,
+
+  handOver: (id: string, proof: { token: string } | { pin: string }) =>
+    post(`/orders/${id}/hand-over`, proof),
+
+  handOverWithoutPin: async (
+    id: string,
+    details: { reason: NoPinReason; collectorName: string; photo: File },
+  ): Promise<ShopOrder> => {
+    const form = new FormData()
+    form.append('reason', details.reason)
+    form.append('collectorName', details.collectorName)
+    form.append('photo', details.photo)
+    return (
+      await apiClient.post<ShopOrder>(
+        `/orders/${id}/hand-over-without-pin`,
+        form,
+      )
+    ).data
+  },
+
+  riders: async (): Promise<DeliveryRider[]> =>
+    (await apiClient.get<DeliveryRider[]>('/orders/riders')).data,
+
+  addRider: async (rider: {
+    name: string
+    phone: string
+  }): Promise<DeliveryRider> =>
+    (await apiClient.post<DeliveryRider>('/orders/riders', rider)).data,
+}
+
+/** The signed-in customer's orders. */
+export const MyOrdersApi = {
+  list: async (): Promise<MyOrderListItem[]> =>
+    (await apiClient.get<MyOrderListItem[]>('/my-orders')).data,
+
+  get: async (id: string): Promise<MyOrder> =>
+    (await apiClient.get<MyOrder>(`/my-orders/${id}`)).data,
+}

@@ -1,12 +1,20 @@
 import Image from 'next/image'
 
 /** Gradient contact card with the Firespot badge, used on "Add new" contact sheets. */
-export function ContactCardIcon({ className = '' }: { className?: string }) {
+export function ContactCardIcon({
+  className = '',
+  children,
+}: {
+  className?: string
+  /** A white icon to show instead of the contact card. */
+  children?: React.ReactNode
+}) {
   return (
     <div
       className={`relative flex h-12 w-12 items-center justify-center rounded-[14px] bg-linear-to-br from-[#FB5012] to-[#D72483] ${className}`}
       aria-hidden
     >
+      {children ?? (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="30"
@@ -29,6 +37,7 @@ export function ContactCardIcon({ className = '' }: { className?: string }) {
           strokeLinejoin="round"
         />
       </svg>
+      )}
       <div className="absolute -right-1.5 -bottom-1.5 flex h-5.5 w-5.5 items-center justify-center rounded-xl border-2 border-white">
         <Image
           src="/images/firespot_logo.png"

@@ -1,12 +1,37 @@
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
-import { Order, OrderSchema } from "../schemas/order.schema";
+import { EventsModule } from "../events/events.module";
+import { SalesModule } from "../sales/sales.module";
+import {
+  OrderCheckout,
+  OrderCheckoutSchema,
+} from "../schemas/order-checkout.schema";
 import {
   OrderCounter,
   OrderCounterSchema,
 } from "../schemas/order-counter.schema";
+import { OrderRider, OrderRiderSchema } from "../schemas/order-rider.schema";
+import { Order, OrderSchema } from "../schemas/order.schema";
+import { Product, ProductSchema } from "../schemas/product.schema";
+import { Sale, SaleSchema } from "../schemas/sale.schema";
+import { Spot, SpotSchema } from "../schemas/spot.schema";
 import { User, UserSchema } from "../schemas/user.schema";
+import { FirebaseModule } from "../services/firebase/firebase.module";
+import { UsersModule } from "../users/users.module";
+import {
+  OrderCheckoutController,
+  PublicOrderCheckoutController,
+} from "./order-checkout.controller";
+import { OrderCheckoutService } from "./order-checkout.service";
+import { OrderCompletionService } from "./order-completion.service";
+import { OrderHandoverService } from "./order-handover.service";
+import { CustomerOrdersController } from "./customer-orders.controller";
+import { CustomerOrdersService } from "./customer-orders.service";
+import { SellerOrdersService } from "./seller-orders.service";
+import { OrderNotifier } from "./order-notifier";
+import { OrderPaymentService } from "./order-payment.service";
 import { OrderSettingsService } from "./order-settings.service";
+import { OrderTimersService } from "./order-timers.service";
 import { OrdersController } from "./orders.controller";
 
 @Module({
@@ -14,11 +39,35 @@ import { OrdersController } from "./orders.controller";
     MongooseModule.forFeature([
       { name: Order.name, schema: OrderSchema },
       { name: OrderCounter.name, schema: OrderCounterSchema },
+      { name: OrderCheckout.name, schema: OrderCheckoutSchema },
+      { name: OrderRider.name, schema: OrderRiderSchema },
+      { name: Product.name, schema: ProductSchema },
+      { name: Sale.name, schema: SaleSchema },
+      { name: Spot.name, schema: SpotSchema },
       { name: User.name, schema: UserSchema },
     ]),
+    EventsModule,
+    FirebaseModule,
+    SalesModule,
+    UsersModule,
   ],
-  controllers: [OrdersController],
-  providers: [OrderSettingsService],
-  exports: [OrderSettingsService],
+  controllers: [
+    OrdersController,
+    OrderCheckoutController,
+    PublicOrderCheckoutController,
+    CustomerOrdersController,
+  ],
+  providers: [
+    OrderSettingsService,
+    OrderCheckoutService,
+    OrderPaymentService,
+    OrderNotifier,
+    OrderTimersService,
+    OrderCompletionService,
+    SellerOrdersService,
+    OrderHandoverService,
+    CustomerOrdersService,
+  ],
+  exports: [OrderSettingsService, OrderPaymentService, OrderTimersService],
 })
 export class OrdersModule {}

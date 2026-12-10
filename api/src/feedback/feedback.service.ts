@@ -15,6 +15,27 @@ import { CreateFeedbackDto } from "./dto/create-feedback.dto";
 
 const FEEDBACK_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
+type Eligibility =
+  | { eligible: false; reason: "not_eligible" | "submitted" | "disabled" }
+  | {
+      eligible: true;
+      sale: SaleDocument;
+      qrKit: QRKitDocument | null;
+      merchant: UserDocument;
+    };
+
+const NOT_ELIGIBLE: Eligibility = { eligible: false, reason: "not_eligible" };
+
+const withinFeedbackWindow = (sale: {
+  recordedAt?: Date;
+  createdAt?: Date;
+}) => {
+  const at = sale.recordedAt || sale.createdAt;
+  return Boolean(
+    at && Date.now() - new Date(at).getTime() < FEEDBACK_WINDOW_MS,
+  );
+};
+
 @Injectable()
 export class FeedbackService {
   constructor(
@@ -32,18 +53,33 @@ export class FeedbackService {
 
   private async resolveEligibility(
     saleId: string,
+    serialNumber: string | undefined,
+    customerFingerprint?: string,
+    customerUserId?: string,
+  ): Promise<Eligibility> {
+    if (
+      !Types.ObjectId.isValid(saleId) ||
+      (!customerFingerprint && !customerUserId)
+    ) {
+      return NOT_ELIGIBLE;
+    }
+    return serialNumber?.trim()
+      ? this.kitEligibility(
+          saleId,
+          serialNumber,
+          customerFingerprint,
+          customerUserId,
+        )
+      : this.orderEligibility(saleId, customerUserId);
+  }
+
+  /** A QR kit payment: the kit must collect feedback. */
+  private async kitEligibility(
+    saleId: string,
     serialNumber: string,
     customerFingerprint?: string,
     customerUserId?: string,
-  ) {
-    if (
-      !Types.ObjectId.isValid(saleId) ||
-      !serialNumber?.trim() ||
-      (!customerFingerprint && !customerUserId)
-    ) {
-      return { eligible: false as const, reason: "not_eligible" as const };
-    }
-
+  ): Promise<Eligibility> {
     const normalizedSerial = serialNumber.trim().toUpperCase();
     const sale = await this.saleModel.findOne({
       _id: new Types.ObjectId(saleId),
@@ -51,11 +87,6 @@ export class FeedbackService {
       status: "CONFIRMED",
       isPaidInFull: { $ne: false },
     });
-    const feedbackAt = sale?.recordedAt || sale?.createdAt;
-    const isWithinFeedbackWindow = Boolean(
-      feedbackAt &&
-      Date.now() - new Date(feedbackAt).getTime() < FEEDBACK_WINDOW_MS,
-    );
 
     const matchesAuthenticatedCustomer = Boolean(
       customerUserId &&
@@ -69,10 +100,10 @@ export class FeedbackService {
     );
     if (
       !sale ||
-      !isWithinFeedbackWindow ||
+      !withinFeedbackWindow(sale) ||
       (!matchesAuthenticatedCustomer && !matchesFingerprint)
     ) {
-      return { eligible: false as const, reason: "not_eligible" as const };
+      return NOT_ELIGIBLE;
     }
 
     const [qrKit, merchant, existing] = await Promise.all([
@@ -100,9 +131,44 @@ export class FeedbackService {
     return { eligible: true as const, sale, qrKit, merchant };
   }
 
+  /**
+   * A finished order: only the signed-in customer who placed it can rate it,
+   * and there is no QR kit to check.
+   */
+  private async orderEligibility(
+    saleId: string,
+    customerUserId?: string,
+  ): Promise<Eligibility> {
+    if (!customerUserId) return NOT_ELIGIBLE;
+    const sale = await this.saleModel.findOne({
+      _id: new Types.ObjectId(saleId),
+      orderId: { $exists: true },
+      status: "CONFIRMED",
+    });
+    if (
+      !sale ||
+      String(sale.customerUserId) !== customerUserId ||
+      !withinFeedbackWindow(sale)
+    ) {
+      return NOT_ELIGIBLE;
+    }
+
+    const [merchant, existing] = await Promise.all([
+      this.userModel.findById(sale.merchantId),
+      this.feedbackModel.findOne({ saleId: sale._id }).select("_id"),
+    ]);
+    if (existing) {
+      return { eligible: false as const, reason: "submitted" as const };
+    }
+    if (!merchant || !this.hasFeedbackAccess(merchant)) {
+      return { eligible: false as const, reason: "disabled" as const };
+    }
+    return { eligible: true as const, sale, qrKit: null, merchant };
+  }
+
   async getEligibility(
     saleId: string,
-    serialNumber: string,
+    serialNumber: string | undefined,
     customerFingerprint?: string,
     customerUserId?: string,
   ) {
@@ -115,7 +181,7 @@ export class FeedbackService {
 
     return {
       eligible: result.eligible,
-      reason: result.eligible ? null : result.reason,
+      reason: result.eligible === false ? result.reason : null,
     };
   }
 
@@ -131,7 +197,7 @@ export class FeedbackService {
       customerUserId,
     );
 
-    if (!eligibility.eligible) {
+    if (eligibility.eligible === false) {
       if (eligibility.reason === "submitted") {
         throw new BadRequestException("Feedback has already been submitted");
       }
@@ -155,9 +221,7 @@ export class FeedbackService {
         .findById(sale.customerUserId)
         .select("fullName profilePhotoUrl");
       if (customer) {
-        customerName =
-          customer.fullName ||
-          customerName;
+        customerName = customer.fullName || customerName;
         customerPhotoUrl = customer.profilePhotoUrl;
       }
     }
@@ -165,7 +229,7 @@ export class FeedbackService {
     try {
       const feedback = await this.feedbackModel.create({
         merchantId: merchant._id,
-        qrKitId: qrKit._id,
+        qrKitId: qrKit?._id,
         saleId: sale._id,
         customerUserId: sale.customerUserId,
         customerFingerprint:
