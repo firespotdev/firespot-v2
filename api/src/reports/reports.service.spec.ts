@@ -69,14 +69,19 @@ function setup() {
   const firebase = {
     sendPushNotification: jest.fn().mockResolvedValue(undefined),
   };
+  const disputes = {
+    create: jest.fn().mockResolvedValue({ _id: new Types.ObjectId() }),
+    settle: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new ReportsService(
     reportModel as any,
     saleModel as any,
     userModel as any,
     cloudinary as any,
     firebase as any,
+    disputes as any,
   );
-  return { service, reportModel, saleModel, userModel, firebase };
+  return { service, reportModel, saleModel, userModel, firebase, disputes };
 }
 
 describe("report rules", () => {
@@ -298,6 +303,80 @@ describe("ReportsService", () => {
         expect.stringContaining("resolved"),
         expect.objectContaining({ type: "report_updated" }),
       );
+    });
+  });
+
+  describe("order disputes", () => {
+    it("hands an order report to the dispute service", async () => {
+      const { service, saleModel, disputes } = setup();
+      const orderId = new Types.ObjectId().toString();
+      const input = {
+        orderId,
+        category: "other",
+        description: "Late and cold",
+      };
+
+      await service.create(customerId, input, Buffer.from("img"));
+
+      expect(disputes.create).toHaveBeenCalledWith(
+        customerId,
+        input,
+        expect.any(Buffer),
+      );
+      expect(saleModel.findOne).not.toHaveBeenCalled();
+    });
+
+    it("refuses an order category on a sale report", async () => {
+      const { service } = setup();
+      await expect(
+        service.create(customerId, {
+          saleId: new Types.ObjectId().toString(),
+          category: "charged_wrong_amount",
+          description: "Overcharged",
+        }),
+      ).rejects.toThrow("Choose what went wrong");
+    });
+
+    it("settles the order when the admin resolves its dispute", async () => {
+      const { service, reportModel, disputes } = setup();
+      const report = makeReport({ status: "in_review" });
+      const resolved = { ...report, status: "resolved", decision: "merchant" };
+      reportModel.findById.mockResolvedValue(report);
+      reportModel.findByIdAndUpdate.mockResolvedValue(resolved);
+
+      await service.updateByAdmin(String(report._id), "admin", {
+        status: "resolved",
+        decision: "merchant",
+      });
+
+      expect(disputes.settle).toHaveBeenCalledWith(resolved);
+    });
+
+    it("leaves the order alone while the admin only reviews", async () => {
+      const { service, reportModel, disputes } = setup();
+      const report = makeReport();
+      reportModel.findById.mockResolvedValue(report);
+      reportModel.findByIdAndUpdate.mockResolvedValue({
+        ...report,
+        status: "in_review",
+      });
+
+      await service.updateByAdmin(String(report._id), "admin", {
+        status: "in_review",
+      });
+
+      expect(disputes.settle).not.toHaveBeenCalled();
+    });
+
+    it("settles the order when the customer closes its dispute", async () => {
+      const report = makeReport();
+      const { service, reportModel, saleModel, disputes } = setup();
+      reportModel.findOne.mockResolvedValue(report);
+      saleModel.findById.mockResolvedValue(makeSale());
+
+      await service.close(String(report._id), customerId);
+
+      expect(disputes.settle).toHaveBeenCalledWith(report);
     });
   });
 });

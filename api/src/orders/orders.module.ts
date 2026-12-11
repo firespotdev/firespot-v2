@@ -45,6 +45,7 @@ import {
 } from "./order-drafts.controller";
 import { OrderDraftService } from "./order-draft.service";
 import { OrdersController } from "./orders.controller";
+import { ReportsModule } from "../reports/reports.module";
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { OrdersController } from "./orders.controller";
     EventsModule,
     FirebaseModule,
     PaymentCasesModule,
+    ReportsModule,
     SalesModule,
     UsersModule,
   ],

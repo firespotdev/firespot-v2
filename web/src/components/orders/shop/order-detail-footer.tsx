@@ -8,6 +8,7 @@ import { ShopOrdersApi, useShopOrderAction, type ShopOrder } from '@/services/or
 import { useSale } from '@/services/sales/hooks'
 import { orderErrorMessage } from './order-errors'
 import { refundableLeft } from './order-refunds'
+import { canReplyToDispute } from './order-dispute-copy'
 
 type Tone = 'green' | 'blue' | 'black' | 'grey'
 type Step = { label: string; run: () => void; tone: Tone }
@@ -62,11 +63,29 @@ export function OrderDetailFooter({ order }: { order: ShopOrder }) {
         return order.fulfilment.deliveredBy === 'self'
           ? [{ label: 'Hand over', tone: 'green', run: handOver }]
           : []
-      case 'completed':
+      case 'completed': {
+        const refund = () =>
+          openDrawer({
+            type: 'order-refund',
+            props: {
+              order,
+              initialReason: order.dispute?.open ? order.dispute.description : undefined,
+            },
+          })
+        const refundStep: Step[] =
+          refundableLeft(order) > 0 ? [{ label: 'Refund', tone: 'grey', run: refund }] : []
+        if (canReplyToDispute(order.dispute)) {
+          return [
+            ...refundStep,
+            {
+              label: 'Reply with proof',
+              tone: 'black',
+              run: () => openDrawer({ type: 'dispute-reply', props: { order } }),
+            },
+          ]
+        }
         return [
-          ...(refundableLeft(order) > 0
-            ? [{ label: 'Refund', tone: 'grey' as const, run: () => openDrawer({ type: 'order-refund', props: { order } }) }]
-            : []),
+          ...refundStep,
           {
             label: 'Share receipt',
             tone: 'black',
@@ -76,6 +95,7 @@ export function OrderDetailFooter({ order }: { order: ShopOrder }) {
                 : showNotificationToast({ message: 'The receipt is still loading' }),
           },
         ]
+      }
       default:
         return []
     }

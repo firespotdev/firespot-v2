@@ -37,12 +37,18 @@ const copy = async (value: string) => {
 export function ReportResolved({
   report,
   onClose,
+  onViewOrder,
 }: {
   report: ReportDetails
   onClose: () => void
+  /** For an order dispute: open the order. */
+  onViewOrder?: () => void
 }) {
   const inFavour = report.decision === 'customer'
-  const shopName = report.sale?.merchant.businessName || 'the merchant'
+  const shopName =
+    report.sale?.merchant.businessName ||
+    report.merchant?.businessName ||
+    'the merchant'
   const fallback = inFavour
     ? `Firespot reviewed the evidence and ruled in your favour. ${shopName} has been asked to make it right.`
     : `Firespot reviewed the evidence from both sides and ruled in ${shopName}'s favour.`
@@ -99,8 +105,21 @@ export function ReportResolved({
         </AppCard>
       </div>
 
-      <div className="mx-auto w-full shrink-0 px-7 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <Button onClick={onClose} className="h-12">
+      <div className="mx-auto w-full shrink-0 space-y-2 px-7 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {onViewOrder && (
+          <Button onClick={onViewOrder} className="h-12">
+            View order
+          </Button>
+        )}
+        <Button
+          onClick={onClose}
+          variant={onViewOrder ? 'ghost' : 'default'}
+          className={
+            onViewOrder
+              ? 'h-12 w-full bg-transparent text-[16px] font-bold text-black'
+              : 'h-12'
+          }
+        >
           Back to activity
         </Button>
       </div>

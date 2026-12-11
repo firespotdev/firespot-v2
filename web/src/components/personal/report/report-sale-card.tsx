@@ -14,12 +14,17 @@ const saleStatus = (status: string) =>
 /** The sale being reported: shop, date, amount and where the payment stands. */
 export function ReportSaleCard({
   sale,
+  statusLabel,
   onOpen,
 }: {
   sale: ReportSale
+  /** Overrides the payment status, e.g. Delivered on an order. */
+  statusLabel?: string
   onOpen?: () => void
 }) {
-  const status = saleStatus(sale.status)
+  const status = statusLabel
+    ? { label: statusLabel, className: 'text-[#B08A3E]' }
+    : saleStatus(sale.status)
   const shopName = sale.merchant.businessName || 'Shop'
 
   return (

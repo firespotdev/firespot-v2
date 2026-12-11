@@ -63,7 +63,12 @@ export interface CustomerReport {
     fullName?: string
     fullPhoneNumber?: string
   }
-  saleId: PopulatedSale
+  saleId?: PopulatedSale
+  /** Set on a dispute about an order rather than a plain sale. */
+  orderId?: { _id: string; sequence: number; total?: number; completedAt?: string }
+  /** When the shop's time to refund or reply ends, on an order dispute. */
+  replyBy?: string
+  reply?: { note: string; proofUrl?: string; at: string }
   category: string
   description: string
   proofUrl?: string

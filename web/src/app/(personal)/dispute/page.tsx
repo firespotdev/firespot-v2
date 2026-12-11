@@ -42,6 +42,11 @@ function DisputeContent() {
       <ReportResolved
         report={report}
         onClose={() => router.replace('/activity')}
+        onViewOrder={
+          report.orderId
+            ? () => router.push(`/activity/orders/${report.orderId}`)
+            : undefined
+        }
       />
     )
   }

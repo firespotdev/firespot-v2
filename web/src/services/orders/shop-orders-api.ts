@@ -83,6 +83,17 @@ export const ShopOrdersApi = {
     },
   ) => post(`/orders/${id}/refund`, refund),
 
+  /** Answer the customer's dispute with a note and an optional photo. */
+  replyToDispute: async (
+    id: string,
+    reply: { note: string; proof?: File },
+  ): Promise<ShopOrder> => {
+    const form = new FormData()
+    form.append('note', reply.note)
+    if (reply.proof) form.append('proof', reply.proof)
+    return (await apiClient.post<ShopOrder>(`/orders/${id}/dispute/reply`, form)).data
+  },
+
   riders: async (): Promise<DeliveryRider[]> =>
     (await apiClient.get<DeliveryRider[]>('/orders/riders')).data,
 

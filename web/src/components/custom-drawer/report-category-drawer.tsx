@@ -3,17 +3,20 @@
 import { Check } from 'lucide-react'
 import { ActionList, CircularIconButton } from '@/components/ui'
 import { useDrawerStore } from '@/services/drawer'
-import { REPORT_CATEGORIES, type ReportCategory } from '@/services/reports'
+import { type CategoryOption, REPORT_CATEGORIES } from '@/services/reports'
 
 interface ReportCategoryDrawerProps {
-  selected?: ReportCategory
-  onSelect: (category: ReportCategory) => void
+  selected?: string
+  onSelect: (category: string) => void
+  /** Orders offer their own list; sales use the report categories. */
+  categories?: ReadonlyArray<CategoryOption>
 }
 
 /** "What went wrong?" picker for the Report issue form. */
 export function ReportCategoryDrawer({
   selected,
   onSelect,
+  categories = REPORT_CATEGORIES,
 }: ReportCategoryDrawerProps) {
   const closeDrawer = useDrawerStore((state) => state.closeDrawer)
   const close = () => closeDrawer('report-category')
@@ -29,7 +32,7 @@ export function ReportCategoryDrawer({
 
       <div className="px-3 pb-6">
         <ActionList>
-          {REPORT_CATEGORIES.map((category) => (
+          {categories.map((category) => (
             <button
               key={category.value}
               type="button"

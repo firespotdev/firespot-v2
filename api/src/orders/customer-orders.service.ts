@@ -14,6 +14,7 @@ import {
 import { orderSpots } from "./order-spots";
 import { saleRefunds } from "./order-sale-refunds";
 import type { OrderStatus } from "./order-state";
+import { OrderDisputesService } from "../reports/order-disputes.service";
 
 type OrderRow = Order & { _id: Types.ObjectId; createdAt?: Date };
 
@@ -46,6 +47,7 @@ export class CustomerOrdersService {
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(Refund.name)
     private readonly refundModel?: Model<RefundDocument>,
+    private readonly disputes?: OrderDisputesService,
   ) {}
 
   async list(customerId: string) {
@@ -91,10 +93,11 @@ export class CustomerOrdersService {
           .lean<{ pin: string; handoverToken: string }>()
           .exec()
       : null;
-    const [spots, shops, refunds] = await Promise.all([
+    const [spots, shops, refunds, dispute] = await Promise.all([
       orderSpots(this.spotModel, [order.spotId]),
       this.shops([order.merchantId]),
       saleRefunds(this.refundModel, order.saleId),
+      this.disputes?.forOrder(order._id) ?? null,
     ]);
     return {
       ...toCustomerOrder(
@@ -103,6 +106,8 @@ export class CustomerOrdersService {
         toShop(shops.get(String(order.merchantId))),
       ),
       refunds,
+      dispute,
+      ...(this.disputes?.reportWindow(order, dispute) ?? { canReport: false }),
     };
   }
 

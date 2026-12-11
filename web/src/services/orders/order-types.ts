@@ -69,6 +69,26 @@ export interface OrderHandoverView {
   noPin?: { reason: string; collectorName: string; photoUrl: string }
 }
 
+/** A customer's dispute on a completed order, open or settled. */
+export interface OrderDisputeView {
+  id: string
+  category: string
+  /** The reason as the customer picked it, e.g. Wrong or missing items. */
+  reason: string
+  description: string
+  proofUrl?: string
+  status: 'pending' | 'in_review' | 'resolved' | 'closed'
+  open: boolean
+  /** When the shop's time to refund or reply with proof ends. */
+  replyBy?: string
+  reply?: { note: string; proofUrl?: string; at: string }
+  decision?: 'customer' | 'merchant'
+  resolutionNote?: string
+  resolvedAt?: string
+  closedAt?: string
+  reportedAt: string
+}
+
 interface OrderDetailBase extends OrderListItem {
   items: OrderLineView[]
   subtotal: number
@@ -94,6 +114,8 @@ interface OrderDetailBase extends OrderListItem {
   refunds: OrderSaleRefund[]
   timeline: OrderTimelineEntry[]
   saleId?: string
+  /** The latest dispute on the order, if the customer ever reported it. */
+  dispute?: OrderDisputeView | null
 }
 
 /** An order as the shop sees it. */
@@ -115,6 +137,9 @@ export interface MyOrder extends OrderDetailBase {
     phone?: string
   }
   handoverCode?: { pin: string; qrUrl: string }
+  /** Completed, within 48 hours, and no dispute open. */
+  canReport: boolean
+  reportUntil?: string
 }
 
 export interface MyOrderListItem extends OrderListItem {

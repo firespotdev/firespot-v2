@@ -92,6 +92,7 @@ export type DrawerContentType =
   | 'order-cancel'
   | 'order-review-selection'
   | 'order-refund'
+  | 'dispute-reply'
   | 'shop-order-options'
   | 'my-order-options'
   | 'my-order-cancel'

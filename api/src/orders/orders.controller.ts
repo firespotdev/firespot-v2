@@ -34,6 +34,8 @@ import { OrderHandoverService } from "./order-handover.service";
 import { OrderRiderLinkService } from "./order-rider-link.service";
 import { OrderSettingsService } from "./order-settings.service";
 import { SellerOrdersService } from "./seller-orders.service";
+import { OrderDisputesService } from "../reports/order-disputes.service";
+import { DisputeReplyDto } from "./dto/dispute-reply.dto";
 
 type AuthedRequest = { user: { userId: string } };
 
@@ -50,6 +52,7 @@ export class OrdersController {
     private readonly riderLinks: OrderRiderLinkService,
     private readonly cancels: OrderCancelService,
     private readonly changes: OrderChangeService,
+    private readonly disputes: OrderDisputesService,
   ) {}
 
   @Get("settings")
@@ -192,5 +195,20 @@ export class OrdersController {
   ) {
     const order = await this.cancels.refundCompleted(req.user.userId, id, dto);
     return this.orders.view(order);
+  }
+
+  @Post(":id/dispute/reply")
+  @UseInterceptors(FileInterceptor("proof"))
+  @ApiOperation({
+    summary: "Answer a customer's dispute with a note and proof",
+  })
+  async replyToDispute(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: DisputeReplyDto,
+    @UploadedFile() proof?: Express.Multer.File,
+  ) {
+    await this.disputes.reply(req.user.userId, id, dto.note, proof?.buffer);
+    return this.orders.get(req.user.userId, id);
   }
 }

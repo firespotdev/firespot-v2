@@ -31,6 +31,7 @@ import {
   toOrderListItem,
   toSellerOrder,
 } from "./order-view";
+import { OrderDisputesService } from "../reports/order-disputes.service";
 
 const LIST_LIMIT = 100;
 const ACTIVE: OrderStatus[] = ["new", "preparing", "ready", "on_the_way"];
@@ -73,6 +74,7 @@ export class SellerOrdersService {
     private readonly notifier: OrderNotifier,
     @InjectModel(Refund.name)
     private readonly refundModel?: Model<RefundDocument>,
+    private readonly disputes?: OrderDisputesService,
   ) {}
 
   async list(merchantId: string, query: OrderListQueryDto) {
@@ -294,10 +296,11 @@ export class SellerOrdersService {
   }
 
   async view(order: OrderDocument) {
-    const [spots, visits, refunds] = await Promise.all([
+    const [spots, visits, refunds, dispute] = await Promise.all([
       orderSpots(this.spotModel, [order.spotId]),
       this.visits(order),
       saleRefunds(this.refundModel, order.saleId),
+      this.disputes?.forOrder(order._id) ?? null,
     ]);
     return {
       ...toSellerOrder(
@@ -306,6 +309,7 @@ export class SellerOrdersService {
         { visits },
       ),
       refunds,
+      dispute,
     };
   }
 

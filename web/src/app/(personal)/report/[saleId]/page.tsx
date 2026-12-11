@@ -92,7 +92,7 @@ export default function ReportIssuePage() {
 
       <main className="px-3 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <ReportSaleCard sale={sale} onOpen={goBack} />
-        <ReportForm saleId={saleId} onSubmitted={setSubmittedId} />
+        <ReportForm target={{ saleId }} onSubmitted={setSubmittedId} />
       </main>
     </div>
   )

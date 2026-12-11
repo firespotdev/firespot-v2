@@ -57,6 +57,28 @@ export function MyOrderOptionsDrawer({ order, closeDrawer }: Props) {
         ]
       : []
 
+  const go = (href: string) => {
+    closeDrawer()
+    router.push(href)
+  }
+  const disputeOptions: SheetOption[] = order.dispute?.open
+    ? [
+        {
+          icon: <FlagIcon />,
+          label: 'Track dispute',
+          onSelect: () => go(`/dispute?reportId=${order.dispute?.id}`),
+        },
+      ]
+    : order.canReport
+      ? [
+          {
+            icon: <FlagIcon />,
+            label: 'Report issue',
+            onSelect: () => go(`/activity/orders/${order.id}/report`),
+          },
+        ]
+      : []
+
   return (
     <OptionsSheet
       closeDrawer={closeDrawer}
@@ -89,9 +111,7 @@ export function MyOrderOptionsDrawer({ order, closeDrawer }: Props) {
                 },
               ]
             : []),
-          ...(order.status === 'completed'
-            ? [{ icon: <FlagIcon />, label: 'Report issue', onSelect: comingSoon }]
-            : []),
+          ...disputeOptions,
         ],
       ]}
     />

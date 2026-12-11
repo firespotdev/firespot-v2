@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import type { SellerCancelReason, ShopOrder } from '@/services/orders'
 import { refundedTotal, shopTakeHome } from './order-refunds'
 import { ngn, timeLeft } from './order-format'
+import { disputeCopy } from './order-dispute-copy'
 import { format } from 'date-fns'
 
 interface StatusCopy {
@@ -106,7 +107,7 @@ export function statusCopy(order: ShopOrder, now = new Date()): StatusCopy {
       }
     }
     case 'completed':
-      return {
+      return disputeCopy(order, who, now) ?? {
         chip: `${pickup ? 'Collected' : 'Delivered'} · ${time(order.completedAt)}`,
         body: (
           <>

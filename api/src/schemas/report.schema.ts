@@ -2,10 +2,40 @@ import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { Document, Types } from "mongoose";
 import { REPORT_DECISIONS, REPORT_STATUSES } from "../reports/report-rules";
 
+/** The shop's answer to an order dispute. */
+@Schema({ _id: false })
+export class ReportReply {
+  @Prop({ required: true })
+  note: string;
+
+  @Prop()
+  proofUrl?: string;
+
+  @Prop()
+  proofPublicId?: string;
+
+  @Prop({ required: true })
+  at: Date;
+}
+
+const ReportReplySchema = SchemaFactory.createForClass(ReportReply);
+
 @Schema({ timestamps: true })
 export class Report extends Document {
-  @Prop({ type: Types.ObjectId, ref: "Sale", required: true, index: true })
-  saleId: Types.ObjectId;
+  /** The sale behind the report. Every sale report has one. */
+  @Prop({ type: Types.ObjectId, ref: "Sale", index: true })
+  saleId?: Types.ObjectId;
+
+  /** Set when the customer reported an order rather than a sale. */
+  @Prop({ type: Types.ObjectId, ref: "Order", index: true })
+  orderId?: Types.ObjectId;
+
+  /** On an order dispute: when the shop's time to refund or reply ends. */
+  @Prop()
+  replyBy?: Date;
+
+  @Prop({ type: ReportReplySchema })
+  reply?: ReportReply;
 
   @Prop({ type: Types.ObjectId, ref: "User", required: true, index: true })
   customerId: Types.ObjectId;

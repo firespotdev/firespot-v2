@@ -24,25 +24,33 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  ValidateIf,
 } from "class-validator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { ReportsService } from "./reports.service";
-import {
-  REPORT_CATEGORY_KEYS,
-  REPORT_DESCRIPTION_MAX,
-  type ReportCategory,
-} from "./report-rules";
+import { REPORT_CATEGORY_KEYS, REPORT_DESCRIPTION_MAX } from "./report-rules";
+import { ORDER_DISPUTE_CATEGORY_KEYS } from "./order-dispute-rules";
 
 interface AuthedRequest {
   user: { userId: string };
 }
 
-class CreateReportDto {
-  @IsMongoId()
-  saleId: string;
+const ANY_CATEGORY = [
+  ...new Set<string>([...REPORT_CATEGORY_KEYS, ...ORDER_DISPUTE_CATEGORY_KEYS]),
+];
 
-  @IsIn(REPORT_CATEGORY_KEYS)
-  category: ReportCategory;
+/** A sale report sends saleId; an order dispute sends orderId. */
+class CreateReportDto {
+  @ValidateIf((dto: CreateReportDto) => !dto.orderId)
+  @IsMongoId()
+  saleId?: string;
+
+  @IsOptional()
+  @IsMongoId()
+  orderId?: string;
+
+  @IsIn(ANY_CATEGORY)
+  category: string;
 
   @IsString()
   @IsNotEmpty()

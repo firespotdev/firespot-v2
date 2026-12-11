@@ -21,10 +21,12 @@ import {
   nextFollowUpAt,
   OPEN_REPORT_STATUSES,
 } from "./report-rules";
+import { OrderDisputesService } from "./order-disputes.service";
 
 export interface CreateReportInput {
-  saleId: string;
-  category: ReportCategory;
+  saleId?: string;
+  orderId?: string;
+  category: string;
   description: string;
 }
 
@@ -67,6 +69,7 @@ export class ReportsService {
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     private cloudinaryService: CloudinaryService,
     private firebaseService: FirebaseService,
+    private orderDisputes?: OrderDisputesService,
   ) {}
 
   private saleDate(sale: SaleLike): Date {
@@ -154,6 +157,20 @@ export class ReportsService {
     input: CreateReportInput,
     fileBuffer?: Buffer,
   ): Promise<Report> {
+    if (input.orderId) {
+      if (!this.orderDisputes) throw new BadRequestException("Unavailable");
+      return this.orderDisputes.create(
+        customerId,
+        { ...input, orderId: input.orderId },
+        fileBuffer,
+      );
+    }
+    if (!input.saleId) {
+      throw new BadRequestException("Choose the payment to report.");
+    }
+    if (!(input.category in REPORT_CATEGORIES)) {
+      throw new BadRequestException("Choose what went wrong.");
+    }
     const sale = await this.findCustomerSale(customerId, input.saleId);
     const openReport = await this.reportModel.exists({
       saleId: sale._id,
@@ -188,7 +205,7 @@ export class ReportsService {
     await this.push(
       merchant?.fcmTokens,
       "A customer reported an issue",
-      `${REPORT_CATEGORIES[input.category]} on a ₦${(sale.amount || 0).toLocaleString()} sale. Firespot is reviewing it.`,
+      `${REPORT_CATEGORIES[input.category as ReportCategory]} on a ₦${(sale.amount || 0).toLocaleString()} sale. Firespot is reviewing it.`,
       { type: "report_filed", reportId: String(report._id) },
     );
 
@@ -217,8 +234,10 @@ export class ReportsService {
   /** One report with its sale, as the customer's status screen shows it. */
   async findOneForCustomer(id: string, customerId: string) {
     const report = await this.findCustomerReport(id, customerId);
-    const sale = await this.saleModel.findById(report.saleId);
-    const merchant = await this.findMerchant(report.merchantId);
+    const [sale, merchant] = await Promise.all([
+      report.saleId ? this.saleModel.findById(report.saleId) : null,
+      this.findMerchant(report.merchantId),
+    ]);
 
     return {
       _id: report._id,
@@ -234,6 +253,14 @@ export class ReportsService {
       followUpCount: report.followUps?.length ?? 0,
       nextFollowUpAt: nextFollowUpAt(report.followUps ?? []),
       sale: sale ? this.saleSummary(sale, merchant) : null,
+      orderId: report.orderId ? String(report.orderId) : undefined,
+      replyBy: report.replyBy,
+      replied: !!report.reply,
+      merchant: {
+        _id: report.merchantId,
+        businessName: merchant?.businessName,
+        imageUrl: merchant?.businessImageUrl || merchant?.profilePhotoUrl,
+      },
     };
   }
 
@@ -262,6 +289,7 @@ export class ReportsService {
     report.status = "closed";
     report.closedAt = new Date();
     await report.save();
+    await this.orderDisputes?.settle(report);
     return this.findOneForCustomer(id, customerId);
   }
 
@@ -271,6 +299,7 @@ export class ReportsService {
       .populate("merchantId", "businessName fullPhoneNumber")
       .populate("customerId", "fullName fullPhoneNumber")
       .populate("saleId", "reference amount description recordedAt")
+      .populate("orderId", "sequence total status completedAt")
       .sort({ createdAt: -1 });
   }
 
@@ -316,6 +345,9 @@ export class ReportsService {
       { returnDocument: "after" },
     );
     if (!report) throw new NotFoundException("Report not found");
+    if (resolving && current.status !== "resolved") {
+      await this.orderDisputes?.settle(report);
+    }
 
     const message = STATUS_PUSH[update.status as ReportStatus];
     if (message && current.status !== update.status) {

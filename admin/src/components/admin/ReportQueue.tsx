@@ -19,7 +19,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   not_as_described: 'Not as described',
   wrong_items: 'Wrong items received',
   merchant_unresponsive: 'Merchant unresponsive',
+  wrong_or_missing_items: 'Wrong or missing items',
+  damaged_or_not_as_described: 'Damaged or not as described',
+  charged_wrong_amount: 'Charged the wrong amount',
+  other: 'Other',
 }
+
+const orderNumber = (sequence: number) => `#${String(sequence).padStart(3, '0')}`
 
 type OpenStatus = 'pending' | 'in_review'
 type Decision = NonNullable<CustomerReport['decision']>
@@ -198,10 +204,18 @@ export function ReportQueue({
           {items.map((item) => (
             <tr key={item._id} className="align-top hover:bg-gray-50/70">
               <td className="max-w-md px-4 py-4">
-                <p className="font-semibold text-gray-950">{CATEGORY_LABELS[item.category] || item.category}</p>
+                <p className="font-semibold text-gray-950">
+                  {CATEGORY_LABELS[item.category] || item.category}
+                  {item.orderId && (
+                    <span className="ml-2 rounded-md bg-orange-50 px-1.5 py-0.5 text-xs font-semibold text-[#B93408]">
+                      Order {orderNumber(item.orderId.sequence)}
+                    </span>
+                  )}
+                </p>
                 <p className="mt-1 leading-5 text-gray-600">{item.description}</p>
                 <p className="mt-2 text-xs text-gray-500">
                   Submitted {formatDate(item.createdAt)}
+                  {item.replyBy && !item.reply ? ` · Shop reply due ${formatDate(item.replyBy)}` : ''}
                   {item.followUps?.length
                     ? ` · Followed up ${item.followUps.length}×, last ${formatDate(item.followUps[item.followUps.length - 1])}`
                     : ''}
@@ -219,6 +233,17 @@ export function ReportQueue({
                     Review file <ExternalLink className="h-4 w-4" />
                   </a>
                 ) : <span className="text-gray-400">None supplied</span>}
+                {item.reply && (
+                  <div className="mt-3 max-w-xs border-t border-gray-100 pt-2">
+                    <p className="text-xs font-semibold text-gray-500">Shop replied {formatDate(item.reply.at)}</p>
+                    <p className="mt-1 leading-5 text-gray-700">{item.reply.note}</p>
+                    {item.reply.proofUrl && (
+                      <a href={item.reply.proofUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-semibold text-[#B93408] hover:underline">
+                        Shop&apos;s proof <ExternalLink className="h-4 w-4" />
+                      </a>
+                    )}
+                  </div>
+                )}
               </td>
               <td className="px-4 py-4">
                 <ReviewState

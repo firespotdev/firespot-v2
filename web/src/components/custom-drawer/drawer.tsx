@@ -77,6 +77,7 @@ import { OrderFeesDrawer } from '@/components/orders/shop/drawers/order-fees-dra
 import { TrackingNoteDrawer } from '@/components/orders/shop/drawers/tracking-note-drawer'
 import { CancelOrderDrawer } from '@/components/orders/shop/drawers/cancel-order-drawer'
 import { ReviewSelectionDrawer } from '@/components/orders/shop/drawers/review-selection-drawer'
+import { DisputeReplyDrawer } from '@/components/orders/shop/drawers/dispute-reply-drawer'
 import { RefundOrderDrawer } from '@/components/orders/shop/drawers/refund-order-drawer'
 import { ShopOrderOptionsDrawer } from '@/components/orders/shop/drawers/shop-order-options-drawer'
 import { MyOrderOptionsDrawer } from '@/components/orders/customer/drawers/my-order-options-drawer'
@@ -425,6 +426,14 @@ const DRAWER_CONFIG: Record<
   'order-refund': {
     title: 'Refund',
     Content: RefundOrderDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'dispute-reply': {
+    title: 'Reply with proof',
+    Content: DisputeReplyDrawer,
     noHeader: true,
     direction: 'bottom',
     dismissible: true,

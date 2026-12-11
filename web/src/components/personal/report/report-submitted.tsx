@@ -3,10 +3,10 @@
 import { Check, X } from 'lucide-react'
 import { Button } from '@/components/ui'
 
-const NEXT_STEPS = [
+const nextSteps = (party: string) => [
   {
     when: 'Now',
-    what: 'Merchant notified, asked to provide proof',
+    what: `${party} notified, asked to provide proof`,
     done: true,
   },
   {
@@ -24,13 +24,18 @@ const NEXT_STEPS = [
 /** Shown once a report is filed: what happens next, and where to follow it. */
 export function ReportSubmitted({
   shopName,
+  orderNumber,
   onTrack,
   onHome,
 }: {
   shopName: string
+  /** Set for an order dispute, e.g. #001. */
+  orderNumber?: string
   onTrack: () => void
   onHome: () => void
 }) {
+  const subject = orderNumber ? `Order ${orderNumber}` : 'the order'
+  const steps = nextSteps(orderNumber ? 'Shop' : 'Merchant')
   return (
     <div className="mx-auto flex h-dvh max-w-125 flex-col overflow-hidden bg-linear-to-b from-white to-[#F4F6F8] font-satoshi">
       <div className="flex shrink-0 justify-end px-4 py-3">
@@ -52,12 +57,12 @@ export function ReportSubmitted({
           Dispute submitted
         </h1>
         <p className="mb-6 text-center text-[14px] font-medium leading-[140%] text-[#00000080]">
-          We&apos;ve received your dispute for the order from {shopName}. Our
+          We&apos;ve received your dispute for {subject} from {shopName}. Our
           team will review and respond within 48 hours.
         </p>
 
         <ul className="w-full space-y-3 rounded-[12px] border border-[#F1F1F1] bg-white px-2 py-3 shadow-[0px_2px_8px_0px_#0000000A]">
-          {NEXT_STEPS.map((step) => (
+          {steps.map((step) => (
             <li key={step.when} className="flex gap-2">
               <span
                 className={`mt-1 h-2 w-2 shrink-0 rounded-full ${step.done ? 'bg-[#5FBF73]' : 'bg-[#F5C83B]'}`}

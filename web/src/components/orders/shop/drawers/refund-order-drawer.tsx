@@ -21,6 +21,8 @@ const AMOUNT_CLASS = 'font-sofia-pro text-[32px] leading-7 font-medium tracking-
 interface Props {
   order: ShopOrder
   closeDrawer: () => void
+  /** Starts on Refund in part with this reason, e.g. from a dispute. */
+  initialReason?: string
 }
 
 const naira = (amount: number) =>
@@ -30,12 +32,12 @@ const naira = (amount: number) =>
   })
 
 /** Refund a completed order in full or in part. It comes out of the next payout. */
-export function RefundOrderDrawer({ order, closeDrawer }: Props) {
+export function RefundOrderDrawer({ order, closeDrawer, initialReason }: Props) {
   const closeAll = useDrawerStore((state) => state.closeAllDrawers)
   const left = refundableLeft(order)
-  const [kind, setKind] = useState<Kind>('full')
+  const [kind, setKind] = useState<Kind>(initialReason ? 'part' : 'full')
   const [amountText, setAmountText] = useState('')
-  const [reason, setReason] = useState('')
+  const [reason, setReason] = useState(initialReason ?? '')
   const [editing, setEditing] = useState(true)
   const [key] = useState(() => crypto.randomUUID())
   const amount = Number(amountText.replace(/,/g, ''))

@@ -8,7 +8,8 @@ import type {
 export const reportsApi = {
   submit: async (payload: CreateReportPayload): Promise<{ _id: string }> => {
     const formData = new FormData()
-    formData.append('saleId', payload.saleId)
+    if ('orderId' in payload) formData.append('orderId', payload.orderId)
+    else formData.append('saleId', payload.saleId)
     formData.append('category', payload.category)
     formData.append('description', payload.description)
     if (payload.proof) formData.append('proof', payload.proof)

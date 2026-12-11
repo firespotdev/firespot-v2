@@ -84,14 +84,46 @@ export function orderSteps(order: ShopOrder | MyOrder, side: 'shop' | 'customer'
         : 'Last mile',
     done: Boolean(closed),
   })
-  for (const entry of order.timeline.filter((e) => e.type === 'refunded')) {
-    steps.push({ title: 'Refunded', detail: when(entry.at), aside: entry.note, done: true })
+  const later = order.timeline
+    .filter((entry) => entry.type === 'refunded' || entry.type.startsWith('dispute_'))
+    .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
+  for (const entry of later) {
+    const title = afterwardsTitle(entry.type, entry.note, side)
+    if (title) steps.push({ ...title, detail: when(entry.at), done: true })
   }
   if (order.status !== 'cancelled') return steps
   const stop = steps.findIndex((step) => !step.done)
   return steps.map((step, index) =>
     index === stop ? { ...step, detail: cancelLabel(order, side) } : step,
   )
+}
+
+/** Refunds and disputes after the order closed, as timeline rows. */
+function afterwardsTitle(
+  type: string,
+  note: string | undefined,
+  side: 'shop' | 'customer',
+): Pick<Step, 'title' | 'aside'> | null {
+  switch (type) {
+    case 'refunded':
+      return { title: 'Refunded', aside: note }
+    case 'dispute_opened':
+      return { title: 'Problem reported', aside: note }
+    case 'dispute_replied':
+      return { title: side === 'shop' ? 'You replied with proof' : 'Shop replied with proof' }
+    case 'dispute_decided':
+      return {
+        title: 'Dispute decided',
+        aside:
+          note === 'customer'
+            ? side === 'shop' ? 'For the customer' : 'For you'
+            : side === 'shop' ? 'For you' : 'For the shop',
+      }
+    case 'dispute_closed':
+      return { title: 'Dispute closed' }
+    default:
+      return null
+  }
 }
 
 /** Where a cancelled order stopped, as the timeline puts it. */
