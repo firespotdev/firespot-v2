@@ -298,6 +298,7 @@ export default function PlacesPage() {
                           profilePhotoUrl={merchant.businessImageUrl}
                           alt={merchant.businessName}
                           size={40}
+                          ownerId={merchant.id}
                         />
                       </span>
                     </span>

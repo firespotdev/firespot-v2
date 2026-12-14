@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useRouter } from '@bprogress/next/app'
 import { MoreHorizontal } from 'lucide-react'
 import { BackButton, Button, LoaderCircle, showNotificationToast } from '@/components/ui'
 import { useSafeBack } from '@/hooks/use-safe-back'
@@ -16,7 +17,12 @@ import { PostViewer } from '@/components/personal/post/post-viewer'
 import { usePostOrder } from '@/components/personal/post/use-post-order'
 import { useAuthStore } from '@/services/auth'
 import { useBusinessProfile } from '@/services/business-profile'
-import { usePostsFeed, usePublicPost } from '@/services/posts'
+import {
+  RING_OPENED_KEY,
+  usePostsFeed,
+  usePublicPost,
+  useRecordPostView,
+} from '@/services/posts'
 import { usePublicCatalogue } from '@/services/products/hooks'
 
 const EXPLORE_LIMIT = 8
@@ -37,13 +43,28 @@ async function sharePost(title: string) {
 }
 
 function PostPageContent() {
-  const postId = useSearchParams().get('postId') || ''
+  const searchParams = useSearchParams()
+  const postId = searchParams.get('postId') || ''
   const goBack = useSafeBack('/home')
-  const [isFullScreen, setIsFullScreen] = useState(false)
+  // A ring tap lands straight in the scrollable viewer; closing it goes back.
+  const openedFull = searchParams.get('view') === 'full'
+  const [isFullScreen, setIsFullScreen] = useState(openedFull)
+  const router = useRouter()
+  // Rendered on the client only: useSearchParams keeps this page out of the server render.
+  const [fromRing] = useState(
+    () => typeof window !== 'undefined' && sessionStorage.getItem(RING_OPENED_KEY) === postId,
+  )
+  const closeViewer = () => {
+    if (!openedFull) return setIsFullScreen(false)
+    if (!fromRing) return goBack()
+    sessionStorage.removeItem(RING_OPENED_KEY)
+    router.back()
+  }
 
   const postQuery = usePublicPost(postId)
   const post = postQuery.data
   const merchantId = post?.merchant?._id
+  useRecordPostView(post?._id)
   const myId = useAuthStore((state) => state.user?.id)
   const profileQuery = useBusinessProfile(merchantId)
   const catalogueQuery = usePublicCatalogue(merchantId)
@@ -164,7 +185,7 @@ function PostPageContent() {
           posts={[post, ...morePosts]}
           itemCount={order.itemCount}
           onViewOrder={order.openOrder}
-          onClose={() => setIsFullScreen(false)}
+          onClose={closeViewer}
         />
       )}
     </div>

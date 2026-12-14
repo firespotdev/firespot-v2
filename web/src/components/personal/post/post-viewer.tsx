@@ -5,7 +5,7 @@ import { Bookmark } from 'lucide-react'
 import { BackButton, Button } from '@/components/ui'
 import { MerchantAvatar } from '@/components/layout'
 import { useSavedPostToggle } from '@/components/saved/use-saved-toggles'
-import type { MerchantPost } from '@/services/posts'
+import { useRecordPostViewWhenSeen, type MerchantPost } from '@/services/posts'
 import { OrderPill } from './order-pill'
 import { PlatformLink } from './post-media'
 
@@ -13,9 +13,13 @@ function ViewerSlide({ post }: { post: MerchantPost }) {
   const saved = useSavedPostToggle()
   const isSaved = saved.isSaved(post._id)
   const merchantId = post.merchant?._id
+  const seenRef = useRecordPostViewWhenSeen(post._id)
 
   return (
-    <div className="relative h-dvh w-full shrink-0 snap-start overflow-hidden bg-black">
+    <div
+      ref={seenRef}
+      className="relative h-dvh w-full shrink-0 snap-start overflow-hidden bg-black"
+    >
       {post.preview.imageUrl ? (
         // Provider thumbnails stay externally hosted and may expire.
         // eslint-disable-next-line @next/next/no-img-element

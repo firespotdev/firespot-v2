@@ -135,6 +135,8 @@ export interface MyOrder extends OrderDetailBase {
     slug?: string
     imageUrl?: string
     phone?: string
+    /** The shop's plan badge, or null while its plan is not verified. */
+    verificationLevel?: 'PRO' | 'PROMAX' | null
   }
   handoverCode?: { pin: string; qrUrl: string }
   /** Completed, within 48 hours, and no dispute open. */

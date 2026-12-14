@@ -17,6 +17,7 @@ function SavedShop({ shop }: { shop: FavoriteMerchant }) {
           profilePhotoUrl={shop.businessImageUrl || shop.profilePhotoUrl}
           alt={shop.businessName || 'Saved shop'}
           size={64}
+          ownerId={shop.id}
         />
       </span>
       <span className="mt-2 flex max-w-full items-center gap-0.5">

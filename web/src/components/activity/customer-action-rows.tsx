@@ -42,6 +42,7 @@ export function CustomerActionRows({
         <NeedsYouRow
           key={action.id}
           href={hrefFor(action)}
+          ownerId={action.merchant.id}
           onNavigate={onNavigate}
           imageUrl={action.merchant.businessImageUrl}
           imageAlt={action.merchant.businessName}

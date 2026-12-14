@@ -169,6 +169,8 @@ export interface ShopSummary {
   slug?: string;
   imageUrl?: string;
   phone?: string;
+  /** The shop's plan badge, or null while its plan is not verified. */
+  verificationLevel?: "PRO" | "PROMAX" | null;
 }
 
 /**

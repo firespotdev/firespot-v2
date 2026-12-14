@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useState } from 'react'
 import { getBankLogo } from '@/lib/utils/bank-registry'
 import { cn } from '@/lib/utils'
+import { PostRing } from './post-ring'
 
 interface MerchantAvatarProps {
   bankName?: string
@@ -12,6 +13,10 @@ interface MerchantAvatarProps {
   size?: number
   className?: string
   style?: React.CSSProperties
+  /** Whose new posts light a gradient ring around the photo. */
+  ownerId?: string
+  /** Keep a grey ring when there's nothing new. */
+  alwaysRing?: boolean
 }
 
 export function MerchantAvatar({
@@ -21,8 +26,12 @@ export function MerchantAvatar({
   size = 36,
   className,
   style,
+  ownerId,
+  alwaysRing = false,
 }: MerchantAvatarProps) {
-  const avatarSize = size
+  const ringed = Boolean(ownerId) || alwaysRing
+  // A ring takes 2px and a 2px white gap on each side, inside the same size.
+  const avatarSize = ringed ? size - 8 : size
   const bankLogoSize = Math.max(16, Math.floor(size * 0.45))
   const overlayOffset = Math.max(3, Math.floor(size * 0.08))
   const [failedPhotoUrl, setFailedPhotoUrl] = useState<string>()
@@ -31,8 +40,8 @@ export function MerchantAvatar({
       ? profilePhotoUrl
       : '/images/default_avatar.png'
 
-  return (
-    <div className={cn('relative shrink-0', className)} style={style}>
+  const avatar = (
+    <div className={cn('relative shrink-0', !ringed && className)} style={ringed ? undefined : style}>
       <div
         className="rounded-full flex items-center justify-center overflow-hidden transition-transform bg-gray-100"
         style={{ width: avatarSize, height: avatarSize }}
@@ -67,5 +76,14 @@ export function MerchantAvatar({
         </div>
       )}
     </div>
+  )
+
+  if (!ringed) return avatar
+  return (
+    <span className={cn('inline-flex shrink-0', className)} style={style}>
+      <PostRing ownerId={ownerId} size={size} alwaysShow={alwaysRing}>
+        {avatar}
+      </PostRing>
+    </span>
   )
 }

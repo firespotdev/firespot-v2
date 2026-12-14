@@ -42,10 +42,12 @@ export function OrderNeedsYouRows({ orders }: { orders: MyOrderListItem[] }) {
           <NeedsYouRow
             key={order.id}
             href={`/activity/orders/${order.id}`}
+            ownerId={order.shop.id}
             imageUrl={order.shop.imageUrl}
             imageAlt={order.shop.name || 'Shop'}
             title={title}
             line={line}
+            badge={title === order.shop.name ? order.shop.verificationLevel : undefined}
           />
         )
       })}

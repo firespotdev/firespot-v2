@@ -37,6 +37,7 @@ export function ActivityRow({ sale, onOpen }: ActivityRowProps) {
         profilePhotoUrl={getBusinessImageUrl(merchant)}
         alt={businessName}
         size={48}
+        ownerId={merchant.id}
       />
 
       <div className="flex-1 min-w-0">

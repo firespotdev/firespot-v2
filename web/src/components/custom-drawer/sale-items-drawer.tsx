@@ -40,6 +40,8 @@ export function SaleItemsDrawer({ items = [] }: { items: SaleItem[] }) {
             item.selectedVariant?.values
               ?.map((value) => value.value)
               .join(' / ')
+          // Only items typed in at the till have no product behind them.
+          const subtitle = description || (item.productId ? undefined : 'Custom item')
 
           return (
             <div
@@ -69,9 +71,9 @@ export function SaleItemsDrawer({ items = [] }: { items: SaleItem[] }) {
                 <p className="truncate text-[14px] font-bold text-[#111827]">
                   {item.productName || `Item ${index + 1}`}
                 </p>
-                <p className="truncate text-sm font-medium text-[#6B7280]">
-                  {description || 'Custom item'}
-                </p>
+                {subtitle && (
+                  <p className="truncate text-sm font-medium text-[#6B7280]">{subtitle}</p>
+                )}
                 <p className="mt-1 text-[14px] font-medium text-[#374151]">
                   NGN {formatAmount(item.price || 0)}
                 </p>

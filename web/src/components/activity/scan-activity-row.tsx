@@ -27,6 +27,7 @@ export function ScanActivityRow({ scan, onOpen }: ScanActivityRowProps) {
         profilePhotoUrl={merchant.businessImageUrl}
         alt={businessName}
         size={48}
+        ownerId={merchant._id}
       />
 
       <div className="flex-1 min-w-0">

@@ -29,7 +29,12 @@ export function OrderActivityRow({ order }: { order: MyOrderListItem }) {
   const status = statusFor(order)
   return (
     <Link href={`/activity/orders/${order.id}`} className="flex w-full items-center gap-3 text-left">
-      <MerchantAvatar profilePhotoUrl={order.shop.imageUrl} alt={shop} size={48} />
+      <MerchantAvatar
+        profilePhotoUrl={order.shop.imageUrl}
+        alt={shop}
+        size={48}
+        ownerId={order.shop.id}
+      />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[14px] font-bold text-black">{shop}</p>
         <p className="mt-0.5 truncate text-xs font-medium text-[#00000066]">

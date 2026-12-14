@@ -32,13 +32,13 @@ export function AboutSeller({ business }: { business: PublicBusinessProfile }) {
         href={businessHref(business.id)}
         className="flex items-center gap-2 rounded-xl border-2 border-[#F3F4F6] bg-white px-3 py-2 shadow-[0px_4px_8px_0px_#0000000A] transition-colors active:bg-[#F8F9FA]"
       >
-        <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[#D1D5DB]">
-          <MerchantAvatar
-            profilePhotoUrl={business.businessImageUrl}
-            alt={business.businessName}
-            size={40}
-          />
-        </span>
+        <MerchantAvatar
+          profilePhotoUrl={business.businessImageUrl}
+          alt={business.businessName}
+          size={48}
+          ownerId={business.id}
+          alwaysRing
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
             <span className="truncate text-[15px] font-bold text-black">

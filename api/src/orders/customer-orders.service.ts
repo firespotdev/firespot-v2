@@ -15,6 +15,10 @@ import { orderSpots } from "./order-spots";
 import { saleRefunds } from "./order-sale-refunds";
 import type { OrderStatus } from "./order-state";
 import { OrderDisputesService } from "../reports/order-disputes.service";
+import {
+  PUBLIC_BADGE_FIELDS,
+  publicBadge,
+} from "../merchant-plans/public-badge";
 
 type OrderRow = Order & { _id: Types.ObjectId; createdAt?: Date };
 
@@ -24,10 +28,11 @@ interface ShopRow {
   merchantSlug?: string;
   businessImageUrl?: string;
   fullPhoneNumber?: string;
+  planStatus?: string;
+  verificationLevel?: string;
 }
 
-const SHOP_FIELDS =
-  "businessName merchantSlug businessImageUrl fullPhoneNumber";
+const SHOP_FIELDS = `businessName merchantSlug businessImageUrl fullPhoneNumber ${PUBLIC_BADGE_FIELDS}`;
 const HIDDEN: OrderStatus[] = ["draft", "archived"];
 
 const toShop = (shop?: ShopRow): ShopSummary => ({
@@ -36,6 +41,7 @@ const toShop = (shop?: ShopRow): ShopSummary => ({
   slug: shop?.merchantSlug,
   imageUrl: shop?.businessImageUrl,
   phone: shop?.fullPhoneNumber,
+  verificationLevel: publicBadge(shop),
 });
 
 /** The orders a signed-in customer has placed, for Activity and tracking. */

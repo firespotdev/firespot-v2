@@ -23,6 +23,8 @@ import { PostsService } from "./posts.service";
 import { PostEngagementService } from "./post-engagement.service";
 import { PostCommentsService } from "./post-comments.service";
 import { CreatePostCommentDto } from "./dto/post-comment.dto";
+import { NewPostsQueryDto } from "./dto/post-view.dto";
+import { PostViewsService } from "./post-views.service";
 
 type AuthenticatedRequest = Request & { user: { userId: string } };
 
@@ -35,6 +37,7 @@ export class PostsController {
     private readonly postsService: PostsService,
     private readonly engagementService: PostEngagementService,
     private readonly commentsService: PostCommentsService,
+    private readonly viewsService: PostViewsService,
   ) {}
 
   @HttpPost("preview")
@@ -53,6 +56,24 @@ export class PostsController {
   @Get()
   listMine(@NestRequest() req: AuthenticatedRequest) {
     return this.postsService.listMine(req.user.userId);
+  }
+
+  /** Each author's newest post from the last day you haven't opened. */
+  @Get("new")
+  newPosts(
+    @NestRequest() req: AuthenticatedRequest,
+    @Query() query: NewPostsQueryDto,
+  ) {
+    return this.viewsService.newPosts(req.user.userId, query.authors ?? []);
+  }
+
+  /** You opened this post, so it no longer lights its author's ring. */
+  @HttpPost(":id/view")
+  markViewed(
+    @NestRequest() req: AuthenticatedRequest,
+    @Param("id") id: string,
+  ) {
+    return this.viewsService.markViewed(id, req.user.userId);
   }
 
   /** Save, repost and comment counts, and whether you reposted it. */

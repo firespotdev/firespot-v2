@@ -93,6 +93,7 @@ function KnownMerchantStrip({
                 profilePhotoUrl={merchant.businessImageUrl}
                 alt={merchant.businessName}
                 size={64}
+                ownerId={merchant.id}
               />
               <span className="mt-2 max-w-20 truncate text-xs font-medium text-black">
                 {merchant.businessName}
@@ -148,6 +149,7 @@ function MerchantResults({
                   profilePhotoUrl={merchant.businessImageUrl}
                   alt={merchant.businessName}
                   size={48}
+                  ownerId={merchant.id}
                 />
               }
               title={merchant.businessName}
