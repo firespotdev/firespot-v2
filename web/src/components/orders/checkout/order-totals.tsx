@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
+import { placeName } from './place-name'
 import { Button } from '@/components/ui'
 import type { CheckoutFulfilment } from '@/services/orders'
 
@@ -21,10 +22,10 @@ export function orderTotals(subtotal: number, vatRate: number, fee: number) {
   }
 }
 
-const fulfilmentLabel = (fulfilment: CheckoutFulfilment) =>
+const fulfilmentLabel = (fulfilment: CheckoutFulfilment, shopName?: string) =>
   fulfilment.mode === 'delivery'
-    ? `${fulfilment.areaName} · ${nairaExact(fulfilment.fee)}`
-    : `Pickup · ${fulfilment.spotName}`
+    ? `Delivery · ${fulfilment.areaName}`
+    : `Pickup · ${placeName(fulfilment.spotName, shopName)}`
 
 interface OrderTotalsProps {
   subtotal: number
@@ -33,6 +34,8 @@ interface OrderTotalsProps {
   onChooseFulfilment: () => void
   /** The Delivery/Pickup row before a choice. */
   emptyLabel?: string
+  /** Left off pickup location names, which usually start with it. */
+  shopName?: string
 }
 
 /** Subtotal, VAT, the Delivery/Pickup choice and the total. */
@@ -42,6 +45,7 @@ export function OrderTotals({
   fulfilment,
   onChooseFulfilment,
   emptyLabel = 'Add',
+  shopName,
 }: OrderTotalsProps) {
   const fee = fulfilment?.mode === 'delivery' ? fulfilment.fee : 0
   const { vat, total } = orderTotals(subtotal, vatRate, fee)
@@ -63,12 +67,12 @@ export function OrderTotals({
           type="button"
           variant="ghost"
           onClick={onChooseFulfilment}
-          className="h-auto w-auto min-w-0 gap-1 p-0 text-[15px] font-bold text-[#0A7AFF] hover:bg-transparent hover:text-[#0A7AFF]"
+          className="h-auto w-auto min-w-0 shrink gap-0.5 p-0 text-[15px] font-bold text-[#0A7AFF] hover:bg-transparent hover:text-[#0A7AFF] has-[>svg]:px-0"
         >
           <span className="truncate">
-            {fulfilment ? fulfilmentLabel(fulfilment) : emptyLabel}
+            {fulfilment ? fulfilmentLabel(fulfilment, shopName) : emptyLabel}
           </span>
-          <ChevronRight className="size-5" />
+          <ChevronRight className="-mr-1.5 size-5" />
         </Button>
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-[#F1F1F1] pt-4 text-[16px] font-bold">

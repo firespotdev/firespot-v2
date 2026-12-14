@@ -11,6 +11,7 @@ import {
   MerchantCustomerSchema,
 } from "../schemas/merchant-customer.schema";
 import { Post, PostSchema } from "../schemas/post.schema";
+import { Product, ProductSchema } from "../schemas/product.schema";
 import { User, UserSchema } from "../schemas/user.schema";
 import { CloudinaryService } from "../users/services/cloudinary.service";
 import { ChatNotifier } from "./chat-notifier";
@@ -24,6 +25,7 @@ import { ChatsService } from "./chats.service";
       { name: ChatMessage.name, schema: ChatMessageSchema },
       { name: MerchantCustomer.name, schema: MerchantCustomerSchema },
       { name: Post.name, schema: PostSchema },
+      { name: Product.name, schema: ProductSchema },
       { name: User.name, schema: UserSchema },
     ]),
     EventsModule,

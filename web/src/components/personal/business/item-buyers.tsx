@@ -38,21 +38,21 @@ export function ItemBuyers({
   if (!data || data.buyerCount === 0) return null
 
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-[#F7F8FA] px-3 py-2.5">
+    <div className="flex items-center gap-2 rounded-xl border border-[#F3F4F6] bg-[#F9FAFB] px-3 py-2">
       {data.recentBuyers.length > 0 && (
         <div className="flex shrink-0 -space-x-2">
           {data.recentBuyers.map((buyer, index) => (
-            <span key={`${buyer.name}-${index}`} className="rounded-full ring-2 ring-[#F7F8FA]">
+            <span key={`${buyer.name}-${index}`} className="rounded-full ring-2 ring-white">
               <MerchantAvatar
                 profilePhotoUrl={buyer.photoUrl ?? undefined}
                 alt={buyer.name}
-                size={28}
+                size={24}
               />
             </span>
           ))}
         </div>
       )}
-      <p className="text-[13px] font-medium leading-[1.4] text-[#374151]">
+      <p className="text-[11px] leading-4 font-medium text-[#4C5563]">
         {buyersSentence(data)}{' '}
         {data.reviews.length > 0 && (
           <button
@@ -64,7 +64,7 @@ export function ItemBuyers({
                 props: { productName, reviews: data.reviews },
               })
             }
-            className="font-semibold text-black underline underline-offset-2"
+            className="text-[#4C5563] underline underline-offset-2"
           >
             See their reviews
           </button>

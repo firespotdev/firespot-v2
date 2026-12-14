@@ -21,10 +21,10 @@ export function ItemOptionPicker({
   onSelect,
 }: ItemOptionPickerProps) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {product.options.map((option) => (
         <fieldset key={option.id}>
-          <legend className="mb-2 text-sm font-medium text-[#647084]">
+          <legend className="mb-2 text-[12px] leading-4 font-medium text-[#545F6C]">
             {option.name}
           </legend>
           <div className="flex flex-wrap gap-2">
@@ -39,12 +39,12 @@ export function ItemOptionPicker({
                   aria-pressed={isSelected}
                   onClick={() => onSelect(option.id, value)}
                   className={cn(
-                    'min-h-11 min-w-20 rounded-[10px] border px-4 text-sm font-medium transition-colors',
+                    'min-h-11 rounded-lg border px-4 text-[14px] transition-colors',
                     isSelected
-                      ? 'border-black bg-[#F7F8FA] text-black'
+                      ? 'border-black bg-[#F9FAFB] font-bold text-[#111827]'
                       : isAvailable
-                        ? 'border-[#D8DADF] bg-white text-[#111827]'
-                        : 'cursor-not-allowed border-[#F1F1F1] bg-white text-[#D1D5DB]',
+                        ? 'border-[#DDDDDD] bg-white font-medium text-[#111827]'
+                        : 'cursor-not-allowed border-[#F6F6F6] bg-white font-medium text-[#D1D5DB]',
                   )}
                 >
                   {value.value}

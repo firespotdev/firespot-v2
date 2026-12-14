@@ -16,12 +16,12 @@ export function itemDetailsHref(businessId: string, productId: string) {
 }
 
 export function ProductPrice({ product }: { product: Product }) {
-  const { price, isFromPrice, compareAtPrice } = getProductPricing(product)
+  const { price, compareAtPrice } = getProductPricing(product)
 
   return (
     <div className="mt-0.5 flex items-baseline gap-1.5">
       <span className="text-[14px] font-bold text-[#00BA55]">
-        {isFromPrice && 'from '}₦ {formatProductPrice(price)}
+        ₦ {formatProductPrice(price)}
       </span>
       {compareAtPrice !== null && (
         <span className="text-[12px] font-medium text-[#9CA3AF] line-through">

@@ -192,7 +192,7 @@ export function OrderSummaryDrawer({
 
   return (
     <div className="flex max-h-[85dvh] min-h-0 w-full flex-col bg-white font-satoshi">
-      <header className="flex shrink-0 items-center justify-between px-4 py-3">
+      <header className="flex h-13 shrink-0 items-center justify-between px-4">
         <button
           type="button"
           onClick={close}
@@ -227,6 +227,7 @@ export function OrderSummaryDrawer({
           vatRate={choices.vatRate}
           fulfilment={fulfilment}
           onChooseFulfilment={chooseFulfilment}
+          shopName={choices.merchantName}
         />
       ) : (
         <section className="shrink-0 border-t border-[#F1F1F1] px-4 py-4">

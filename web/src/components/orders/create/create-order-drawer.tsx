@@ -128,6 +128,7 @@ export function CreateOrderDrawer({
       <ReviewStep
         lines={lines}
         vatRate={choices?.vatRate ?? 0.075}
+        shopName={choices?.merchantName}
         fulfilment={fulfilment}
         sending={send.isPending}
         onChange={changeQuantity}

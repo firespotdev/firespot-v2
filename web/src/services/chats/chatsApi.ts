@@ -38,6 +38,12 @@ export interface ChatMessage {
   type: ChatMessageType
   text: string
   post: { _id: string; caption: string; imageUrl?: string } | null
+  product: {
+    _id: string
+    merchantId: string
+    name: string
+    imageUrl?: string
+  } | null
   attachment: { url: string; name: string; size: number; mimeType: string } | null
   location: { latitude: number; longitude: number } | null
   createdAt: string
@@ -49,7 +55,7 @@ export interface ChatMessagesPage {
 }
 
 export type SendChatMessage =
-  | { type: 'text'; text: string; postId?: string }
+  | { type: 'text'; text: string; postId?: string; productId?: string }
   | { type: 'location'; latitude: number; longitude: number }
 
 export const ChatsApi = {

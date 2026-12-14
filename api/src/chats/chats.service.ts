@@ -22,6 +22,7 @@ import {
   MerchantCustomerDocument,
 } from "../schemas/merchant-customer.schema";
 import { Post, PostDocument } from "../schemas/post.schema";
+import { Product, ProductDocument } from "../schemas/product.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { findPublishedPost } from "../posts/published-post";
 import { CloudinaryService } from "../users/services/cloudinary.service";
@@ -62,6 +63,15 @@ interface MessageRecord {
     | Types.ObjectId
     | { _id: Types.ObjectId; caption?: string; preview?: { imageUrl?: string } }
     | null;
+  productId:
+    | Types.ObjectId
+    | {
+        _id: Types.ObjectId;
+        merchantId: Types.ObjectId;
+        name: string;
+        imageUrl?: string;
+      }
+    | null;
   attachment: ChatAttachment | null;
   location: ChatLocation | null;
   createdAt?: Date;
@@ -71,11 +81,13 @@ interface NewMessage {
   type: ChatMessageType;
   text?: string;
   postId?: Types.ObjectId;
+  productId?: Types.ObjectId;
   attachment?: ChatAttachment;
   location?: ChatLocation;
 }
 
 const POST_FIELDS = "caption preview.imageUrl";
+const PRODUCT_FIELDS = "merchantId name imageUrl";
 
 const toObjectId = (id: string, what: string) => {
   if (!Types.ObjectId.isValid(id))
@@ -99,6 +111,10 @@ function serializeMessage(message: MessageRecord) {
     message.postId && !(message.postId instanceof Types.ObjectId)
       ? message.postId
       : null;
+  const product =
+    message.productId && !(message.productId instanceof Types.ObjectId)
+      ? message.productId
+      : null;
   return {
     _id: String(message._id),
     conversationId: String(message.conversationId),
@@ -110,6 +126,14 @@ function serializeMessage(message: MessageRecord) {
           _id: String(post._id),
           caption: post.caption ?? "",
           imageUrl: post.preview?.imageUrl,
+        }
+      : null,
+    product: product
+      ? {
+          _id: String(product._id),
+          merchantId: String(product.merchantId),
+          name: product.name,
+          imageUrl: product.imageUrl,
         }
       : null,
     attachment: message.attachment
@@ -136,6 +160,8 @@ export class ChatsService {
     @InjectModel(MerchantCustomer.name)
     private readonly merchantCustomerModel: Model<MerchantCustomerDocument>,
     @InjectModel(Post.name) private readonly postModel: Model<PostDocument>,
+    @InjectModel(Product.name)
+    private readonly productModel: Model<ProductDocument>,
     private readonly cloudinaryService: CloudinaryService,
     private readonly notifier: ChatNotifier,
   ) {}
@@ -205,6 +231,7 @@ export class ChatsService {
       .sort({ createdAt: -1, _id: -1 })
       .limit(CHAT_PAGE_SIZE + 1)
       .populate("postId", POST_FIELDS)
+      .populate("productId", PRODUCT_FIELDS)
       .lean<MessageRecord[]>()
       .exec();
     return {
@@ -232,8 +259,25 @@ export class ChatsService {
       }
       message.postId = post._id;
     }
+    if (dto.productId)
+      message.productId = await this.shopItem(merchantId, dto.productId);
     const conversation = await this.findOrStart(customerId, merchantId);
     return this.deliver(conversation, customerId, message);
+  }
+
+  /** The shop's own live item a customer is asking about. */
+  private async shopItem(merchantId: string, productId: string) {
+    const product = await this.productModel
+      .findOne({
+        _id: toObjectId(productId, "Item"),
+        merchantId: toObjectId(merchantId, "Shop"),
+        isArchived: { $ne: true },
+      })
+      .select("_id")
+      .lean<{ _id: Types.ObjectId }>()
+      .exec();
+    if (!product) throw new NotFoundException("Item not found");
+    return product._id;
   }
 
   async upload(
@@ -458,6 +502,7 @@ export class ChatsService {
       type: message.type,
       text: message.text ?? "",
       postId: message.postId ?? null,
+      productId: message.productId ?? null,
       attachment: message.attachment ?? null,
       location: message.location ?? null,
       responseSeconds,
@@ -467,6 +512,7 @@ export class ChatsService {
       type: message.type,
       text: message.text ?? "",
       hasPost: Boolean(message.postId),
+      hasProduct: Boolean(message.productId),
     });
     const recipientUnread =
       side === "customer" ? "merchantUnread" : "customerUnread";
@@ -493,6 +539,7 @@ export class ChatsService {
     const saved = await this.messageModel
       .findById(created._id)
       .populate("postId", POST_FIELDS)
+      .populate("productId", PRODUCT_FIELDS)
       .lean<MessageRecord>()
       .exec();
     const serialized = serializeMessage(

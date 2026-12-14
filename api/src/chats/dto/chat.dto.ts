@@ -59,4 +59,9 @@ export class SendChatMessageDto {
   @IsOptional()
   @IsMongoId()
   postId?: string;
+
+  /** Only when a customer messages a shop from one of its items. */
+  @IsOptional()
+  @IsMongoId()
+  productId?: string;
 }

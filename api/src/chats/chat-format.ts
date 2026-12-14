@@ -34,6 +34,7 @@ export function messagePreview(message: {
   type: ChatMessageType;
   text: string;
   hasPost?: boolean;
+  hasProduct?: boolean;
 }): string {
   switch (message.type) {
     case "image":
@@ -43,7 +44,9 @@ export function messagePreview(message: {
     case "location":
       return "Shared a location";
     default:
-      return message.text || (message.hasPost ? "Sent a post" : "");
+      if (message.text) return message.text;
+      if (message.hasPost) return "Sent a post";
+      return message.hasProduct ? "Sent an item" : "";
   }
 }
 

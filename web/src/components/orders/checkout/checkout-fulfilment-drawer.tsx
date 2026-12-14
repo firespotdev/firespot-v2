@@ -101,7 +101,7 @@ export function CheckoutFulfilmentDrawer({
           <ArrowLeft className="size-6" />
         </Button>
         {area ? (
-          <h2 className="text-[17px] font-bold">Enter delivery address</h2>
+          <h2 className="text-[14px] leading-5 font-bold">Enter delivery address</h2>
         ) : (
           <TabSwitch
             value={tab}
@@ -109,7 +109,7 @@ export function CheckoutFulfilmentDrawer({
             options={TABS}
             maxW="max-w-[200px]"
             bgClassName="bg-[#ECEEF1]"
-            className="py-1 [&>button]:py-2.5 [&>button]:text-[12px]"
+            className="py-1 [&>button]:py-2 [&>button]:text-[10px] [&>button]:leading-3.5 [&>button]:tracking-[1px]"
           />
         )}
         <Button
@@ -167,12 +167,12 @@ function DeliveryTab({
   return (
     <div className="min-h-0 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
       {!delivery && (
-        <p className="px-4 py-6 text-center text-[15px] font-medium text-[#6B7280]">
+        <p className="px-4 py-6 text-center text-[14px] font-medium text-black/50">
           This shop doesn’t deliver. You can pick your order up instead.
         </p>
       )}
       {delivery && blocked && (
-        <p className="px-4 pt-2 pb-3 text-[14px] font-medium text-[#B45309]">
+        <p className="px-3 pt-2 pb-2 text-[12px] leading-4 font-medium text-[#B45309]">
           {missingText(delivery.missing).replace(' here', ' for delivery')}
         </p>
       )}
@@ -180,7 +180,8 @@ function DeliveryTab({
         <ChoiceRow
           key={area.id}
           disabled={blocked}
-          icon={<Route className="size-6 text-[#0A7AFF]" />}
+          className="font-bold"
+          icon={<Route className="size-6 text-[#0075FF]" />}
           label={area.name}
           trailing={
             <span className="shrink-0 font-bold">{nairaWhole(area.fee)}</span>
@@ -222,11 +223,11 @@ function PickupTab({
         onClick={() => onPick(spot.spotId, spot.name)}
         icon={
           isHere && available ? (
-            <span className="grid size-10 place-items-center rounded-full bg-[#22C55E]">
+            <span className="grid size-9 place-items-center rounded-full bg-[#22C55E]">
               <MapPin className="size-5 fill-white text-[#22C55E]" />
             </span>
           ) : (
-            <span className="grid size-10 place-items-center rounded-full bg-[#BDBDBD]">
+            <span className="grid size-9 place-items-center rounded-full bg-[#BDBDBD]">
               <Store className="size-5 text-white" />
             </span>
           )
@@ -240,7 +241,7 @@ function PickupTab({
   return (
     <div className="min-h-0 overflow-y-auto bg-[#F9FAFB] pb-[max(1rem,env(safe-area-inset-bottom))]">
       {choices.pickup.length === 0 && (
-        <p className="px-4 py-6 text-center text-[15px] font-medium text-[#6B7280]">
+        <p className="px-4 py-6 text-center text-[14px] font-medium text-black/50">
           This shop doesn’t offer pickup.
         </p>
       )}
@@ -265,7 +266,7 @@ function PickupTab({
             <LocationCard
               onClick={onDeliverInstead}
               icon={
-                <span className="grid size-10 place-items-center rounded-full bg-[#0A7AFF]">
+                <span className="grid size-9 place-items-center rounded-full bg-[#0A7AFF]">
                   <Truck className="size-5 text-white" />
                 </span>
               }

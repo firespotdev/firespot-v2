@@ -903,6 +903,10 @@ export function CustomDrawer() {
     const drawerDirection = config.direction || direction || 'bottom'
     const dismissible = config.dismissible ?? defaultDismissible
     const isOpen = exitingConfig !== config
+    // Drawers never show stacked: the one underneath waits, hidden, for its
+    // child's back or close to bring it back.
+    const child = configs[index + 1]
+    const covered = Boolean(child) && exitingConfig !== child
 
     const handleClose = () => {
       if (config.type === 'payment-auth' || config.type === 'payment-verify') {
@@ -936,6 +940,7 @@ export function CustomDrawer() {
           repositionInputs={false}
         >
           <DrawerContent
+            covered={covered}
             hideHandle={hideHandle}
             className="h-full w-full max-w-full bg-white"
           >
@@ -963,6 +968,7 @@ export function CustomDrawer() {
           repositionInputs={false}
         >
           <DrawerContent
+            covered={covered}
             hideHandle={true}
             className={`h-full w-[75vw] max-w-[75%] bg-[#f4f6f8] overflow-hidden ${contentClassName || ''}`}
           >
@@ -993,6 +999,7 @@ export function CustomDrawer() {
           repositionInputs={false}
         >
           <DrawerContent
+            covered={covered}
             hideHandle={hideHandle}
             className={`${config.type === 'bank-transfer' || config.type === 'profile-share' || config.type === 'share-transfer' || config.type === 'obtain-kit' || config.type === 'collect-payment' || config.type === 'business-intro' || config.type === 'record-sale' || config.type === 'new-expense' || config.type === 'record-repayment' ? 'bg-white' : 'bg-[#f4f6f8]'} max-w-125 mx-auto rounded-t-[32px] ${contentClassName || ''}`}
           >
@@ -1065,6 +1072,7 @@ export function CustomDrawer() {
         repositionInputs={false}
       >
         <DrawerContent
+          covered={covered}
           hideHandle={hideHandle}
           className={`${
             [

@@ -1,6 +1,4 @@
-import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
-import { MerchantAvatar } from '@/components/layout'
+import { NeedsYouRow } from './needs-you-row'
 import { formatCurrency } from '@/lib/utils'
 import type { CustomerAction } from '@/services/customer-actions'
 
@@ -39,29 +37,17 @@ export function CustomerActionRows({
   onNavigate?: () => void
 }) {
   return (
-    <div className="divide-y divide-[#F1F1F1]">
+    <div className="space-y-2">
       {actions.map((action) => (
-        <Link
+        <NeedsYouRow
           key={action.id}
           href={hrefFor(action)}
-          onClick={onNavigate}
-          className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
-        >
-          <MerchantAvatar
-            profilePhotoUrl={action.merchant.businessImageUrl}
-            alt={action.merchant.businessName}
-            size={48}
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] font-bold text-black">
-              {titleFor(action)}
-            </span>
-            <span className="mt-0.5 block truncate text-[13px] font-medium text-[#00000099]">
-              {subtitleFor(action)}
-            </span>
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-[#868788]" />
-        </Link>
+          onNavigate={onNavigate}
+          imageUrl={action.merchant.businessImageUrl}
+          imageAlt={action.merchant.businessName}
+          title={titleFor(action)}
+          line={subtitleFor(action)}
+        />
       ))}
     </div>
   )

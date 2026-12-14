@@ -15,26 +15,30 @@ export function AboutSeller({ business }: { business: PublicBusinessProfile }) {
   const location = [business.mainAddress?.city, business.mainAddress?.state]
     .filter(Boolean)
     .join(', ')
-  const orders = business.stats.orderCount
+  const sold = business.stats.itemsSold ?? 0
   const details = [
     location,
-    orders > 0 && `${orders} ${orders === 1 ? 'order' : 'orders'}`,
+    sold > 0 && `${sold} ${sold === 1 ? 'item' : 'items'} sold`,
   ]
     .filter(Boolean)
     .join(' • ')
 
   return (
-    <section>
-      <h2 className="mb-3 text-[16px] font-bold text-black">About seller</h2>
+    <section className="border-b border-[#F1F1F1] bg-white px-3 pt-3 pb-4">
+      <h2 className="mb-2 text-[14px] leading-4.5 font-bold text-[#111827]">
+        About seller
+      </h2>
       <Link
         href={businessHref(business.id)}
-        className="flex items-center gap-3 rounded-xl border border-[#F1F1F1] bg-white p-3 shadow-[0px_4px_8px_0px_#0000000A] transition-colors active:bg-[#F8F9FA]"
+        className="flex items-center gap-2 rounded-xl border-2 border-[#F3F4F6] bg-white px-3 py-2 shadow-[0px_4px_8px_0px_#0000000A] transition-colors active:bg-[#F8F9FA]"
       >
-        <MerchantAvatar
-          profilePhotoUrl={business.businessImageUrl}
-          alt={business.businessName}
-          size={48}
-        />
+        <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[#D1D5DB]">
+          <MerchantAvatar
+            profilePhotoUrl={business.businessImageUrl}
+            alt={business.businessName}
+            size={40}
+          />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
             <span className="truncate text-[15px] font-bold text-black">
@@ -46,7 +50,7 @@ export function AboutSeller({ business }: { business: PublicBusinessProfile }) {
             />
           </span>
           {details && (
-            <span className="mt-0.5 block truncate text-[13px] font-medium text-[#6B7280]">
+            <span className="mt-0.5 block truncate text-[13px] leading-4.5 font-medium text-black/50">
               {details}
             </span>
           )}
@@ -69,19 +73,19 @@ export function MoreFromSeller({
   if (products.length === 0) return null
 
   return (
-    <section>
+    <section className="bg-white px-3 pt-3 pb-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-[16px] font-bold text-black">
+        <h2 className="text-[14px] font-bold text-black">
           More from this seller
         </h2>
         <Link
           href={businessHref(businessId)}
-          className="text-[13px] font-semibold text-black underline underline-offset-2"
+          className="text-[12px] font-medium text-black underline underline-offset-2"
         >
           View all
         </Link>
       </div>
-      <div className="scrollbar-hide -mx-4 flex gap-3 overflow-x-auto px-4">
+      <div className="scrollbar-hide -mx-3 flex gap-2.75 overflow-x-auto px-3">
         {products.map((product) => (
           <div key={product._id} className="w-40 shrink-0">
             <ProductCard

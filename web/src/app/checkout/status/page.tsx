@@ -18,6 +18,23 @@ import {
 import { usePurchaseCartStore } from '@/services/pay/purchaseCartSlice'
 
 const STILL_WAITING_MS = 30_000
+/** The order whose success screen the customer left with Continue shopping. */
+const LEFT_KEY = 'firespot:order-success-left'
+
+/** Coming back to a success screen already left for Activity goes home instead. */
+function useHomeOnReturn(id?: string) {
+  const router = useRouter()
+  // Rendered on the client only: useSearchParams keeps this page out of the server render.
+  const [returning] = useState(
+    () => typeof window !== 'undefined' && !!id && sessionStorage.getItem(LEFT_KEY) === id,
+  )
+  useEffect(() => {
+    if (!returning) return
+    sessionStorage.removeItem(LEFT_KEY)
+    router.replace('/')
+  }, [returning, router])
+  return returning
+}
 
 /** True once a payment has stayed unconfirmed for a while. */
 function useStillWaiting(pending: boolean) {
@@ -65,7 +82,9 @@ function CheckoutStatus() {
   )
   useClearPaidCart(checkout)
   const stillWaiting = useStillWaiting(checkout?.status === 'pending')
+  const returning = useHomeOnReturn(id)
 
+  if (returning) return <Waiting text="" />
   if (!id || isError) {
     return <Waiting text="We couldn’t find this order." />
   }
@@ -113,7 +132,10 @@ function CheckoutStatus() {
       onDone={() =>
         router.push(checkout.order ? `/activity/orders/${checkout.order.id}` : '/')
       }
-      onContinueShopping={() => router.push(shop)}
+      onContinueShopping={() => {
+        sessionStorage.setItem(LEFT_KEY, checkout.id)
+        router.push('/activity')
+      }}
       onFeedback={() => router.push(`${shop}&tab=feedback`)}
       onDetails={() =>
         openDrawer({

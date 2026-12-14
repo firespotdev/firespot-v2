@@ -76,6 +76,7 @@ export interface PublicBusinessProfile {
     favoriteCount: number
     averageSpend: number
     orderCount: number
+    itemsSold: number
     feedbackCount: number
     averageRating: number
   }

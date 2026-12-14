@@ -49,17 +49,22 @@ function DrawerContent({
   className,
   children,
   hideHandle = false,
+  covered = false,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content> & {
   hideHandle?: boolean
+  /** Another drawer is open on top: hide this one until it closes. */
+  covered?: boolean
 }) {
   return (
     <DrawerPortal data-slot="drawer-portal">
-      <DrawerOverlay />
+      <DrawerOverlay className={cn(covered && 'invisible')} />
       <DrawerPrimitive.Content
         data-slot="drawer-content"
+        aria-hidden={covered || undefined}
         className={cn(
           'group/drawer-content bg-background fixed z-50 flex h-auto flex-col',
+          covered && 'invisible',
           'data-[vaul-drawer-direction=top]:inset-x-0 data-[vaul-drawer-direction=top]:top-0 data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=top]:max-h-[80vh] data-[vaul-drawer-direction=top]:rounded-b-lg data-[vaul-drawer-direction=top]:border-b',
           'data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[90vh] data-[vaul-drawer-direction=bottom]:rounded-t-xl data-[vaul-drawer-direction=bottom]:border-t',
           'data-[vaul-drawer-direction=right]:inset-y-0 data-[vaul-drawer-direction=right]:right-0 data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:border-l data-[vaul-drawer-direction=right]:sm:max-w-sm',

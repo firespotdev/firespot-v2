@@ -10,6 +10,7 @@ import { lineKey, subtotalOf } from './order-lines'
 interface ReviewStepProps {
   lines: DraftLine[]
   vatRate: number
+  shopName?: string
   fulfilment: CheckoutFulfilment | null
   sending: boolean
   onChange: (key: string, delta: number) => void
@@ -93,6 +94,7 @@ function ReviewLine({
 export function ReviewStep({
   lines,
   vatRate,
+  shopName,
   fulfilment,
   sending,
   onChange,
@@ -129,6 +131,7 @@ export function ReviewStep({
         fulfilment={fulfilment}
         onChooseFulfilment={onChooseFulfilment}
         emptyLabel="Customer chooses"
+        shopName={shopName}
       />
 
       <footer className="shrink-0 border-t border-[#F1F1F1] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

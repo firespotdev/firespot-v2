@@ -81,6 +81,7 @@ function setup(current = conversation()) {
     find: jest.fn().mockReturnValue(queryOf([])),
   };
   const postModel = { findOne: jest.fn().mockReturnValue(queryOf(null)) };
+  const productModel = { findOne: jest.fn().mockReturnValue(queryOf(null)) };
   const cloudinaryService = {
     uploadDocument: jest
       .fn()
@@ -100,6 +101,7 @@ function setup(current = conversation()) {
     userModel as any,
     merchantCustomerModel as any,
     postModel as any,
+    productModel as any,
     cloudinaryService as any,
     notifier as any,
   );
@@ -110,6 +112,7 @@ function setup(current = conversation()) {
     userModel,
     merchantCustomerModel,
     postModel,
+    productModel,
     cloudinaryService,
     notifier,
   };
@@ -280,6 +283,36 @@ describe("ChatsService sending", () => {
     });
     expect(messageModel.create).toHaveBeenCalledWith(
       expect.objectContaining({ postId, text: "Is this available?" }),
+    );
+  });
+
+  it("rejects an enquiry about an item that is not the shop's", async () => {
+    const { service, productModel } = setup();
+    await expect(
+      service.sendToShop(String(customerId), String(merchantId), {
+        type: "text",
+        text: "Is it still available",
+        productId: String(new Types.ObjectId()),
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(productModel.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({ merchantId, isArchived: { $ne: true } }),
+    );
+  });
+
+  it("attaches the item to an enquiry from its page", async () => {
+    const productId = new Types.ObjectId();
+    const { service, productModel, messageModel } = setup();
+    productModel.findOne.mockReturnValue(
+      queryOf({ _id: productId, merchantId }),
+    );
+    await service.sendToShop(String(customerId), String(merchantId), {
+      type: "text",
+      text: "Is it still available",
+      productId: String(productId),
+    });
+    expect(messageModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ productId, text: "Is it still available" }),
     );
   });
 });

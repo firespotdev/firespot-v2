@@ -103,7 +103,7 @@ export function DeliveryAddressStep({
           label="Deliver to your current location"
           onClick={() => void deliverHere()}
           disabled={locating}
-          className="text-[#0A7AFF]"
+          className="font-bold text-[#0075FF]"
         />
         {recentAddresses.map((address) => (
           <ChoiceRow

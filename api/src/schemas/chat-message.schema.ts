@@ -56,6 +56,10 @@ export class ChatMessage extends Document {
   @Prop({ type: Types.ObjectId, ref: "Post", default: null })
   postId: Types.ObjectId | null;
 
+  /** The item a customer asked about from its page. */
+  @Prop({ type: Types.ObjectId, ref: "Product", default: null })
+  productId: Types.ObjectId | null;
+
   @Prop({ type: SchemaFactory.createForClass(ChatAttachment), default: null })
   attachment: ChatAttachment | null;
 

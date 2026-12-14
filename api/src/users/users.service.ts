@@ -334,7 +334,11 @@ export class UsersService {
         })
         .exec(),
       this.saleModel
-        .aggregate<{ averageSpend: number; orderCount: number }>([
+        .aggregate<{
+          averageSpend: number;
+          orderCount: number;
+          itemsSold: number;
+        }>([
           { $match: { merchantId, status: "CONFIRMED" } },
           {
             $group: {
@@ -356,6 +360,9 @@ export class UsersService {
                     0,
                   ],
                 },
+              },
+              itemsSold: {
+                $sum: { $sum: { $ifNull: ["$items.quantity", []] } },
               },
             },
           },
@@ -428,6 +435,7 @@ export class UsersService {
         favoriteCount,
         averageSpend: Math.round((summary?.averageSpend || 0) * 100) / 100,
         orderCount: summary?.orderCount || 0,
+        itemsSold: summary?.itemsSold || 0,
         feedbackCount: reviews?.count || 0,
         averageRating: Math.round((reviews?.averageRating || 0) * 100) / 100,
       },
@@ -799,11 +807,9 @@ export class UsersService {
   /** The saved policies as a plain object, with every switch defaulting off. */
   private currentShopPolicies(user: UserDocument) {
     const saved = user.shopPolicies as
-      | (UserDocument["shopPolicies"] & { toObject?: () => unknown })
-      | undefined;
+      (UserDocument["shopPolicies"] & { toObject?: () => unknown }) | undefined;
     const plain = (saved?.toObject ? saved.toObject() : saved) as
-      | NonNullable<UserDocument["shopPolicies"]>
-      | undefined;
+      NonNullable<UserDocument["shopPolicies"]> | undefined;
     return {
       returns: false,
       exchanges: false,

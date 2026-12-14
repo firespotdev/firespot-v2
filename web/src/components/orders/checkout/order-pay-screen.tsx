@@ -9,6 +9,7 @@ import { formatAmount, formatSaleTime } from '@/components/pay/utils'
 import { useDrawerStore } from '@/services/drawer'
 import type { OrderCheckout } from '@/services/orders'
 import type { SavedCard } from '@/services/sales/interface'
+import { placeName } from './place-name'
 
 interface OrderPayScreenProps {
   checkout: OrderCheckout
@@ -27,10 +28,17 @@ interface OrderPayScreenProps {
   isPaying: boolean
 }
 
+/** "Theatre of Dreams" as "theatreofdreams", the way Figma writes the shop's handle. */
+const shopHandle = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+
 const fulfilmentText = (checkout: OrderCheckout) =>
   checkout.fulfilment.mode === 'delivery'
     ? `delivered to ${checkout.fulfilment.areaName ?? 'you'}`
-    : `for pickup at ${checkout.fulfilment.spotName ?? 'the shop'}`
+    : `pickup at ${
+        checkout.fulfilment.spotName
+          ? placeName(checkout.fulfilment.spotName, checkout.merchant.name)
+          : 'the shop'
+      }`
 
 /** "Pay" for an order: who it's from, the total, what and where, and how. */
 export function OrderPayScreen({
@@ -114,9 +122,9 @@ export function OrderPayScreen({
           <h2 className="mt-4 text-[20px] leading-[125%] font-bold -tracking-[0.4px] text-black">
             {merchant.name}
           </h2>
-          {merchant.slug && (
+          {shopHandle(merchant.name) && (
             <p className="mt-1 text-sm font-medium text-[#00000080]">
-              Order from @{merchant.slug}
+              Order from @{shopHandle(merchant.name)}
             </p>
           )}
 
@@ -130,7 +138,7 @@ export function OrderPayScreen({
               type="button"
               variant="ghost"
               onClick={showItems}
-              className="h-auto w-auto gap-px p-0 text-sm font-medium text-black underline underline-offset-3 hover:bg-transparent"
+              className="h-auto w-auto gap-px p-0 text-sm font-medium text-black underline underline-offset-3 hover:bg-transparent has-[>svg]:px-0"
             >
               {checkout.itemCount} item{checkout.itemCount === 1 ? '' : 's'}
               <ChevronDown className="size-3.5" />

@@ -28,6 +28,29 @@ function PostCard({ post }: { post: NonNullable<ChatMessage['post']> }) {
   )
 }
 
+function ProductCard({ product }: { product: NonNullable<ChatMessage['product']> }) {
+  const params = new URLSearchParams({
+    businessId: product.merchantId,
+    productId: product._id,
+  })
+  return (
+    <Link
+      href={`/business/item?${params.toString()}`}
+      className="mb-2 flex items-center gap-2.5 rounded-[12px] bg-white/90 p-1.5 pr-3 text-black"
+    >
+      <span className="h-12 w-12 shrink-0 overflow-hidden rounded-[8px] bg-[#F4F6F8]">
+        {product.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={product.imageUrl} alt="" className="h-full w-full object-cover" />
+        )}
+      </span>
+      <span className="line-clamp-2 text-[13px] font-medium text-[#374151]">
+        {product.name}
+      </span>
+    </Link>
+  )
+}
+
 function AttachmentCard({
   icon,
   title,
@@ -70,7 +93,7 @@ function AttachmentCard({
   )
 }
 
-/** One message: text (with the post it asks about), a photo, a file or a location. */
+/** One message: text (with the post or item it asks about), a photo, a file or a location. */
 export function ChatBubble({ message, mine }: { message: ChatMessage; mine: boolean }) {
   if (message.type === 'image' && message.attachment) {
     return (
@@ -124,6 +147,7 @@ export function ChatBubble({ message, mine }: { message: ChatMessage; mine: bool
       )}
     >
       {message.post && <PostCard post={message.post} />}
+      {message.product && <ProductCard product={message.product} />}
       {message.text}
     </div>
   )

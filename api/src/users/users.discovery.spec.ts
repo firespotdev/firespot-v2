@@ -281,7 +281,9 @@ describe("UsersService public merchant discovery", () => {
         aggregate: jest.fn().mockReturnValue({
           exec: jest
             .fn()
-            .mockResolvedValue([{ averageSpend: 2500, orderCount: 2 }]),
+            .mockResolvedValue([
+              { averageSpend: 2500, orderCount: 2, itemsSold: 5 },
+            ]),
         }),
       };
       const feedbackModel = {
@@ -321,6 +323,7 @@ describe("UsersService public merchant discovery", () => {
         monthlyVisits: 4,
         favoriteCount: 3,
         averageSpend: 2500,
+        itemsSold: 5,
         averageRating: 4.5,
       });
       expect(result.mapLocation).toEqual({ latitude: 6.6, longitude: 3.35 });
