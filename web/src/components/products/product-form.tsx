@@ -22,6 +22,7 @@ import {
   useUpdateProduct,
 } from '@/services/products/hooks'
 import {
+  type BookingStatus,
   type Product,
   type ProductOption,
   type VariantPriceOverride,
@@ -30,6 +31,7 @@ import Image from 'next/image'
 import { useDrawerStore } from '@/services/drawer'
 import { useSpots } from '@/services/spots'
 import { ProductStockFields, ProductWeightField } from './product-stock-fields'
+import { ServiceBookingFields, ServiceDurationField } from './service-fields'
 
 const money = (value: number) =>
   new Intl.NumberFormat('en-NG', {
@@ -114,16 +116,22 @@ const combinations = (options: ProductOption[]) =>
 export function ProductForm({
   product,
   initialCategoryId,
+  kind,
   onBack,
   onSaved,
 }: {
   product?: Product
   initialCategoryId?: string
+  /** Set to add a bookable service; an existing product keeps its kind. */
+  kind?: 'SERVICE'
   onBack: () => void
   onSaved: () => void
 }) {
-  const categories = useProductCategories()
-  const createCategories = useCreateCategories()
+  const isService = (product?.kind ?? kind) === 'SERVICE'
+  const noun = isService ? 'service' : 'product'
+  const categoryKind = isService ? 'SERVICE' : undefined
+  const categories = useProductCategories(undefined, categoryKind)
+  const createCategories = useCreateCategories(categoryKind)
   const create = useCreateProduct()
   const update = useUpdateProduct()
   const { openDrawer } = useDrawerStore()
@@ -131,6 +139,18 @@ export function ProductForm({
   const inputRef = useRef<HTMLInputElement>(null)
   const priceInputRef = useRef<HTMLInputElement>(null)
   const compareAtInputRef = useRef<HTMLInputElement>(null)
+  const depositInputRef = useRef<HTMLInputElement>(null)
+  const [durationMinutes, setDurationMinutes] = useState<number | null>(
+    product?.durationMinutes ?? null,
+  )
+  const [gapMinutes, setGapMinutes] = useState(product?.gapMinutes ?? 0)
+  const [bookingStatus, setBookingStatus] = useState<BookingStatus>(
+    product?.bookingStatus ?? 'BOOKABLE',
+  )
+  // Empty means the shop's own deposit rule.
+  const [deposit, setDeposit] = useState(
+    product?.depositAmount != null ? money(product.depositAmount) : '',
+  )
   const [image, setImage] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState(product?.imageUrl || '')
   const [name, setName] = useState(product?.name || '')
@@ -269,6 +289,16 @@ export function ProductForm({
       input.setSelectionRange(formatted.caret, formatted.caret)
     })
   }
+  const updateDeposit = (input: HTMLInputElement) => {
+    const formatted = formatPriceInput(input)
+    setDeposit(formatted.value)
+    requestAnimationFrame(() => {
+      depositInputRef.current?.setSelectionRange(
+        formatted.caret,
+        formatted.caret,
+      )
+    })
+  }
   const removeOverride = (key: string) =>
     setOverrides((current) =>
       current.filter((override) => override.combinationKey !== key),
@@ -308,7 +338,27 @@ export function ProductForm({
       ? parseCurrency(compareAtPrice)
       : null
     const weightKg = weight.trim() ? Number(weight) : null
-    if (weightKg !== null && !(weightKg >= 0 && weightKg <= 1000)) {
+    const depositAmount = deposit.trim() ? parseCurrency(deposit) : null
+    if (isService && !durationMinutes) {
+      showNotificationToast({ message: 'Choose how long the service takes.' })
+      return
+    }
+    if (
+      isService &&
+      bookingStatus !== 'QUOTE_FIRST' &&
+      depositAmount !== null &&
+      depositAmount > basePrice
+    ) {
+      showNotificationToast({
+        message: "The deposit can't be more than the price.",
+      })
+      return
+    }
+    if (
+      !isService &&
+      weightKg !== null &&
+      !(weightKg >= 0 && weightKg <= 1000)
+    ) {
       showNotificationToast({ message: 'Enter a weight up to 1,000 kg.' })
       return
     }
@@ -358,14 +408,24 @@ export function ProductForm({
         options: cleanOptions,
         variantPriceOverrides: effectiveOverrides,
         excludedVariantKeys: effectiveExcludedVariantKeys,
-        weightKg,
-        // Only once the shop's locations are known, so no count is lost.
-        stock: spotsQuery.isSuccess
-          ? activeSpots.map((spot) => ({
-              spotId: spot._id,
-              quantity: stock[spot._id] ?? 0,
-            }))
-          : undefined,
+        ...(isService
+          ? {
+              ...(product ? {} : { kind: 'SERVICE' as const }),
+              durationMinutes: durationMinutes ?? undefined,
+              gapMinutes,
+              bookingStatus,
+              depositAmount,
+            }
+          : {
+              weightKg,
+              // Only once the shop's locations are known, so no count is lost.
+              stock: spotsQuery.isSuccess
+                ? activeSpots.map((spot) => ({
+                    spotId: spot._id,
+                    quantity: stock[spot._id] ?? 0,
+                  }))
+                : undefined,
+            }),
       }
       await (product
         ? update.mutateAsync({ id: product._id, payload, image })
@@ -373,7 +433,7 @@ export function ProductForm({
       await queryClient.invalidateQueries({ queryKey: ['products'] })
       await queryClient.invalidateQueries({ queryKey: ['product-categories'] })
       showNotificationToast({
-        message: product ? 'Product updated' : 'Product added',
+        message: `${isService ? 'Service' : 'Product'} ${product ? 'updated' : 'added'}`,
         mode: 'success',
       })
       onSaved()
@@ -381,7 +441,7 @@ export function ProductForm({
       showNotificationToast({
         message:
           error?.response?.data?.message ||
-          'Could not save product. Try again.',
+          `Could not save ${noun}. Try again.`,
       })
     } finally {
       setIsSubmitting(false)
@@ -405,7 +465,7 @@ export function ProductForm({
             <ArrowLeft size={24} />
           </button>
           <h1 className="text-[16px] font-bold">
-            {product ? 'Edit product' : 'Add product'}
+            {product ? `Edit ${noun}` : `Add ${noun}`}
           </h1>
           <span className="w-8" />
         </header>
@@ -415,7 +475,7 @@ export function ProductForm({
               type="button"
               onClick={() => inputRef.current?.click()}
               className="flex h-40 w-40 items-center justify-center overflow-hidden rounded-[12px] bg-[#E5E7EB]"
-              aria-label="Choose product photo"
+              aria-label={`Choose ${noun} photo`}
             >
               {imagePreview ? (
                 <img
@@ -456,11 +516,15 @@ export function ProductForm({
               </p>
             </div>
             <div>
-              <Label>Product name</Label>
+              <Label>{isService ? 'Service name' : 'Product name'}</Label>
               <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="eg. Wellshire Farms, Turkey Sausage Kielbasa"
+                placeholder={
+                  isService
+                    ? 'eg. Knotless braids'
+                    : 'eg. Wellshire Farms, Turkey Sausage Kielbasa'
+                }
                 maxLength={120}
               />
             </div>
@@ -538,15 +602,39 @@ export function ProductForm({
                   />
                 </div>
               </div>
-              <ProductWeightField value={weight} onChange={setWeight} />
+              {isService ? (
+                <ServiceDurationField
+                  value={durationMinutes}
+                  onChange={setDurationMinutes}
+                />
+              ) : (
+                <ProductWeightField value={weight} onChange={setWeight} />
+              )}
             </div>
-            <ProductStockFields
-              spots={activeSpots}
-              stock={stock}
-              onChange={(spotId, quantity) =>
-                setStock((current) => ({ ...current, [spotId]: quantity }))
-              }
-            />
+            {isService ? (
+              <ServiceBookingFields
+                gapMinutes={gapMinutes}
+                onGapChange={setGapMinutes}
+                deposit={deposit}
+                depositInputRef={depositInputRef}
+                onDepositChange={updateDeposit}
+                onDepositBlur={() =>
+                  setDeposit(
+                    deposit.trim() ? money(parseCurrency(deposit)) : '',
+                  )
+                }
+                status={bookingStatus}
+                onStatusChange={setBookingStatus}
+              />
+            ) : (
+              <ProductStockFields
+                spots={activeSpots}
+                stock={stock}
+                onChange={(spotId, quantity) =>
+                  setStock((current) => ({ ...current, [spotId]: quantity }))
+                }
+              />
+            )}
             <div>
               <Label>Original price (optional)</Label>
               <div className="relative">
@@ -581,7 +669,7 @@ export function ProductForm({
           <section className="py-6">
             <h2 className="text-[16px] font-bold">Options</h2>
             <p className="mt-1 text-sm text-[#6B7280]">
-              Create up to 3 different option sets for this product
+              Create up to 3 different option sets for this {noun}
             </p>
             <div className="mt-4 overflow-hidden rounded-[12px] border border-[#E8E9EC] shadow-[0px_4px_8px_0px_#0000000A]">
               {options.map((option) => (
@@ -625,7 +713,9 @@ export function ProductForm({
                   <span className="font-medium text-sm">
                     {options.length
                       ? 'Add more options'
-                      : 'Add options like size, color, flavor etc'}
+                      : isService
+                        ? 'Add options like length, size or stylist'
+                        : 'Add options like size, color, flavor etc'}
                   </span>
                 </button>
               )}

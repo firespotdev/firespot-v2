@@ -49,6 +49,7 @@ import {
 } from "../payments/paystack-collection-channels";
 import { getEffectiveTier } from "../merchant-plans/constants/plans";
 import { OrderSettingsService } from "./order-settings.service";
+import { NOT_A_SERVICE } from "../products/service-rules";
 
 /**
  * The cart behind a payment link: the seller's items, and the seller's
@@ -578,7 +579,10 @@ export class OrderCheckoutService {
         .lean<SpotRow[]>()
         .exec(),
       this.productModel
-        .find({ _id: { $in: productIds.map((id) => new Types.ObjectId(id)) } })
+        .find({
+          _id: { $in: productIds.map((id) => new Types.ObjectId(id)) },
+          ...NOT_A_SERVICE,
+        })
         .select(
           "merchantId name imageUrl price isArchived options variantPriceOverrides excludedVariantKeys stock",
         )

@@ -35,9 +35,20 @@ export interface Product {
   weightKg?: number | null
   /** How many are available at each spot; a missing spot isn't set yet. */
   stock?: ProductStock[]
+  kind?: ProductKind
+  /** Services: how long one booking takes. */
+  durationMinutes?: number
+  /** Services: time kept free after a booking. */
+  gapMinutes?: number
+  bookingStatus?: BookingStatus
+  /** Services: a fixed deposit; none means the shop's own rule. */
+  depositAmount?: number | null
   createdAt: string
   updatedAt: string
 }
+
+export type ProductKind = 'ITEM' | 'SERVICE'
+export type BookingStatus = 'BOOKABLE' | 'PAUSED' | 'QUOTE_FIRST'
 
 export interface ProductStock {
   spotId: string
@@ -58,6 +69,13 @@ export interface CreateProductPayload {
   /** null clears the weight. */
   weightKg?: number | null
   stock?: ProductStock[]
+  /** Only when creating. */
+  kind?: ProductKind
+  durationMinutes?: number
+  gapMinutes?: number
+  bookingStatus?: BookingStatus
+  /** null falls back to the shop's deposit rule. */
+  depositAmount?: number | null
 }
 
 /** Buyers are named "First L." by the API; full names never reach the client. */
@@ -92,7 +110,20 @@ const productFormData = (payload: CreateProductPayload, image: File) => {
   if (payload.excludedVariantKeys?.length) formData.append('excludedVariantKeys', JSON.stringify(payload.excludedVariantKeys))
   if (payload.weightKg !== undefined) formData.append('weightKg', payload.weightKg === null ? '' : String(payload.weightKg))
   if (payload.stock) formData.append('stock', JSON.stringify(payload.stock))
+  if (payload.kind) formData.append('kind', payload.kind)
+  if (payload.durationMinutes !== undefined) formData.append('durationMinutes', String(payload.durationMinutes))
+  if (payload.gapMinutes !== undefined) formData.append('gapMinutes', String(payload.gapMinutes))
+  if (payload.bookingStatus) formData.append('bookingStatus', payload.bookingStatus)
+  if (payload.depositAmount !== undefined) formData.append('depositAmount', payload.depositAmount === null ? '' : String(payload.depositAmount))
   return formData
+}
+
+export interface ProductListParams {
+  search?: string
+  categoryId?: string
+  archived?: boolean
+  /** Items unless SERVICE is asked for. */
+  kind?: ProductKind
 }
 
 export const ProductsApi = {
@@ -111,7 +142,7 @@ export const ProductsApi = {
         `/public/merchants/${encodeURIComponent(merchantId)}/products/${encodeURIComponent(productId)}/buyers`,
       )
     ).data,
-  getProducts: async (params?: { search?: string; categoryId?: string; archived?: boolean }): Promise<Product[]> => {
+  getProducts: async (params?: ProductListParams): Promise<Product[]> => {
     const { data } = await apiClient.get('/products', { params })
     return data
   },
@@ -141,8 +172,9 @@ export const ProductsApi = {
   },
   archiveProduct: async (id: string): Promise<Product> => (await apiClient.delete(`/products/${id}`)).data,
   restoreProduct: async (id: string, categoryId: string): Promise<Product> => (await apiClient.post(`/products/${id}/restore`, { categoryId })).data,
-  getCategories: async (search?: string): Promise<{ categories: ProductCategory[]; archivedCount: number }> => (await apiClient.get('/product-categories', { params: { search } })).data,
-  createCategories: async (names: string[]): Promise<ProductCategory[]> => (await apiClient.post('/product-categories', { names })).data,
+  /** Item categories unless SERVICE is asked for. */
+  getCategories: async (search?: string, kind?: ProductKind): Promise<{ categories: ProductCategory[]; archivedCount: number }> => (await apiClient.get('/product-categories', { params: { search, kind } })).data,
+  createCategories: async (names: string[], kind?: ProductKind): Promise<ProductCategory[]> => (await apiClient.post('/product-categories', { names, kind })).data,
   updateCategory: async (id: string, name: string): Promise<ProductCategory> => (await apiClient.patch(`/product-categories/${id}`, { name })).data,
   deleteCategory: async (id: string): Promise<{ archivedProductCount: number }> => (await apiClient.delete(`/product-categories/${id}`)).data,
 }

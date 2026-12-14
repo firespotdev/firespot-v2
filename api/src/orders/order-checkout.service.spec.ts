@@ -173,7 +173,15 @@ function setup(
     paystack as never,
     payments as never,
   );
-  return { service, saved, checkoutModel, sales, paystack, payments };
+  return {
+    service,
+    saved,
+    checkoutModel,
+    productModel,
+    sales,
+    paystack,
+    payments,
+  };
 }
 
 const cart = (fulfilment: Record<string, unknown>, quantity = 2) => ({
@@ -208,6 +216,17 @@ describe("OrderCheckoutService.create", () => {
       itemCount: 2,
       merchant: { slug: "tod001" },
     });
+  });
+
+  it("never puts a bookable service in an order", async () => {
+    const { service, productModel } = setup();
+    await service.create(
+      customerId,
+      cart({ mode: "pickup", spotId: String(wuse) }),
+    );
+    expect(productModel.find).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: { $ne: "SERVICE" } }),
+    );
   });
 
   it("prices a pickup with no fee", async () => {

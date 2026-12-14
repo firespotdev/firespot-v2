@@ -54,4 +54,75 @@ describe("Shop setup checklist", () => {
       merchantId: expect.any(Types.ObjectId),
     });
   });
+
+  describe("bookings", () => {
+    const appointment = {
+      bookingType: "APPOINTMENT",
+      attendanceMode: "JUST_ME",
+    };
+    const bookingsItem = async (
+      planTier: string,
+      opts: { appointment?: unknown; serviceCount?: number } = {},
+    ) => {
+      userModel.findById.mockResolvedValue({
+        _id: new Types.ObjectId(),
+        role: "merchant",
+        planTier,
+        planStatus: "active",
+        activeHoursSetup: opts.appointment
+          ? { appointmentAndReservation: opts.appointment }
+          : undefined,
+      });
+      supplierModel.countDocuments.mockResolvedValue(0);
+      productModel.countDocuments.mockImplementation(
+        async (filter: { kind?: unknown }) =>
+          filter.kind === "SERVICE" ? (opts.serviceCount ?? 0) : 0,
+      );
+      const setup = await service.getShopSetup("merchant-id");
+      return setup.items.find((entry) => entry.key === "bookings");
+    };
+
+    afterEach(() => productModel.countDocuments.mockResolvedValue(0));
+
+    it("stays locked on Lite", async () => {
+      expect(await bookingsItem("LITE")).toEqual({
+        key: "bookings",
+        done: false,
+        locked: true,
+      });
+    });
+
+    it("opens on Pro and Pro Max", async () => {
+      expect(await bookingsItem("PRO")).toMatchObject({
+        locked: false,
+        done: false,
+      });
+      expect(await bookingsItem("PROMAX")).toMatchObject({ locked: false });
+    });
+
+    it("is done once there is a service and appointment setup", async () => {
+      expect(
+        await bookingsItem("PRO", { appointment, serviceCount: 0 }),
+      ).toMatchObject({ done: false });
+      expect(
+        await bookingsItem("PRO", {
+          appointment: { ...appointment, attendanceMode: undefined },
+          serviceCount: 1,
+        }),
+      ).toMatchObject({ done: false });
+      expect(
+        await bookingsItem("PRO", { appointment, serviceCount: 1 }),
+      ).toMatchObject({ done: true });
+    });
+
+    it("counts only live services, and only items as a first product", async () => {
+      await bookingsItem("PRO");
+      expect(productModel.countDocuments).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "SERVICE", isArchived: false }),
+      );
+      expect(productModel.countDocuments).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: { $ne: "SERVICE" } }),
+      );
+    });
+  });
 });

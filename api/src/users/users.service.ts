@@ -48,7 +48,9 @@ import {
   UpdateLocationDto,
   UpdateShopPoliciesDto,
   CustomShopPolicyDto,
+  STAFF_ATTENDANCE_MODES,
 } from "./dto/shop-setup.dto";
+import { NOT_A_SERVICE } from "../products/service-rules";
 import { PublicDiscoveryQueryDto } from "../common/dto/public-discovery-query.dto";
 import { getSelectablePaystackChannels } from "../payments/paystack-collection-channels";
 import {
@@ -763,7 +765,11 @@ export class UsersService {
 
     user.employeeSetup = {
       employeeCount: dto.employeeCount,
-      staff: dto.staff,
+      staff: dto.staff.map((person) => ({
+        ...person,
+        role: person.role || undefined,
+        takesBookings: person.takesBookings === true,
+      })),
       configuredAt: new Date(),
     };
     await user.save();
@@ -897,6 +903,16 @@ export class UsersService {
 
     const appointment = dto.appointmentAndReservation;
     if (appointment) this.validateAppointment(appointment);
+    if (
+      appointment?.attendanceMode &&
+      STAFF_ATTENDANCE_MODES.includes(appointment.attendanceMode) &&
+      getEffectiveTier(user) !== "PROMAX"
+    ) {
+      throw new HttpException(
+        "Choosing staff for bookings needs PRO MAX",
+        HttpStatus.FORBIDDEN,
+      );
+    }
 
     // A shop without bookings sends hours alone; an earlier booking setup
     // stays as it was in case the merchant turns Reservations back on.
@@ -1011,19 +1027,30 @@ export class UsersService {
     const user = await this.getMerchantOrThrow(userId);
     const merchantId = user._id as Types.ObjectId;
 
-    const [productCount, activeKitCount, supplierCount] = await Promise.all([
-      this.productModel.countDocuments({ merchantId }),
+    const tier = getEffectiveTier(user);
+    const bookingsEligible = tier === "PRO" || tier === "PROMAX";
+    const [productCount, activeKitCount, supplierCount, serviceCount] =
+      await Promise.all([
+      this.productModel.countDocuments({ merchantId, ...NOT_A_SERVICE }),
       this.qrKitModel.countDocuments({
         merchantId,
         activationStatus: "activated",
       }),
       this.supplierModel.countDocuments({ merchantId }),
+      bookingsEligible
+        ? this.productModel.countDocuments({
+            merchantId,
+            kind: "SERVICE",
+            isArchived: false,
+          })
+        : 0,
     ]);
+    const bookingSetup = user.activeHoursSetup?.appointmentAndReservation;
 
     const social = user.socialLinks || {};
     const hasSocial = Object.values(social).some((v) => Boolean(v));
 
-    const employeeEligible = getEffectiveTier(user) === "PROMAX";
+    const employeeEligible = tier === "PROMAX";
     const actionable = [
       {
         key: "about",
@@ -1066,13 +1093,22 @@ export class UsersService {
             },
           ]
         : []),
+      ...(bookingsEligible
+        ? [
+            {
+              key: "bookings",
+              done:
+                serviceCount > 0 &&
+                bookingSetup?.bookingType === "APPOINTMENT" &&
+                Boolean(bookingSetup.attendanceMode),
+            },
+          ]
+        : []),
     ].map((item) => ({ ...item, locked: false }));
 
-    const locked = ["bookings", "charges"].map((key) => ({
-      key,
-      done: false,
-      locked: true,
-    }));
+    const locked = [...(bookingsEligible ? [] : ["bookings"]), "charges"].map(
+      (key) => ({ key, done: false, locked: true }),
+    );
 
     const gated = employeeEligible
       ? []

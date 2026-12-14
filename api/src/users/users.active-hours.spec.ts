@@ -129,4 +129,66 @@ describe("Active hours", () => {
       service.updateActiveHoursSetup("merchant-id", dto),
     ).rejects.toThrow("Opening hours must include at least one open day");
   });
+
+  describe("who attends", () => {
+    const appointment = (attendanceMode?: string) => ({
+      bookingType: "APPOINTMENT",
+      bookableHours: { days: week() },
+      capacity: { customersAtOnce: 2 },
+      instantConfirmation: false,
+      freeCancellations: true,
+      deposit: { amount: 25, depositType: "PERCENTAGE" },
+      freeCancellationHours: 24,
+      ...(attendanceMode ? { attendanceMode } : {}),
+    });
+    const onPlan = (planTier: string) => ({
+      ...merchant(),
+      planTier,
+      planStatus: "active",
+    });
+
+    it("saves how bookings are attended", async () => {
+      const user = onPlan("PRO");
+      userModel.findById.mockResolvedValue(user);
+      const dto = await validate({
+        openingHours: openingHours(),
+        appointmentAndReservation: appointment("JUST_ME"),
+      });
+
+      await service.updateActiveHoursSetup("merchant-id", dto);
+
+      const saved = user.activeHoursSetup as unknown as {
+        appointmentAndReservation: { attendanceMode: string };
+      };
+      expect(saved.appointmentAndReservation.attendanceMode).toBe("JUST_ME");
+    });
+
+    it("rejects an unknown way of attending", async () => {
+      await expect(
+        validate({
+          openingHours: openingHours(),
+          appointmentAndReservation: appointment("ROTA"),
+        }),
+      ).rejects.toBeDefined();
+    });
+
+    it.each(["CUSTOMER_PICKS", "SHOP_ASSIGNS", "WHOEVER_FREE"])(
+      "needs Pro Max for staff to attend (%s)",
+      async (mode) => {
+        userModel.findById.mockResolvedValue(onPlan("PRO"));
+        const dto = await validate({
+          openingHours: openingHours(),
+          appointmentAndReservation: appointment(mode),
+        });
+        await expect(
+          service.updateActiveHoursSetup("merchant-id", dto),
+        ).rejects.toThrow("Choosing staff for bookings needs PRO MAX");
+
+        userModel.findById.mockResolvedValue(onPlan("PROMAX"));
+        await expect(
+          service.updateActiveHoursSetup("merchant-id", dto),
+        ).resolves.toBeDefined();
+      },
+    );
+  });
 });

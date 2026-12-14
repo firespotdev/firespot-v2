@@ -67,8 +67,15 @@ export class ProductsController {
     @Query('search') search?: string,
     @Query('categoryId') categoryId?: string,
     @Query('archived') archived?: string,
+    @Query('kind') kind?: string,
   ) {
-    return this.productsService.findAll(req.user.userId, search, categoryId, archived === 'true')
+    return this.productsService.findAll(
+      req.user.userId,
+      search,
+      categoryId,
+      archived === 'true',
+      kind === 'SERVICE' ? 'SERVICE' : 'ITEM',
+    )
   }
 
   @Patch('products/:id')
@@ -108,8 +115,16 @@ export class ProductsController {
   }
 
   @Get('product-categories')
-  listCategories(@Request() req: any, @Query('search') search?: string) {
-    return this.productsService.listCategories(req.user.userId, search)
+  listCategories(
+    @Request() req: any,
+    @Query('search') search?: string,
+    @Query('kind') kind?: string,
+  ) {
+    return this.productsService.listCategories(
+      req.user.userId,
+      search,
+      kind === 'SERVICE' ? 'SERVICE' : 'ITEM',
+    )
   }
 
   @Patch('product-categories/:id')

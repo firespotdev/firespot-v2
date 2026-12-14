@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsIn,
   IsInt,
   IsMongoId,
   IsNumber,
@@ -13,7 +14,13 @@ import {
   Min,
   ValidateNested,
 } from "class-validator";
-import { PartialType } from "@nestjs/swagger";
+import { OmitType, PartialType } from "@nestjs/swagger";
+import {
+  BOOKING_STATUSES,
+  PRODUCT_KINDS,
+  type BookingStatus,
+  type ProductKind,
+} from "../../schemas/product.schema";
 
 export class OptionValueDto {
   @IsString()
@@ -145,9 +152,45 @@ export class CreateProductDto {
   @ValidateNested({ each: true })
   @Type(() => ProductStockDto)
   stock?: ProductStockDto[];
+
+  /** Set once when created; an item can't become a service later. */
+  @IsOptional()
+  @IsIn(PRODUCT_KINDS)
+  kind?: ProductKind;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(5)
+  @Max(1440)
+  durationMinutes?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(240)
+  gapMinutes?: number;
+
+  @IsOptional()
+  @IsIn(BOOKING_STATUSES)
+  bookingStatus?: BookingStatus;
+
+  // Multipart forms send "" to fall back to the shop's deposit rule.
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === "" || value === null || value === undefined
+      ? null
+      : Number(value),
+  )
+  @IsNumber()
+  @Min(0)
+  depositAmount?: number | null;
 }
 
-export class UpdateProductDto extends PartialType(CreateProductDto) {}
+export class UpdateProductDto extends PartialType(
+  OmitType(CreateProductDto, ["kind"] as const),
+) {}
 
 export class CreateCategoriesDto {
   @IsArray()
@@ -156,6 +199,10 @@ export class CreateCategoriesDto {
   @IsString({ each: true })
   @MaxLength(100, { each: true })
   names: string[];
+
+  @IsOptional()
+  @IsIn(PRODUCT_KINDS)
+  kind?: ProductKind;
 }
 
 export class UpdateCategoryDto {

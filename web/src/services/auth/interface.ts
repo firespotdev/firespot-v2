@@ -44,7 +44,10 @@ export interface EmployeeSetup {
   staff: Array<{
     name: string
     phoneNumber: string
-    source: 'contacts'
+    source: 'contacts' | 'manual'
+    /** What they do, e.g. Stylist. */
+    role?: string
+    takesBookings?: boolean
   }>
   configuredAt?: string
 }
@@ -92,7 +95,16 @@ export interface AppointmentAndReservation {
     depositType: 'FIXED' | 'PERCENTAGE'
   }
   freeCancellationHours?: number
+  attendanceMode?: AttendanceMode
 }
+
+/** Who looks after a booking. The first three need PRO MAX. */
+export type AttendanceMode =
+  | 'CUSTOMER_PICKS'
+  | 'SHOP_ASSIGNS'
+  | 'WHOEVER_FREE'
+  | 'UNASSIGNED'
+  | 'JUST_ME'
 
 export interface ActiveHoursSetup {
   openingHours: {

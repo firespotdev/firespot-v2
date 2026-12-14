@@ -24,10 +24,17 @@ import { NumberStepper } from '@/components/shop/number-stepper'
 import { ScheduleList } from '@/components/shop/schedule-list'
 import { scheduleIsValid } from '@/components/shop/schedule-utils'
 import { useDrawerStore } from '@/services/drawer'
+import { usePlanCatalog } from '@/services/merchant-plans'
+import { AttendanceModeList } from '@/components/shop/attendance-mode-list'
 import { CalendarCheckIcon, CalendarXIcon } from '@phosphor-icons/react'
 
 type AppointmentSetup = AppointmentAndReservation
-type DrawerStep = 'availability' | 'capacity' | 'details'
+type DrawerStep = 'availability' | 'capacity' | 'details' | 'attendance'
+
+const STEPS: Record<AppointmentSetup['bookingType'], DrawerStep[]> = {
+  SPACE: ['availability', 'capacity', 'details'],
+  APPOINTMENT: ['availability', 'capacity', 'details', 'attendance'],
+}
 
 interface ActiveHoursBookingDrawerProps {
   initialValue: AppointmentSetup
@@ -44,6 +51,11 @@ export function ActiveHoursBookingDrawer({
   const [step, setStep] = useState<DrawerStep>('availability')
   const [value, setValue] = useState(initialValue)
   const [isSaving, setIsSaving] = useState(false)
+  const { data: catalog } = usePlanCatalog()
+  const staffAllowed = catalog?.current.effectiveTier === 'PROMAX'
+  const steps = STEPS[value.bookingType]
+  const stepIndex = steps.indexOf(step)
+  const isLastStep = stepIndex === steps.length - 1
 
   const setBookableDays = (days: ShopDaySchedule[]) =>
     setValue((current) => ({
@@ -82,6 +94,7 @@ export function ActiveHoursBookingDrawer({
     availability: 'When can people book?',
     capacity: 'How many can you take?',
     details: 'A few more things',
+    attendance: 'Who attends to customers?',
   }[step]
 
   return (
@@ -92,9 +105,7 @@ export function ActiveHoursBookingDrawer({
         ) : (
           <button
             type="button"
-            onClick={() =>
-              setStep(step === 'details' ? 'capacity' : 'availability')
-            }
+            onClick={() => setStep(steps[Math.max(0, stepIndex - 1)])}
             aria-label="Previous step"
             className="-m-2.5 flex min-h-11 min-w-11 items-center justify-center"
           >
@@ -239,7 +250,9 @@ export function ActiveHoursBookingDrawer({
 
             <div className="pt-6">
               <p className="mb-2 text-sm font-medium text-[#64748B]">
-                Booking deposit per guest (comes off the total bill)
+                Booking deposit per{' '}
+                {value.bookingType === 'SPACE' ? 'guest' : 'customer'} (comes
+                off the total bill)
               </p>
               <div className="flex bg-white">
                 <div className="relative flex-1">
@@ -333,6 +346,17 @@ export function ActiveHoursBookingDrawer({
             </p>
           </div>
         )}
+        {step === 'attendance' && (
+          <div className="pt-3">
+            <AttendanceModeList
+              value={value.attendanceMode}
+              staffAllowed={staffAllowed}
+              onChange={(attendanceMode) =>
+                setValue((current) => ({ ...current, attendanceMode }))
+              }
+            />
+          </div>
+        )}
       </div>
 
       <Button
@@ -341,16 +365,16 @@ export function ActiveHoursBookingDrawer({
           isSaving ||
           (step === 'availability' &&
             !scheduleIsValid(value.bookableHours.days)) ||
-          (step === 'capacity' && !capacityValid)
+          (step === 'capacity' && !capacityValid) ||
+          (step === 'attendance' && !value.attendanceMode)
         }
         onClick={() => {
-          if (step === 'availability') setStep('capacity')
-          else if (step === 'capacity') setStep('details')
-          else void handleDone()
+          if (isLastStep) void handleDone()
+          else setStep(steps[stepIndex + 1])
         }}
         className="shrink-0"
       >
-        {isSaving ? <Spinner /> : step === 'details' ? 'Done' : 'Next'}
+        {isSaving ? <Spinner /> : isLastStep ? 'Done' : 'Next'}
       </Button>
     </div>
   )

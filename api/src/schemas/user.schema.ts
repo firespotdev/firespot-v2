@@ -227,9 +227,11 @@ export class User extends Document {
           phoneNumber: String,
           source: {
             type: String,
-            enum: ['contacts'],
+            enum: ['contacts', 'manual'],
             default: 'contacts',
           },
+          role: String,
+          takesBookings: { type: Boolean, default: false },
           _id: false,
         },
       ],
@@ -242,7 +244,9 @@ export class User extends Document {
     staff: Array<{
       name: string
       phoneNumber: string
-      source: 'contacts'
+      source: 'contacts' | 'manual'
+      role?: string
+      takesBookings?: boolean
     }>
     configuredAt: Date
   }
@@ -336,6 +340,16 @@ export class User extends Document {
           _id: false,
         },
         freeCancellationHours: Number,
+        attendanceMode: {
+          type: String,
+          enum: [
+            'CUSTOMER_PICKS',
+            'SHOP_ASSIGNS',
+            'WHOEVER_FREE',
+            'UNASSIGNED',
+            'JUST_ME',
+          ],
+        },
         _id: false,
       },
       configuredAt: Date,
@@ -377,6 +391,12 @@ export class User extends Document {
         depositType: 'FIXED' | 'PERCENTAGE'
       }
       freeCancellationHours?: number
+      attendanceMode?:
+        | 'CUSTOMER_PICKS'
+        | 'SHOP_ASSIGNS'
+        | 'WHOEVER_FREE'
+        | 'UNASSIGNED'
+        | 'JUST_ME'
     }
     configuredAt: Date
   }

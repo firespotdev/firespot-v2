@@ -22,6 +22,14 @@ import {
   UpdateProductDto,
 } from "./dto/product.dto";
 import { PublicDiscoveryQueryDto } from "../common/dto/public-discovery-query.dto";
+import { ProductKind } from "../schemas/product.schema";
+import {
+  NOT_A_SERVICE,
+  SavedKindFields,
+  ofKind,
+  assertKindFields,
+  newProductKindFields,
+} from "./service-rules";
 
 const normaliseName = (value: string) => value.trim().replace(/\s+/g, " ");
 const escapeRegExp = (value: string) =>
@@ -104,14 +112,17 @@ export class ProductsService {
     return new Types.ObjectId(merchantId);
   }
 
+  /** The category, when it belongs to the shop and holds this kind. */
   private async assertCategory(
     merchantId: string,
-    categoryId?: string,
+    categoryId: string | undefined,
+    kind: ProductKind,
   ): Promise<Types.ObjectId | undefined> {
     if (!categoryId) return undefined;
     const category = await this.categoryModel.findOne({
       _id: new Types.ObjectId(categoryId),
       merchantId: this.merchantObjectId(merchantId),
+      ...ofKind(kind),
     });
     if (!category) throw new BadRequestException("Category not found");
     return category._id;
@@ -261,7 +272,12 @@ export class ProductsService {
   ) {
     this.validateOptions(dto);
     this.assertCompareAtPrice(dto.price, dto.compareAtPrice);
-    const categoryId = await this.assertCategory(merchantId, dto.categoryId);
+    const kindFields = newProductKindFields(dto);
+    const categoryId = await this.assertCategory(
+      merchantId,
+      dto.categoryId,
+      kindFields.kind,
+    );
     const stock = await this.stockToSave(merchantId, dto.stock);
     const image = imageFile
       ? await this.cloudinaryService.uploadImage(
@@ -271,6 +287,7 @@ export class ProductsService {
       : undefined;
     const product = await this.productModel.create({
       ...dto,
+      ...kindFields,
       ...stock,
       imageUrl: image?.url,
       name: normaliseName(dto.name),
@@ -287,10 +304,12 @@ export class ProductsService {
     search?: string,
     categoryId?: string,
     archived?: boolean,
+    kind: ProductKind = "ITEM",
   ) {
     const query: Record<string, unknown> = {
       merchantId: this.merchantObjectId(merchantId),
       isArchived: Boolean(archived),
+      ...ofKind(kind),
     };
     if (categoryId) query.categoryId = new Types.ObjectId(categoryId);
     if (search?.trim()) {
@@ -315,11 +334,15 @@ export class ProductsService {
     const merchantObjectId = this.merchantObjectId(merchantId);
     const [categories, products] = await Promise.all([
       this.categoryModel
-        .find({ merchantId: merchantObjectId })
+        .find({ merchantId: merchantObjectId, ...NOT_A_SERVICE })
         .sort({ sortOrder: 1, name: 1 })
         .lean(),
       this.productModel
-        .find({ merchantId: merchantObjectId, isArchived: false })
+        .find({
+          merchantId: merchantObjectId,
+          isArchived: false,
+          ...NOT_A_SERVICE,
+        })
         .sort({ name: 1 })
         .exec(),
     ]);
@@ -367,7 +390,7 @@ export class ProductsService {
   async findPublicByIds(ids: Types.ObjectId[]) {
     if (!ids.length) return [];
     const products = await this.productModel
-      .find({ _id: { $in: ids }, isArchived: false })
+      .find({ _id: { $in: ids }, isArchived: false, ...NOT_A_SERVICE })
       .populate("merchantId", "businessName")
       .exec();
     const merchantOf = (product: ProductDocument) =>
@@ -434,6 +457,7 @@ export class ProductsService {
     const filter: Record<string, unknown> = {
       merchantId: { $in: discoverableMerchantIds },
       isArchived: false,
+      ...NOT_A_SERVICE,
     };
 
     if (search) {
@@ -552,6 +576,25 @@ export class ProductsService {
       : {};
   }
 
+  /** Checks an update against the saved product's kind. */
+  private async assertUpdateFitsKind(
+    id: string,
+    merchantId: string,
+    dto: UpdateProductDto,
+  ) {
+    const saved = await this.productModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        merchantId: this.merchantObjectId(merchantId),
+      })
+      .select("kind price bookingStatus depositAmount")
+      .lean<SavedKindFields>();
+    if (!saved) throw new NotFoundException("Product not found");
+    const kind = saved.kind ?? "ITEM";
+    assertKindFields(kind, dto, saved);
+    return kind;
+  }
+
   async update(
     id: string,
     merchantId: string,
@@ -559,8 +602,13 @@ export class ProductsService {
     imageFile?: Express.Multer.File,
   ) {
     this.validateOptions(dto);
+    const kind = await this.assertUpdateFitsKind(id, merchantId, dto);
     const discountClear = await this.discountUpdate(id, merchantId, dto);
-    const categoryId = await this.assertCategory(merchantId, dto.categoryId);
+    const categoryId = await this.assertCategory(
+      merchantId,
+      dto.categoryId,
+      kind,
+    );
     const stock = await this.stockToSave(merchantId, dto.stock);
     const image = imageFile
       ? await this.cloudinaryService.uploadImage(
@@ -604,7 +652,19 @@ export class ProductsService {
   }
 
   async restore(id: string, merchantId: string, categoryId: string) {
-    const category = await this.assertCategory(merchantId, categoryId);
+    const saved = await this.productModel
+      .findOne({
+        _id: new Types.ObjectId(id),
+        merchantId: this.merchantObjectId(merchantId),
+      })
+      .select("kind")
+      .lean<{ kind?: ProductKind }>();
+    if (!saved) throw new NotFoundException("Product not found");
+    const category = await this.assertCategory(
+      merchantId,
+      categoryId,
+      saved.kind ?? "ITEM",
+    );
     const product = await this.productModel.findOneAndUpdate(
       {
         _id: new Types.ObjectId(id),
@@ -628,8 +688,9 @@ export class ProductsService {
     if (!names.length)
       throw new BadRequestException("Enter at least one category name");
     const merchantObjectId = this.merchantObjectId(merchantId);
+    const kind = dto.kind ?? "ITEM";
     const existing = await this.categoryModel
-      .find({ merchantId: merchantObjectId })
+      .find({ merchantId: merchantObjectId, ...ofKind(kind) })
       .sort({ sortOrder: -1 })
       .limit(1);
     const startOrder = existing[0]?.sortOrder ?? -1;
@@ -638,6 +699,7 @@ export class ProductsService {
         names.map((name, index) => ({
           merchantId: merchantObjectId,
           name,
+          kind,
           sortOrder: startOrder + index + 1,
         })),
       );
@@ -650,10 +712,15 @@ export class ProductsService {
     }
   }
 
-  async listCategories(merchantId: string, search?: string) {
+  async listCategories(
+    merchantId: string,
+    search?: string,
+    kind: ProductKind = "ITEM",
+  ) {
     const merchantObjectId = this.merchantObjectId(merchantId);
     const categoryQuery: Record<string, unknown> = {
       merchantId: merchantObjectId,
+      ...ofKind(kind),
     };
     if (search?.trim())
       categoryQuery.name = { $regex: search.trim(), $options: "i" };
@@ -662,7 +729,13 @@ export class ProductsService {
       .sort({ sortOrder: 1, name: 1 })
       .lean();
     const counts = await this.productModel.aggregate([
-      { $match: { merchantId: merchantObjectId, isArchived: false } },
+      {
+        $match: {
+          merchantId: merchantObjectId,
+          isArchived: false,
+          ...ofKind(kind),
+        },
+      },
       { $group: { _id: "$categoryId", count: { $sum: 1 } } },
     ]);
     const countByCategory = new Map(
@@ -671,6 +744,7 @@ export class ProductsService {
     const archivedCount = await this.productModel.countDocuments({
       merchantId: merchantObjectId,
       isArchived: true,
+      ...ofKind(kind),
     });
     return {
       categories: categories.map((category) => ({

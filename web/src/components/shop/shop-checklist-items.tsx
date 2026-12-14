@@ -100,10 +100,10 @@ export const CHECKLIST_META: Record<ShopSetupKey, ChecklistItemMeta> = {
   },
   bookings: {
     title: 'Bookings',
-    subtitle: 'Setup services, tables and deposits',
+    subtitle: 'Set up services and deposits',
     Icon: <ScanSmileyIcon weight="fill" size={24} color="white" />,
     bg: '#3B9BF5',
-    destination: { kind: 'none' },
+    destination: { kind: 'route', href: '/settings/bookings' },
   },
   policies: {
     title: 'How you operate',
@@ -152,6 +152,8 @@ export const CHECKLIST_ORDER: ShopSetupKey[] = [
   'fulfillment',
   'operatingHours',
   'firstItem',
+  'bookings',
+  'employees',
   'policies',
   'qrKit',
   'suppliers',

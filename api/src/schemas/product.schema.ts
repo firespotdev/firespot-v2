@@ -1,6 +1,11 @@
 import { Prop, Schema, SchemaFactory } from "@nestjs/mongoose";
 import { Document, Types } from "mongoose";
 
+export const PRODUCT_KINDS = ["ITEM", "SERVICE"] as const;
+export type ProductKind = (typeof PRODUCT_KINDS)[number];
+export const BOOKING_STATUSES = ["BOOKABLE", "PAUSED", "QUOTE_FIRST"] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
 @Schema({ timestamps: true })
 export class Product extends Document {
   @Prop({ type: Types.ObjectId, ref: "User", required: true, index: true })
@@ -28,6 +33,25 @@ export class Product extends Document {
 
   @Prop({ default: false, index: true })
   isArchived: boolean;
+
+  /** An item is sold and delivered; a service is booked for a time. */
+  @Prop({ type: String, enum: PRODUCT_KINDS, default: "ITEM", index: true })
+  kind?: ProductKind;
+
+  /** Services only: how long one booking takes. */
+  @Prop({ type: Number, min: 5 })
+  durationMinutes?: number;
+
+  /** Services only: time kept free after a booking, e.g. to clean up. */
+  @Prop({ type: Number, min: 0 })
+  gapMinutes?: number;
+
+  @Prop({ type: String, enum: BOOKING_STATUSES })
+  bookingStatus?: BookingStatus;
+
+  /** Services only: a fixed deposit that replaces the shop's own rule. */
+  @Prop({ type: Number, min: 0, default: undefined })
+  depositAmount?: number | null;
 
   @Prop()
   archivedAt?: Date;

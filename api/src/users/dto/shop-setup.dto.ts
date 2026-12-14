@@ -18,6 +18,21 @@ import {
 import { Transform, Type } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
+/** Who looks after a booking. Picking staff needs PRO MAX. */
+export const ATTENDANCE_MODES = [
+  "CUSTOMER_PICKS",
+  "SHOP_ASSIGNS",
+  "WHOEVER_FREE",
+  "UNASSIGNED",
+  "JUST_ME",
+] as const;
+export type AttendanceMode = (typeof ATTENDANCE_MODES)[number];
+export const STAFF_ATTENDANCE_MODES: readonly AttendanceMode[] = [
+  "CUSTOMER_PICKS",
+  "SHOP_ASSIGNS",
+  "WHOEVER_FREE",
+];
+
 export class UpdateBusinessNameDto {
   @ApiProperty({ description: "Business display name", maxLength: 100 })
   @Transform(({ value }: { value: unknown }) =>
@@ -198,8 +213,21 @@ class EmployeeContactDto {
   })
   phoneNumber: string;
 
-  @IsIn(["contacts"])
-  source: "contacts";
+  @IsIn(["contacts", "manual"])
+  source: "contacts" | "manual";
+
+  /** What they do, shown to customers, e.g. Stylist or Barber. */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === "string" ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(40)
+  role?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  takesBookings?: boolean;
 }
 
 export class UpdateEmployeeSetupDto {
@@ -395,6 +423,10 @@ class AppointmentAndReservationDto {
   @IsInt()
   @Min(0)
   freeCancellationHours?: number;
+
+  @IsOptional()
+  @IsIn(ATTENDANCE_MODES)
+  attendanceMode?: AttendanceMode;
 }
 
 export class UpdateActiveHoursSetupDto {

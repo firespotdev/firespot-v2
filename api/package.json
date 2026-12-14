@@ -9,6 +9,7 @@
     "users:migrate-full-names": "ts-node -T src/migrations/migrate-user-full-names.ts",
     "spots:migrate": "ts-node -T src/migrations/migrate-stores-to-spots.ts",
     "posts:rehost-images": "ts-node -T src/migrations/rehost-post-images.ts",
+    "categories:separate-services": "ts-node -T src/migrations/separate-service-categories.ts",
     "plans:create": "ts-node -T scripts/create-paystack-plans.ts",
     "merchant:reset": "ts-node -T scripts/reset-merchant-verification.ts",
     "cart-drafts:fix-ttl": "ts-node -T scripts/fix-cart-draft-ttl.ts",
