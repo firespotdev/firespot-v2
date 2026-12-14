@@ -62,13 +62,13 @@ export function PostPoster({
       </div>
       <div className="overflow-hidden rounded-[16px] border border-[#F1F1F1] bg-white shadow-[0px_2px_8px_0px_#0000000A]">
         <Link href={href} className="flex items-center gap-3 p-3">
-          <span className="rounded-full border-[3px] border-[#D9DEE6] p-0.5">
-            <MerchantAvatar
-              profilePhotoUrl={business.businessImageUrl}
-              alt={business.businessName}
-              size={44}
-            />
-          </span>
+          <MerchantAvatar
+            profilePhotoUrl={business.businessImageUrl}
+            alt={business.businessName}
+            ownerId={business.id}
+            alwaysRing
+            size={52}
+          />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1">
               <span className="truncate text-[16px] font-bold text-black">

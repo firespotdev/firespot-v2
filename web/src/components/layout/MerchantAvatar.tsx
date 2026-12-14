@@ -13,7 +13,10 @@ interface MerchantAvatarProps {
   size?: number
   className?: string
   style?: React.CSSProperties
-  /** Whose new posts light a gradient ring around the photo. */
+  /**
+   * Whose new posts light a gradient ring around the photo. An empty id keeps
+   * the ring's space for someone without an account, so rows stay aligned.
+   */
   ownerId?: string
   /** Keep a grey ring when there's nothing new. */
   alwaysRing?: boolean
@@ -29,7 +32,7 @@ export function MerchantAvatar({
   ownerId,
   alwaysRing = false,
 }: MerchantAvatarProps) {
-  const ringed = Boolean(ownerId) || alwaysRing
+  const ringed = ownerId !== undefined || alwaysRing
   // A ring takes 2px and a 2px white gap on each side, inside the same size.
   const avatarSize = ringed ? size - 8 : size
   const bankLogoSize = Math.max(16, Math.floor(size * 0.45))

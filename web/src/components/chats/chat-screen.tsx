@@ -63,7 +63,12 @@ export function ChatScreen({ side, basePath }: { side: ChatSide; basePath: strin
       <div className="mx-auto flex min-h-0 w-full max-w-125 flex-1 flex-col">
         <header className="flex h-13 items-center gap-2 bg-white px-3">
           <BackButton onClick={() => router.push(basePath)} iconSize={24} className="size-8 min-h-8 min-w-8" />
-          <ChatAvatar imageUrl={chat.counterpart.imageUrl} name={chat.counterpart.name} size={28} />
+          <ChatAvatar
+            imageUrl={chat.counterpart.imageUrl}
+            name={chat.counterpart.name}
+            ownerId={chat.counterpart.id}
+            size={28}
+          />
           <span className="ml-0.5 flex min-w-0 flex-1 items-center gap-0.5">
             <span
               className={cn(

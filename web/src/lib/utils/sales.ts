@@ -156,6 +156,13 @@ export const getSaleCustomerPhotoUrl = (sale?: Sale | null) => {
   return undefined
 }
 
+/** The paying customer's account id, when they paid signed in. */
+export const getSaleCustomerUserId = (sale?: Sale | null) => {
+  const user = sale?.customerUserId
+  if (!user) return undefined
+  return typeof user === 'object' ? user._id : user
+}
+
 export const getSaleCustomerPhone = (sale?: Sale | null) => {
   if (!sale) return ''
 

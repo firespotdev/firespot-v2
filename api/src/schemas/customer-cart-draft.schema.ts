@@ -31,7 +31,8 @@ export class CustomerCartDraft extends Document {
   @Prop({ type: [CustomerCartDraftItemSchema], required: true })
   items: CustomerCartDraftItem[];
 
-  @Prop({ required: true, index: true })
+  /** Indexed once below as the TTL index; a second index here would win and stop drafts expiring. */
+  @Prop({ required: true })
   expiresAt: Date;
 
   createdAt?: Date;

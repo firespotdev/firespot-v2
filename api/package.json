@@ -11,6 +11,7 @@
     "posts:rehost-images": "ts-node -T src/migrations/rehost-post-images.ts",
     "plans:create": "ts-node -T scripts/create-paystack-plans.ts",
     "merchant:reset": "ts-node -T scripts/reset-merchant-verification.ts",
+    "cart-drafts:fix-ttl": "ts-node -T scripts/fix-cart-draft-ttl.ts",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",

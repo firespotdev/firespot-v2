@@ -184,7 +184,8 @@ export default function CustomersListPage() {
                   icon={
                     <MerchantAvatar
                       profilePhotoUrl={customer.profilePhotoUrl}
-                      size={36}
+                      ownerId={customer.userId ?? ''}
+                      size={44}
                     />
                   }
                   title={

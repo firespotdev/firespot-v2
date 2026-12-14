@@ -10,6 +10,7 @@ import {
   getAmountLabel,
   getRecentSaleSummary,
   getSaleCustomerPhotoUrl,
+  getSaleCustomerUserId,
   getSaleCustomerName,
   getStatusDescription,
   getMerchantStatus,
@@ -87,7 +88,8 @@ export function SaleItem({
           bankName={sale.targetBankName}
           profilePhotoUrl={getSaleCustomerPhotoUrl(sale)}
           alt={getSaleCustomerName(sale)}
-          size={36}
+          ownerId={getSaleCustomerUserId(sale) ?? ''}
+          size={44}
         />
         <div className="flex-1 min-w-0">
           <h4
