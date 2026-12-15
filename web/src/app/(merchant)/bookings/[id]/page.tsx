@@ -12,12 +12,14 @@ import {
   ShopBookingMoneySection,
   ShopBookingRefundSection,
   ShopBookingStatusCard,
+  ShopBookingTimeChangeSection,
   ShopBookingTimelineSection,
 } from '@/components/bookings/shop'
 import { OrderLoadError } from '@/components/orders/order-load-error'
 import { OrderDetailTopBar } from '@/components/orders/shop/order-detail-top-bar'
 import { useSafeBack } from '@/hooks/use-safe-back'
 import { useShopBooking } from '@/services/bookings'
+import { useDrawerStore } from '@/services/drawer'
 
 const PAGE = 'min-h-dvh bg-linear-to-b from-white to-[#F2F4F6] font-satoshi'
 
@@ -26,6 +28,7 @@ export default function ShopBookingPage() {
   const { id } = useParams<{ id: string }>()
   const back = useSafeBack('/bookings')
   const { data: booking, isPending, isError, refetch } = useShopBooking(id)
+  const openDrawer = useDrawerStore((state) => state.openDrawer)
 
   if (isPending) {
     return (
@@ -54,7 +57,10 @@ export default function ShopBookingPage() {
   return (
     <div className={PAGE}>
       <div className="mx-auto flex min-h-dvh max-w-125 flex-col">
-        <OrderDetailTopBar onBack={back} showMore={false} />
+        <OrderDetailTopBar
+          onBack={back}
+          onMore={() => openDrawer({ type: 'booking-options', props: { booking } })}
+        />
         <main className="flex flex-col gap-6 px-4 pt-4">
           <h1 className="text-[32px] leading-9 font-bold tracking-[-0.4px] text-black">
             Booking #{booking.number}
@@ -62,6 +68,7 @@ export default function ShopBookingPage() {
           <BookingStepper status={booking.status} />
           <ShopBookingStatusCard booking={booking} />
           <ShopBookingCalendarSection booking={booking} />
+          <ShopBookingTimeChangeSection booking={booking} />
           <ShopBookingCheckInSection booking={booking} />
           <ShopBookingRefundSection booking={booking} />
           <ShopBookingMoneySection booking={booking} />

@@ -13,7 +13,7 @@ import {
   formatSlotDay,
   type ShopBooking,
 } from '@/services/bookings'
-import { money } from '../booking-format'
+import { depositBack, depositKept, money } from '../booking-format'
 import { servicesLabel, totalMinutes } from './booking-copy'
 import { BookingAnswerButtons } from './shop-booking-footer'
 
@@ -65,10 +65,11 @@ export function CalendarCard({
 
 function footLine(booking: ShopBooking): string {
   const base = `${formatSlotDay(booking.startsAt)} · ${formatDuration(totalMinutes(booking))}`
-  const closed = booking.status === 'declined' || booking.status === 'unanswered'
+  const back = depositBack(booking)
+  const kept = depositKept(booking)
   const deposit =
     booking.depositPaidAt && booking.deposit > 0
-      ? ` · Deposit ${money(booking.deposit)} ${closed ? 'refunded' : 'paid'}`
+      ? ` · Deposit ${money(back?.amount ?? booking.deposit)} ${back ? 'refunded' : kept ? 'kept' : 'paid'}`
       : ''
   if (booking.status === 'suggested') return `${base} · New time sent`
   return `${base}${deposit}`

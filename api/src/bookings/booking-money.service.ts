@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model } from "mongoose";
+import { RefundsService } from "../payment-cases/refunds.service";
 import { SalesService } from "../sales/sales.service";
 import { Booking, BookingDocument } from "../schemas/booking.schema";
 import { BookingRefunder } from "./booking-refunder";
@@ -22,6 +23,7 @@ export class BookingMoneyService {
     private readonly bookingModel: Model<BookingDocument>,
     private readonly sales: SalesService,
     private readonly refunder: BookingRefunder,
+    private readonly refunds: RefundsService,
   ) {}
 
   /** The deposit becomes the shop's sale. Safe to repeat. */
@@ -66,10 +68,55 @@ export class BookingMoneyService {
     }
   }
 
-  /** The deposit goes back to the customer. Safe to repeat. */
+  /**
+   * The deposit goes back to the customer: straight through Paystack before
+   * it is a sale, through the sale once it is one. Safe to repeat.
+   */
   async giveBack(booking: BookingDocument): Promise<void> {
+    if (booking.saleId) {
+      await this.throughSale(booking, booking.deposit, "policy");
+      return;
+    }
     await this.refunder.full(booking);
     await this.releaseHold(booking);
+  }
+
+  /** The shop gives back all or part of a deposit it kept. */
+  refundKept(booking: BookingDocument, amount: number): Promise<void> {
+    return this.throughSale(booking, amount, "shop");
+  }
+
+  /** A refund on the deposit's sale; it comes out of the shop's next payout. */
+  private async throughSale(
+    booking: BookingDocument,
+    amount: number,
+    by: "shop" | "policy",
+  ): Promise<void> {
+    if (!booking.saleId || booking.depositRefund || amount <= 0) return;
+    const number = formatBookingNumber(booking.sequence) ?? "";
+    const refund = await this.refunds.requestRefund(
+      String(booking.merchantId),
+      {
+        saleId: String(booking.saleId),
+        amountKobo: Math.round(amount * 100),
+        idempotencyKey: `booking-deposit-${String(booking._id)}`,
+        customerNote: `Deposit refund for booking ${number}`.trim(),
+        merchantNote: undefined,
+      },
+    );
+    await this.bookingModel.updateOne(
+      { _id: booking._id, depositRefund: { $exists: false } },
+      {
+        $set: {
+          depositRefund: {
+            amount,
+            refundId: refund._id,
+            by,
+            requestedAt: new Date(),
+          },
+        },
+      },
+    );
   }
 
   /** Gives back the part of the daily limit held for the deposit. */

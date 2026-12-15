@@ -11,6 +11,7 @@ import {
   type CheckInProof,
   type DeclineReason,
   type ShopBooking,
+  type ShopCancelReason,
   type ShopBookingTab,
 } from './bookings-api'
 
@@ -193,3 +194,48 @@ export const usePayBookingBalance = () =>
     mutationFn: (input: { id: string; channel?: string }) =>
       BookingsApi.payBalance(input.id, input.channel),
   })
+
+/** The shop's changes to a booking: cancel, refund, answer a move, reassign. */
+export const useShopBookingChanges = () => {
+  const client = useQueryClient()
+  const onSuccess = settled(client)
+  return {
+    cancel: useMutation({
+      mutationFn: (input: { id: string; reason: ShopCancelReason }) =>
+        ShopBookingsApi.cancel(input.id, input.reason),
+      onSuccess,
+    }),
+    refund: useMutation({
+      mutationFn: (input: { id: string; amount: number }) =>
+        ShopBookingsApi.refundDeposit(input.id, input.amount),
+      onSuccess,
+    }),
+    answerTimeChange: useMutation({
+      mutationFn: (input: { id: string; accept: boolean }) =>
+        ShopBookingsApi.answerTimeChange(input.id, input.accept),
+      onSuccess,
+    }),
+    reassign: useMutation({
+      mutationFn: (input: { id: string; attendeeKey: string }) =>
+        ShopBookingsApi.reassign(input.id, input.attendeeKey),
+      onSuccess,
+    }),
+  }
+}
+
+/** The customer's changes to a confirmed booking: cancel or move it. */
+export const useMyBookingChanges = () => {
+  const client = useQueryClient()
+  const onSuccess = (booking: Booking) => {
+    client.setQueryData(bookingKey(booking.id), booking)
+    void client.invalidateQueries({ queryKey: ['my-bookings'] })
+  }
+  return {
+    cancel: useMutation({ mutationFn: BookingsApi.cancel, onSuccess }),
+    changeTime: useMutation({
+      mutationFn: (input: { id: string; startsAt: string }) =>
+        BookingsApi.changeTime(input.id, input.startsAt),
+      onSuccess,
+    }),
+  }
+}

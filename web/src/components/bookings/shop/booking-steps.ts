@@ -4,6 +4,8 @@ import { formatSlotTime, type Booking } from '@/services/bookings'
 import {
   dayAt,
   deadlineLabel,
+  depositBack,
+  depositKept,
   isClosed,
   money,
   serviceCount,
@@ -53,21 +55,46 @@ export function bookingSteps(
   }
   steps.push(...answerSteps(booking, shop, who))
   if (isClosed(booking)) {
-    if (paid) {
-      steps.push({
-        title: shop ? 'Deposit refunded' : 'Refund sent',
-        detail: `${money(booking.deposit)} back to ${shop ? 'their' : 'your'} bank`,
-        done: true,
-      })
+    steps.push(...depositSteps(booking, shop))
+    // The cancelled frames end with the deposit; requests that closed say so.
+    if (booking.status !== 'cancelled') {
+      steps.push(
+        shop
+          ? { title: 'Booking closed', detail: 'Nothing more to do', done: true }
+          : { title: 'Closed', detail: 'Nothing more to pay', done: true },
+      )
     }
-    steps.push(
-      shop
-        ? { title: 'Booking closed', detail: 'Nothing more to do', done: true }
-        : { title: 'Closed', detail: 'Nothing more to pay', done: true },
-    )
     return steps
   }
-  return [...steps, ...daySteps(booking, shop)]
+  const day = daySteps(booking, shop)
+  return booking.status === 'no_show'
+    ? [...steps, ...day, ...depositSteps(booking, shop)]
+    : [...steps, ...day]
+}
+
+/** The deposit after a booking closes: going back, or kept by the shop. */
+function depositSteps(booking: Booking, shop: boolean): TimelineStep[] {
+  const back = depositBack(booking)
+  if (back) {
+    const byShop = booking.depositRefund?.by === 'shop'
+    return [
+      {
+        title: shop ? 'Deposit refunded' : 'Refund sent',
+        detail: byShop
+          ? `${money(back.amount)} · by ${shop ? 'you' : 'the shop'}`
+          : `${money(back.amount)} back to ${shop ? 'their' : 'your'} bank`,
+        done: true,
+      },
+    ]
+  }
+  if (!depositKept(booking) || !booking.depositPaidAt || booking.deposit <= 0) return []
+  return [
+    {
+      title: 'Deposit kept',
+      detail: `${money(booking.deposit)} · ${shop ? 'in your next payout' : 'under the shop’s policy'}`,
+      done: true,
+    },
+  ]
 }
 
 /** Reminders, check-in and the balance: the day itself. */
@@ -102,6 +129,21 @@ function daySteps(booking: Booking, shop: boolean): TimelineStep[] {
   ]
 }
 
+/** Accepted by the shop, or the customer took the time the shop suggested. */
+function confirmedStep(booking: Booking, shop: boolean, who: string): TimelineStep {
+  return booking.suggestedAt
+    ? {
+        title: shop ? `${who} confirmed` : 'You confirmed',
+        detail: dayAt(booking.startsAt),
+        done: true,
+      }
+    : {
+        title: 'Accepted',
+        detail: `${shop ? 'By you' : 'By the shop'} · ${shortStamp(booking.confirmedAt)}`,
+        done: true,
+      }
+}
+
 /** Where the answer stands: waiting, accepted, declined or expired. */
 function answerSteps(booking: Booking, shop: boolean, who: string): TimelineStep[] {
   switch (booking.status) {
@@ -131,16 +173,19 @@ function answerSteps(booking: Booking, shop: boolean, who: string): TimelineStep
     case 'in_progress':
     case 'done':
     case 'no_show':
+      return [confirmedStep(booking, shop, who)]
+    case 'cancelled':
       return [
-        booking.suggestedAt
+        confirmedStep(booking, shop, who),
+        shop
           ? {
-              title: shop ? `${who} confirmed` : 'You confirmed',
-              detail: dayAt(booking.startsAt),
+              title: booking.closedBy === 'customer' ? `Cancelled by ${who}` : 'Cancelled by you',
+              detail: shortStamp(booking.closedAt),
               done: true,
             }
           : {
-              title: 'Accepted',
-              detail: `${shop ? 'By you' : 'By the shop'} · ${shortStamp(booking.confirmedAt)}`,
+              title: 'Cancelled',
+              detail: `${booking.closedBy === 'customer' ? 'By you' : 'By the shop'} · ${formatSlotTime(booking.closedAt ?? booking.startsAt)}`,
               done: true,
             },
       ]

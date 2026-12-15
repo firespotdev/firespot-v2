@@ -67,7 +67,42 @@ export const serviceCount = (count: number) =>
 
 /** States where nothing more happens and the deposit went back. */
 export const isClosed = (booking: Pick<Booking, 'status'>) =>
-  booking.status === 'declined' || booking.status === 'unanswered'
+  booking.status === 'declined' ||
+  booking.status === 'unanswered' ||
+  booking.status === 'cancelled'
+
+/** The shop kept the deposit: a late cancel or a no-show, not given back. */
+export const depositKept = (
+  booking: Pick<Booking, 'status' | 'depositKept' | 'depositRefund'>,
+) =>
+  !booking.depositRefund &&
+  (booking.status === 'no_show' ||
+    (booking.status === 'cancelled' && booking.depositKept))
+
+export type RefundState = 'pending' | 'processed' | 'failed'
+
+/** The deposit going back to the customer, and where it stands; null if none. */
+export function depositBack(
+  booking: Pick<
+    Booking,
+    'status' | 'deposit' | 'depositPaidAt' | 'depositKept' | 'depositRefund' | 'refund'
+  >,
+): { amount: number; status: RefundState; at?: string } | null {
+  if (!booking.depositPaidAt || booking.deposit <= 0) return null
+  if (booking.depositRefund) {
+    return {
+      amount: booking.depositRefund.amount,
+      status: booking.depositRefund.status,
+      at: booking.depositRefund.requestedAt,
+    }
+  }
+  if (!isClosed(booking) || depositKept(booking)) return null
+  const status = booking.refund?.status
+  return {
+    amount: booking.deposit,
+    status: status === 'processed' ? 'processed' : status === 'failed' ? 'failed' : 'pending',
+  }
+}
 
 /** "card", "bank transfer": how the deposit was paid, after a dot. */
 export const paidBy = (channel?: string | null) =>

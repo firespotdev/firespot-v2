@@ -55,6 +55,14 @@ export type BookingStatus =
   | 'in_progress'
   | 'done'
   | 'no_show'
+  | 'cancelled'
+
+export type ShopCancelReason =
+  | 'not_available'
+  | 'fully_booked'
+  | 'service_dropped'
+  | 'customer_asked'
+  | 'other'
 
 export type DeclineReason =
   | 'fully_booked'
@@ -77,6 +85,8 @@ export interface Booking {
     area?: string
     /** Street, area and state, for the map. */
     address?: string
+    /** Hours before the start a customer can cancel free; null when never. */
+    freeCancelHours?: number | null
   }
   services: Array<{
     id: string
@@ -128,6 +138,18 @@ export interface Booking {
   lateNoticeAt: string | null
   /** The sale a finished visit is rated against. */
   feedbackSaleId: string | null
+  cancelReason: ShopCancelReason | null
+  /** The customer cancelled too late, so the shop keeps the deposit. */
+  depositKept: boolean
+  /** A deposit given back through its sale, after it was kept or on cancel. */
+  depositRefund: {
+    amount: number
+    by: 'shop' | 'policy'
+    status: 'pending' | 'processed' | 'failed'
+    requestedAt: string
+  } | null
+  /** A new time the customer asked for, waiting on the shop. */
+  timeChange: { startsAt: string; endsAt: string; requestedAt: string } | null
   createdAt: string
 }
 
@@ -152,6 +174,8 @@ export interface ShopBooking extends Booking {
     phone: string
     /** Other confirmed bookings this customer made with the shop. */
     bookings: number
+    /** The shop's record of this customer, for View customer. */
+    recordId?: string | null
   }
   /** What the deposit pays out to the shop after fees. */
   payout: number
@@ -159,6 +183,8 @@ export interface ShopBooking extends Booking {
   calendar: { clashes: number } | null
   /** Who can attend, offered at check-in when nobody is assigned. */
   attendees?: AttendeeChoice[] | null
+  /** "Who's doing this?": people free for the booking's time, then anyone. */
+  assignees?: AttendeeChoice[] | null
 }
 
 export type ShopBookingTab = 'requests' | 'upcoming' | 'completed' | 'cancelled'
@@ -235,6 +261,10 @@ export const BookingsApi = {
         channel,
       })
     ).data,
+  cancel: async (id: string) =>
+    (await apiClient.post<Booking>(`/bookings/${id}/cancel`)).data,
+  changeTime: async (id: string, startsAt: string) =>
+    (await apiClient.post<Booking>(`/bookings/${id}/time`, { startsAt })).data,
   /** Free times for a booking the shop moved, its own time left out. */
   timesFor: async (id: string, date: string) =>
     (
@@ -295,4 +325,28 @@ export const ShopBookingsApi = {
   recordCash: async (id: string) =>
     (await apiClient.post<ShopBooking>(`/shop/bookings/${id}/collect/cash`))
       .data,
+  cancel: async (id: string, reason: ShopCancelReason) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/cancel`, {
+        reason,
+      })
+    ).data,
+  refundDeposit: async (id: string, amount: number) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/refund`, {
+        amount,
+      })
+    ).data,
+  answerTimeChange: async (id: string, accept: boolean) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/time-change`, {
+        accept,
+      })
+    ).data,
+  reassign: async (id: string, attendeeKey: string) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/attendee`, {
+        attendeeKey,
+      })
+    ).data,
 }

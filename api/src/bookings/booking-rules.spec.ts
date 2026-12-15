@@ -1,4 +1,6 @@
 import {
+  freeCancelHours,
+  insideWindow,
   bookingDeposit,
   bookingLength,
   nextOpenSlot,
@@ -220,5 +222,28 @@ describe("staffKey", () => {
     expect(key).toBe(staffKey("+2348031230000"));
     expect(key).not.toContain("803");
     expect(key).toHaveLength(12);
+  });
+});
+
+describe("cancellation window", () => {
+  const startsAt = new Date("2026-11-19T09:00:00Z");
+  const hoursBefore = (h: number) =>
+    new Date(startsAt.getTime() - h * 3_600_000);
+
+  it("is the shop's hours, 24 by default, or never free", () => {
+    expect(
+      freeCancelHours({ freeCancellations: true, freeCancellationHours: 12 }),
+    ).toBe(12);
+    expect(freeCancelHours({ freeCancellations: true })).toBe(24);
+    expect(
+      freeCancelHours({ freeCancellations: false, freeCancellationHours: 12 }),
+    ).toBeNull();
+    expect(freeCancelHours(null)).toBeNull();
+  });
+
+  it("is late inside the window, and always when nothing is free", () => {
+    expect(insideWindow(startsAt, hoursBefore(25), 24)).toBe(false);
+    expect(insideWindow(startsAt, hoursBefore(23), 24)).toBe(true);
+    expect(insideWindow(startsAt, hoursBefore(100), null)).toBe(true);
   });
 });

@@ -104,6 +104,13 @@ export type DrawerContentType =
   | 'booking-answer-time'
   | 'booking-attendee'
   | 'booking-collect'
+  | 'booking-options'
+  | 'booking-cancel'
+  | 'booking-refund'
+  | 'booking-assign'
+  | 'booking-my-options'
+  | 'booking-change-time'
+  | 'booking-my-cancel'
 
 export type DrawerDirection = 'left' | 'right' | 'top' | 'bottom'
 

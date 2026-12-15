@@ -65,7 +65,10 @@ export default function MyBookingPage() {
   return (
     <div className={PAGE}>
       <div className="mx-auto flex min-h-dvh max-w-125 flex-col">
-        <OrderDetailTopBar onBack={back} showMore={false} />
+        <OrderDetailTopBar
+          onBack={back}
+          onMore={() => openDrawer({ type: 'booking-my-options', props: { booking } })}
+        />
         <main className="flex flex-col gap-6 px-4 pt-4">
           <h1 className="text-[32px] leading-9 font-bold tracking-[-0.4px] text-black">
             Booking #{booking.number ?? '—'}

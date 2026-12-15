@@ -87,6 +87,13 @@ import { SuggestTimeDrawer } from '@/components/bookings/shop/suggest-time-drawe
 import { BookingFeesDrawer } from '@/components/bookings/shop/booking-fees-drawer'
 import { AttendeeDrawer } from '@/components/bookings/shop/check-in/attendee-drawer'
 import { CollectBalanceDrawer } from '@/components/bookings/shop/collect-balance-drawer'
+import { BookingOptionsDrawer } from '@/components/bookings/shop/booking-options-drawer'
+import { CancelBookingDrawer } from '@/components/bookings/shop/cancel-booking-drawer'
+import { RefundDepositDrawer } from '@/components/bookings/shop/refund-deposit-drawer'
+import { AssignDrawer } from '@/components/bookings/shop/assign-drawer'
+import { MyBookingOptionsDrawer } from '@/components/bookings/customer/my-booking-options-drawer'
+import { ChangeTimeDrawer } from '@/components/bookings/customer/change-time-drawer'
+import { CancelMyBookingDrawer } from '@/components/bookings/customer/cancel-my-booking-drawer'
 import { AnswerTimeDrawer } from '@/components/bookings/customer/answer-time-drawer'
 import { MyOrderChangeDrawer } from '@/components/orders/customer/drawers/my-order-change-drawer'
 import { SpotFormDrawer } from './spot-form-drawer'
@@ -547,6 +554,62 @@ const DRAWER_CONFIG: Record<
     direction: 'bottom',
     dismissible: true,
     contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-options': {
+    title: 'Select an option',
+    Content: BookingOptionsDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-cancel': {
+    title: 'Why are you cancelling?',
+    Content: CancelBookingDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-refund': {
+    title: 'Refund the deposit',
+    Content: RefundDepositDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-assign': {
+    title: 'Who’s doing this?',
+    Content: AssignDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-my-options': {
+    title: 'Select an option',
+    Content: MyBookingOptionsDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-change-time': {
+    title: 'Change the time',
+    Content: ChangeTimeDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-white',
+  },
+  'booking-my-cancel': {
+    title: 'Cancel this booking?',
+    Content: CancelMyBookingDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-white',
   },
   'booking-fees': {
     title: 'Fees and payouts',

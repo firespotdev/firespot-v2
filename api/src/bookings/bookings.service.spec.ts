@@ -19,6 +19,13 @@ const customerId = new Types.ObjectId();
 const serviceId = new Types.ObjectId();
 const startsAt = "2026-11-19T09:00:00.000Z";
 
+const changes = {
+  customerCancel: jest.fn((booking: any) =>
+    Promise.resolve({ ...booking, status: "cancelled" }),
+  ),
+  customerChangeTime: jest.fn((booking: any) => Promise.resolve(booking)),
+};
+
 const exec = <T>(value: T) => ({ exec: () => Promise.resolve(value) });
 
 const braids = {
@@ -97,6 +104,8 @@ function setup(
     {} as any,
     places as any,
     balance as any,
+    changes as any,
+    {} as any,
   );
   return { service, bookingModel, payments, created, assertOpen };
 }
@@ -203,6 +212,8 @@ describe("BookingsService answering a new time", () => {
       decisions as any,
       places as any,
       balance as any,
+      changes as any,
+      {} as any,
     );
     return { service, bookingModel, shops, decisions };
   }
@@ -229,6 +240,49 @@ describe("BookingsService answering a new time", () => {
       customerUserId: customerId,
     });
     expect(shops.bookingSlots).toHaveBeenCalledWith(booking, "2026-11-19");
+  });
+});
+
+describe("BookingsService changes by the customer", () => {
+  it("cancels and moves only the customer's own booking", async () => {
+    const booking: any = {
+      _id: new Types.ObjectId(),
+      merchantId,
+      customerUserId: customerId,
+      status: "confirmed",
+      startsAt: new Date(startsAt),
+      services: [],
+    };
+    const bookingModel = { findOne: jest.fn(() => exec(booking)) };
+    const shops = { load: jest.fn(() => Promise.reject(new Error("offline"))) };
+    const service = new BookingsService(
+      bookingModel as any,
+      {} as any,
+      shops as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      places as any,
+      balance as any,
+      changes as any,
+      {} as any,
+    );
+
+    const view = await service.cancel(String(customerId), String(booking._id));
+    await service.changeTime(String(customerId), String(booking._id), {
+      startsAt: "2026-11-21T09:00:00.000Z",
+    });
+
+    expect(view.status).toBe("cancelled");
+    expect(bookingModel.findOne).toHaveBeenCalledWith({
+      _id: booking._id,
+      customerUserId: customerId,
+    });
+    expect(changes.customerChangeTime).toHaveBeenCalledWith(
+      booking,
+      new Date("2026-11-21T09:00:00.000Z"),
+    );
   });
 });
 
@@ -266,6 +320,8 @@ describe("BookingsService check-in codes", () => {
       {} as any,
       places as any,
       balance as any,
+      changes as any,
+      {} as any,
     );
     return { service, bookingModel };
   }
@@ -328,6 +384,8 @@ describe("BookingsService paying the balance", () => {
       {} as any,
       places as any,
       balance as any,
+      changes as any,
+      {} as any,
     );
 
     const result = await service.payBalance(

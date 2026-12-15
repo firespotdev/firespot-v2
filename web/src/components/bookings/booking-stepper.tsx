@@ -8,6 +8,7 @@ const STEPS = ['Request', 'Confirmed', 'In progress', 'Done'] as const
 const STEP_OF: Partial<Record<BookingStatus, number>> = {
   confirmed: 1,
   no_show: 1,
+  cancelled: 1,
   in_progress: 2,
   done: 4,
 }

@@ -26,6 +26,8 @@ import {
 import {
   dayAt,
   deadlineLabel,
+  depositBack,
+  depositKept,
   isClosed,
   money,
   serviceCount,
@@ -45,6 +47,12 @@ const BECAUSE: Record<DeclineReason, string> = {
   staff_unavailable: ' because the stylist isn’t available',
   unclear: ' because the request was unclear',
   other: '',
+}
+
+/** ", less than 24 hours before", from the shop's free-cancel window. */
+function lateLine(booking: Booking): string {
+  const hours = booking.merchant.freeCancelHours
+  return hours ? `, less than ${hours} hours before` : ''
 }
 
 /** The chip and words for where the booking stands, as the customer frames say. */
@@ -76,6 +84,14 @@ function statusCopy(booking: Booking, now = new Date()): { chip: string; body: s
     case 'no_show':
       // No Figma frame for the customer's side of a no-show yet.
       return { chip: 'No-show', body: '' }
+    case 'cancelled':
+      return booking.closedBy === 'customer' && booking.depositKept && !booking.depositRefund
+        ? {
+            chip: 'Cancelled',
+            body: `You cancelled at ${formatSlotTime(booking.closedAt ?? booking.startsAt)}${lateLine(booking)}. ${shop} keeps your ${deposit} deposit under their policy.`,
+          }
+        : // No Figma frame for a free cancel or the shop's cancel yet.
+          { chip: 'Cancelled', body: '' }
     case 'suggested':
       return {
         chip: 'New time suggested',
@@ -146,8 +162,9 @@ export function BookingPinSection({ booking }: { booking: Booking }) {
 
 /** "₦10,000 on its way back · To your bank · 1 to 3 working days". */
 export function BookingRefundSection({ booking }: { booking: Booking }) {
-  if (!isClosed(booking) || !booking.depositPaidAt || booking.deposit <= 0) return null
-  const done = booking.refund?.status === 'processed'
+  const back = depositBack(booking)
+  if (!back) return <BookingKeptSection booking={booking} />
+  const done = back.status === 'processed'
   return (
     <OrderSection title="Refund">
       <div className="flex items-center gap-2 p-3">
@@ -156,12 +173,41 @@ export function BookingRefundSection({ booking }: { booking: Booking }) {
         </BlueIcon>
         <div className="min-w-0 flex-1">
           <p className="text-[14px] leading-5 font-bold text-black">
-            {money(booking.deposit)} {done ? 'refunded' : 'on its way back'}
+            {money(back.amount)} {done ? 'refunded' : 'on its way back'}
           </p>
           <p className="text-[12px] leading-4 font-medium text-black/50">
             {done ? 'Back in your bank' : 'To your bank · 1 to 3 working days'}
           </p>
         </div>
+      </div>
+    </OrderSection>
+  )
+}
+
+/** Booking details / Deposit kept: a late cancel keeps the deposit. */
+function BookingKeptSection({ booking }: { booking: Booking }) {
+  if (booking.status !== 'cancelled' || !depositKept(booking)) return null
+  if (!booking.depositPaidAt || booking.deposit <= 0) return null
+  return (
+    <OrderSection title="Deposit">
+      <div className="flex items-center gap-2 p-3">
+        <BlueIcon>
+          <MoneyIcon weight="fill" />
+        </BlueIcon>
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] leading-5 font-bold text-black">
+            Kept by the shop · {money(booking.deposit)}
+          </p>
+          <p className="text-[12px] leading-4 font-medium text-black/50">
+            Late cancellations keep the deposit
+          </p>
+        </div>
+        <Link
+          href={`/business?businessId=${encodeURIComponent(booking.merchant.id)}`}
+          className={PILL_CLASS}
+        >
+          POLICY
+        </Link>
       </div>
     </OrderSection>
   )

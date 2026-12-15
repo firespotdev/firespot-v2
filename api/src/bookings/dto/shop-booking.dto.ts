@@ -13,7 +13,9 @@ import {
 } from "class-validator";
 import {
   DECLINE_REASONS,
+  SHOP_CANCEL_REASONS,
   type DeclineReason,
+  type ShopCancelReason,
 } from "../../schemas/booking.schema";
 
 export const SHOP_BOOKING_TABS = [
@@ -100,4 +102,31 @@ export class CollectBalanceDto {
   @Min(1)
   @Max(100_000_000)
   amount: number;
+}
+
+export class CancelBookingDto {
+  @ApiProperty({ enum: SHOP_CANCEL_REASONS })
+  @IsIn(SHOP_CANCEL_REASONS)
+  reason: ShopCancelReason;
+}
+
+export class RefundDepositDto {
+  @ApiProperty({ description: "Naira to give back, up to the deposit" })
+  @IsInt()
+  @Min(1)
+  @Max(100_000_000)
+  amount: number;
+}
+
+export class AnswerTimeChangeDto {
+  @ApiProperty({ description: "True to take the customer's new time" })
+  @IsBoolean()
+  accept: boolean;
+}
+
+export class ReassignBookingDto {
+  @ApiProperty({ description: "A staff key, me for the owner, or anyone" })
+  @IsString()
+  @MaxLength(40)
+  attendeeKey: string;
 }

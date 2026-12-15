@@ -18,6 +18,7 @@ import { ShopBookingsService } from "./shop-bookings.service";
 import {
   BookingServicesQuery,
   BookingSlotsQuery,
+  ChangeBookingTimeDto,
   CreateBookingDto,
   PayBookingDto,
 } from "./dto/booking.dto";
@@ -25,6 +26,10 @@ import {
   AnswerBookingTimeDto,
   CheckInBookingDto,
   CollectBalanceDto,
+  CancelBookingDto,
+  RefundDepositDto,
+  AnswerTimeChangeDto,
+  ReassignBookingDto,
   DeclineBookingDto,
   ShopBookingListQuery,
   ShopBookingSlotsQuery,
@@ -145,6 +150,24 @@ export class BookingsController {
     return this.bookings.answer(req.user.userId, id, dto);
   }
 
+  @Post(":id/cancel")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Cancel a confirmed booking" })
+  cancel(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.bookings.cancel(req.user.userId, id);
+  }
+
+  @Post(":id/time")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Move a confirmed booking to another free time" })
+  changeTime(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: ChangeBookingTimeDto,
+  ) {
+    return this.bookings.changeTime(req.user.userId, id, dto);
+  }
+
   @Get(":id/slots")
   @ApiOperation({ summary: "Free times for a booking the shop moved" })
   slots(
@@ -258,5 +281,51 @@ export class ShopBookingsController {
   @ApiOperation({ summary: "Mark that the customer didn't come" })
   noShow(@Request() req: AuthedRequest, @Param("id") id: string) {
     return this.bookings.noShow(req.user.userId, id);
+  }
+
+  @Post(":id/cancel")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Cancel a confirmed booking and refund the deposit",
+  })
+  cancel(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: CancelBookingDto,
+  ) {
+    return this.bookings.cancel(req.user.userId, id, dto);
+  }
+
+  @Post(":id/refund")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Refund all or part of a deposit the shop kept" })
+  refund(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: RefundDepositDto,
+  ) {
+    return this.bookings.refundDeposit(req.user.userId, id, dto);
+  }
+
+  @Post(":id/time-change")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Answer the new time the customer asked for" })
+  answerTimeChange(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: AnswerTimeChangeDto,
+  ) {
+    return this.bookings.answerTimeChange(req.user.userId, id, dto);
+  }
+
+  @Post(":id/attendee")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Change who attends the booking" })
+  reassign(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: ReassignBookingDto,
+  ) {
+    return this.bookings.reassign(req.user.userId, id, dto);
   }
 }

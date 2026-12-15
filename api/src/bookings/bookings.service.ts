@@ -1,3 +1,6 @@
+import { Refund, RefundDocument } from "../schemas/refund.schema";
+import { BookingChangesService } from "./booking-changes.service";
+import { depositRefundStatus } from "./booking-refund-status";
 import {
   ConflictException,
   ForbiddenException,
@@ -19,7 +22,11 @@ import {
   BookingPaymentService,
 } from "./booking-payment.service";
 import { BookingDecisionsService } from "./booking-decisions.service";
-import { bookingDeposit, bookingLength } from "./booking-rules";
+import {
+  bookingDeposit,
+  bookingLength,
+  freeCancelHours,
+} from "./booking-rules";
 import { generateHandoverToken, generateOrderPin } from "../orders/order-codes";
 import { BookingBalanceService } from "./booking-balance.service";
 import { BookingPlacesService } from "./booking-places.service";
@@ -34,7 +41,11 @@ import {
   HOLD_MS,
   type BookingShopSummary,
 } from "./booking-view";
-import type { CreateBookingDto, PayBookingDto } from "./dto/booking.dto";
+import type {
+  ChangeBookingTimeDto,
+  CreateBookingDto,
+  PayBookingDto,
+} from "./dto/booking.dto";
 import type { AnswerBookingTimeDto } from "./dto/shop-booking.dto";
 
 const MINUTE_MS = 60_000;
@@ -60,6 +71,9 @@ export class BookingsService {
     private readonly decisions: BookingDecisionsService,
     private readonly places: BookingPlacesService,
     private readonly balance: BookingBalanceService,
+    private readonly changes: BookingChangesService,
+    @InjectModel(Refund.name)
+    private readonly refundModel: Model<RefundDocument>,
   ) {}
 
   /** Holds the time while the customer pays, or sends it if there's no deposit. */
@@ -125,12 +139,36 @@ export class BookingsService {
     );
     const refreshed = (await this.refresh(found)) ?? found;
     const booking = await this.balance.settlePending(refreshed);
-    const shop = await this.shops
-      .load(String(booking.merchantId))
-      .catch((): null => null);
+    return this.view(booking);
+  }
+
+  /** Cancels a confirmed booking; inside the window the shop keeps the deposit. */
+  async cancel(customerId: string, bookingId: string) {
+    const booking = await this.own(customerId, bookingId);
+    return this.view(await this.changes.customerCancel(booking));
+  }
+
+  /** Moves a confirmed booking, or asks the shop when it's too close. */
+  async changeTime(
+    customerId: string,
+    bookingId: string,
+    dto: ChangeBookingTimeDto,
+  ) {
+    const booking = await this.own(customerId, bookingId);
+    return this.view(
+      await this.changes.customerChangeTime(booking, new Date(dto.startsAt)),
+    );
+  }
+
+  private async view(booking: BookingDocument) {
+    const [shop, refundStatus] = await Promise.all([
+      this.shops.load(String(booking.merchantId)).catch((): null => null),
+      depositRefundStatus(this.refundModel, booking),
+    ]);
     return bookingView(
       booking,
       shop ? await this.summary(shop) : bare(booking),
+      refundStatus,
     );
   }
 
@@ -480,6 +518,7 @@ export class BookingsService {
       slug: shop.merchant.merchantSlug,
       imageUrl: shop.merchant.businessImageUrl,
       paystackChannels: shopChannels(shop),
+      freeCancelHours: freeCancelHours(shop.setup),
       ...(await this.places.forShop(id, shop.merchant.mainAddress)),
     };
   }

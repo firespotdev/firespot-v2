@@ -77,7 +77,11 @@ export function shopStatusCopy(
         body: `You suggested ${dayAt(booking.startsAt, now)} instead of ${booking.requestedStartsAt ? dayAt(booking.requestedStartsAt, now) : 'the time asked for'}. ${who} has until ${deadlineLabel(booking.answerBy, now)} to answer. If ${who} turns it down or doesn’t answer, the deposit goes back.`,
       }
     case 'confirmed':
-      return confirmedCopy(booking, who, now)
+      return booking.timeChange
+        ? timeChangeCopy(booking, who, now)
+        : confirmedCopy(booking, who, now)
+    case 'cancelled':
+      return cancelledCopy(booking, who)
     case 'in_progress':
       return inProgressCopy(booking, who)
     case 'done':
@@ -86,8 +90,10 @@ export function shopStatusCopy(
         body: `Finished at ${formatSlotTime(booking.doneAt ?? booking.endsAt)}.${booking.balancePaid > 0 ? ` ${who} paid the ${money(booking.balancePaid)} balance.` : ''} Saved to your Sales and their receipts. We’ll ask them for a review tomorrow.`,
       }
     case 'no_show':
-      // No Figma frame after the shop marks a no-show yet.
-      return { chip: 'No-show', body: '' }
+      // No Figma frame after the shop marks a no-show, unless it refunds.
+      return booking.depositRefund
+        ? refundedCopy(booking, who)
+        : { chip: 'No-show', body: '' }
     case 'declined':
       return booking.closedBy === 'customer'
         ? {
@@ -111,6 +117,52 @@ export function shopStatusCopy(
     default:
       return { chip: booking.status, body: '' }
   }
+}
+
+/** Booking details / Reschedule request: the customer asked inside the window. */
+function timeChangeCopy(
+  booking: ShopBooking,
+  who: string,
+  now: Date,
+): { chip: string; body: string } {
+  const asked = booking.timeChange?.startsAt ?? booking.startsAt
+  const what = booking.services.length === 2 ? 'both services' : booking.services.length > 2 ? 'all services' : 'the booking'
+  const hours = booking.merchant.freeCancelHours
+  const close = hours ? `It is less than ${hours} hours before, so you decide.` : 'You decide.'
+  const deposit = booking.depositPaidAt && booking.deposit > 0 ? ' Their deposit moves with the booking.' : ''
+  return {
+    chip: 'Reschedule requested',
+    body: `${who} asked to move ${what} to ${dayAt(asked, now)}. ${close}${deposit}`,
+  }
+}
+
+/** You refunded the deposit: it goes back the way they paid. */
+function refundedCopy(booking: ShopBooking, who: string): { chip: string; body: string } {
+  const refund = booking.depositRefund
+  const amount = refund?.amount ?? booking.deposit
+  const what =
+    amount < booking.deposit
+      ? `${money(amount)} of ${who}’s ${money(booking.deposit)} deposit`
+      : `${who}’s ${money(amount)} deposit`
+  return {
+    chip: 'Refunded',
+    body: `You refunded ${what} at ${formatSlotTime(refund?.requestedAt ?? booking.startsAt)}. It goes back the way they paid and comes out of your next payout.`,
+  }
+}
+
+/** Booking details / Cancelled late, or Refunded after it. */
+function cancelledCopy(booking: ShopBooking, who: string): { chip: string; body: string } {
+  if (booking.depositRefund?.by === 'shop') return refundedCopy(booking, who)
+  if (booking.closedBy === 'customer' && booking.depositKept) {
+    const hours = booking.merchant.freeCancelHours
+    const late = hours ? `, less than ${hours} hours before` : ''
+    return {
+      chip: 'Cancelled',
+      body: `${who} cancelled at ${formatSlotTime(booking.closedAt ?? booking.startsAt)}${late}. You keep their ${money(booking.deposit)} deposit under your policy. Your ${formatSlotTime(booking.startsAt)} — ${formatSlotTime(booking.endsAt)} slot is open again.`,
+    }
+  }
+  // No Figma frame for a free cancel or the shop's own cancel yet.
+  return { chip: 'Cancelled', body: '' }
 }
 
 /** Confirmed: the day ahead, or how late the customer is. */
@@ -165,8 +217,8 @@ function inProgressCopy(booking: ShopBooking, who: string): { chip: string; body
 const what = (booking: ShopBooking) => serviceCount(booking.services.length)
 
 /** Where the refunded deposit is, as the refund card says it. */
-export function refundLine(booking: Pick<ShopBooking, 'refund'>): string {
-  switch (booking.refund?.status) {
+export function refundLine(status: 'pending' | 'processed' | 'failed'): string {
+  switch (status) {
     case 'processed':
       return 'Sent to their bank'
     case 'failed':

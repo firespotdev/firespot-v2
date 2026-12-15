@@ -1,4 +1,4 @@
-import { attendeeChoices } from "./booking-attendees";
+import { staffForBooking, attendeeChoices } from "./booking-attendees";
 
 const tz = "Africa/Lagos";
 // 10:00 AM in Lagos.
@@ -52,5 +52,38 @@ describe("attendeeChoices", () => {
       tz,
     );
     expect(ada.line).toBe("Free now until 12:00 PM");
+  });
+});
+
+describe("staffForBooking", () => {
+  const startsAt = new Date("2026-11-19T09:00:00Z"); // 10:00 AM Lagos
+  const booking = {
+    startsAt,
+    endsAt: new Date("2026-11-19T13:00:00Z"),
+    blockEndsAt: new Date("2026-11-19T13:30:00Z"),
+  };
+
+  it("says who is free for the whole booking and who is busy until when", () => {
+    const choices = staffForBooking(
+      [
+        { key: "ada", name: "Ada" },
+        { key: "kemi", name: "Kemi" },
+      ],
+      [
+        {
+          staffKey: "kemi",
+          startsAt: new Date("2026-11-19T08:00:00Z"),
+          blockEndsAt: new Date("2026-11-19T10:00:00Z"),
+        },
+      ],
+      booking,
+      "Africa/Lagos",
+    );
+
+    expect(choices).toEqual([
+      { key: "ada", name: "Ada", line: "Free 10:00 AM — 2:00 PM" },
+      { key: "kemi", name: "Kemi", line: "Busy until 11:00 AM" },
+      { key: "anyone", name: "Anyone free", line: "First available" },
+    ]);
   });
 });

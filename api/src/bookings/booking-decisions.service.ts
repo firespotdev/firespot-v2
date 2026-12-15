@@ -102,9 +102,14 @@ export class BookingDecisionsService {
     return declined;
   }
 
-  /** Moves the request to another free time; the customer then answers. */
+  /**
+   * Moves a request, or a confirmed booking, to another free time; the
+   * customer then answers.
+   */
   async suggest(booking: BookingDocument, startsAt: Date, now = new Date()) {
-    if (booking.status !== "requested") throw new ConflictException(ANSWERED);
+    if (booking.status !== "requested" && booking.status !== "confirmed") {
+      throw new ConflictException(ANSWERED);
+    }
     if (startsAt.getTime() === booking.startsAt.getTime()) {
       throw new ConflictException("Pick a different time");
     }
@@ -112,7 +117,7 @@ export class BookingDecisionsService {
     const times = await this.freeTimes(shop, booking, startsAt);
     const suggested = await this.move(
       booking,
-      { status: "requested" },
+      { status: booking.status },
       {
         $set: {
           status: "suggested",
@@ -121,7 +126,7 @@ export class BookingDecisionsService {
           suggestedAt: now,
           answerBy: answerByFor(now, startsAt),
         },
-        $unset: { respondBy: 1 },
+        $unset: { respondBy: 1, timeChange: 1 },
       },
     );
     const name = shop.merchant.businessName ?? "The shop";
@@ -157,7 +162,8 @@ export class BookingDecisionsService {
           : {};
       const confirmed = await this.move(booking, expected, {
         $set: { status: "confirmed", confirmedAt: now, ...moved },
-        $unset: { answerBy: 1 },
+        // A new time starts the reminders again.
+        $unset: { answerBy: 1, remindedDayAt: 1, remindedSoonAt: 1 },
       });
       await this.money.keep(confirmed);
       const shop = await this.shopName(confirmed);
@@ -184,7 +190,7 @@ export class BookingDecisionsService {
   }
 
   /** The new start, end and blocked-until times, once the calendar is free. */
-  private async freeTimes(
+  async freeTimes(
     shop: Awaited<ReturnType<BookingShopService["load"]>>,
     booking: BookingDocument,
     startsAt: Date,

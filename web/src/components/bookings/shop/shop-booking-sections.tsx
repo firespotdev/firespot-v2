@@ -32,6 +32,8 @@ import {
   type ShopBooking,
 } from '@/services/bookings'
 import {
+  depositBack,
+  depositKept,
   depositLabel,
   isClosed,
   money,
@@ -90,9 +92,9 @@ export function ShopBookingCalendarSection({ booking }: { booking: ShopBooking }
 
 /** The deposit going back, once a request closes. */
 export function ShopBookingRefundSection({ booking }: { booking: ShopBooking }) {
-  if (!isClosed(booking) || !booking.depositPaidAt || booking.deposit <= 0) {
-    return null
-  }
+  const back = depositBack(booking)
+  if (!back) return <ShopBookingKeptSection booking={booking} />
+  const byShop = booking.depositRefund?.by === 'shop'
   return (
     <OrderSection title="Refund">
       <div className="flex items-center gap-2 p-3">
@@ -101,12 +103,64 @@ export function ShopBookingRefundSection({ booking }: { booking: ShopBooking }) 
         </BlueIcon>
         <div className="min-w-0 flex-1">
           <p className="text-[14px] leading-5 font-bold text-black">
-            {money(booking.deposit)} refunded
+            {money(back.amount)} refunded
           </p>
           <p className="text-[12px] leading-4 font-medium text-black/50">
-            {refundLine(booking)}
+            {refundLine(back.status)}
+            {byShop && back.at ? ` · ${formatSlotTime(back.at)}` : ''}
           </p>
         </div>
+      </div>
+    </OrderSection>
+  )
+}
+
+/** Booking details / Cancelled late: the deposit the shop keeps, and why. */
+function ShopBookingKeptSection({ booking }: { booking: ShopBooking }) {
+  if (booking.status !== 'cancelled' || !depositKept(booking)) return null
+  if (!booking.depositPaidAt || booking.deposit <= 0) return null
+  const hours = booking.merchant.freeCancelHours
+  return (
+    <OrderSection title="Deposit">
+      <div className="flex items-center gap-2 p-3">
+        <BlueIcon>
+          <MoneyIcon weight="fill" />
+        </BlueIcon>
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] leading-5 font-bold text-black">
+            Kept · {money(booking.deposit)}
+          </p>
+          <p className="text-[12px] leading-4 font-medium text-black/50">
+            {hours ? `Cancelled inside your ${hours}-hour window` : 'Cancelled late'}
+          </p>
+        </div>
+        <Link href="/settings/policies" className={PILL_CLASS}>
+          POLICY
+        </Link>
+      </div>
+    </OrderSection>
+  )
+}
+
+/** Booking details / Reschedule request: the time the customer asked for. */
+export function ShopBookingTimeChangeSection({ booking }: { booking: ShopBooking }) {
+  const asked = booking.timeChange
+  if (booking.status !== 'confirmed' || !asked) return null
+  return (
+    <OrderSection title="Requested time">
+      <div className="flex items-center gap-2 p-3">
+        <BlueIcon>
+          <CalendarBlankIcon weight="fill" />
+        </BlueIcon>
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] leading-5 font-bold text-black">
+            {shortDay(asked.startsAt)} · {formatSlotTime(asked.startsAt)} — {formatSlotTime(asked.endsAt)}
+          </p>
+          <p className="text-[12px] leading-4 font-medium text-black/50">Free on your calendar</p>
+        </div>
+        <Link href="/bookings?tab=upcoming" className={PILL_CLASS}>
+          VIEW
+        </Link>
       </div>
     </OrderSection>
   )
@@ -220,9 +274,10 @@ function paidLine(
     }
   }
   if (!depositPaid) return null
+  const back = depositBack(booking)
   return {
-    label: `${isClosed(booking) ? 'Refunded' : 'Deposit'} · ${paidBy(booking.paymentChannel)}`,
-    amount: booking.deposit,
+    label: `${back ? 'Refunded' : 'Deposit'} · ${paidBy(booking.paymentChannel)}`,
+    amount: back?.amount ?? booking.deposit,
   }
 }
 

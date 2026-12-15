@@ -61,3 +61,40 @@ export function attendeeChoices(
     { key: OWNER_KEY, name: "Me", line: "I’ll attend this one" },
   ];
 }
+
+/** The key for "Anyone free": nobody named, whoever is free on the day. */
+export const ANYONE_KEY = "anyone";
+
+/**
+ * "Who's doing this?": each person with whether they're free for the
+ * booking's whole time ("Free 10:00 AM — 2:00 PM") or when they're busy
+ * until ("Busy until 11:00 AM"), then anyone free.
+ */
+export function staffForBooking(
+  staff: StaffPerson[],
+  busy: StaffBusy[],
+  booking: { startsAt: Date; endsAt: Date; blockEndsAt?: Date },
+  timeZone: string,
+): AttendeeChoice[] {
+  const until = booking.blockEndsAt ?? booking.endsAt;
+  return [
+    ...staff.map((person) => {
+      const clash = busy
+        .filter(
+          (block) =>
+            block.staffKey === person.key &&
+            block.startsAt < until &&
+            block.blockEndsAt > booking.startsAt,
+        )
+        .sort((a, b) => b.blockEndsAt.getTime() - a.blockEndsAt.getTime())[0];
+      return {
+        key: person.key,
+        name: person.name,
+        line: clash
+          ? `Busy until ${timeIn(clash.blockEndsAt, timeZone)}`
+          : `Free ${timeIn(booking.startsAt, timeZone)} — ${timeIn(booking.endsAt, timeZone)}`,
+      };
+    }),
+    { key: ANYONE_KEY, name: "Anyone free", line: "First available" },
+  ];
+}

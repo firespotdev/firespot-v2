@@ -13,6 +13,7 @@ import type { OrderRefund } from "./order.schema";
  * in_progress: the customer checked in; the balance is still to be paid.
  * done: finished and the balance is paid.
  * no_show: the customer didn't come; the shop keeps the deposit.
+ * cancelled: called off after it was confirmed, by the shop or the customer.
  */
 export const BOOKING_STATES = [
   "held",
@@ -25,6 +26,7 @@ export const BOOKING_STATES = [
   "in_progress",
   "done",
   "no_show",
+  "cancelled",
 ] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
@@ -126,6 +128,50 @@ export const DECLINE_REASONS = [
   "other",
 ] as const;
 export type DeclineReason = (typeof DECLINE_REASONS)[number];
+
+/** Why a shop calls off a confirmed booking. */
+export const SHOP_CANCEL_REASONS = [
+  "not_available",
+  "fully_booked",
+  "service_dropped",
+  "customer_asked",
+  "other",
+] as const;
+export type ShopCancelReason = (typeof SHOP_CANCEL_REASONS)[number];
+
+/** A deposit given back through its sale, once the deposit was a sale. */
+@Schema({ _id: false })
+export class DepositRefund {
+  @Prop({ required: true, min: 0 })
+  amount: number;
+
+  @Prop({ type: Types.ObjectId, ref: "Refund" })
+  refundId?: Types.ObjectId;
+
+  @Prop({ type: String, enum: ["shop", "policy"], required: true })
+  by: "shop" | "policy";
+
+  @Prop({ required: true })
+  requestedAt: Date;
+}
+const DepositRefundSchema = SchemaFactory.createForClass(DepositRefund);
+
+/** A new time the customer asked for inside the free-cancellation window. */
+@Schema({ _id: false })
+export class TimeChangeRequest {
+  @Prop({ required: true })
+  startsAt: Date;
+
+  @Prop({ required: true })
+  endsAt: Date;
+
+  @Prop({ required: true })
+  blockEndsAt: Date;
+
+  @Prop({ required: true })
+  requestedAt: Date;
+}
+const TimeChangeRequestSchema = SchemaFactory.createForClass(TimeChangeRequest);
 
 /** Money sent back through Paystack, in naira. */
 export type BookingRefund = OrderRefund;
@@ -323,6 +369,19 @@ export class Booking {
 
   @Prop()
   noShowAt?: Date;
+
+  @Prop({ type: String, enum: SHOP_CANCEL_REASONS })
+  cancelReason?: ShopCancelReason;
+
+  /** The customer cancelled too late, so the shop keeps the deposit. */
+  @Prop()
+  depositKept?: boolean;
+
+  @Prop({ type: DepositRefundSchema })
+  depositRefund?: DepositRefund;
+
+  @Prop({ type: TimeChangeRequestSchema })
+  timeChange?: TimeChangeRequest;
 
   /** Reminders sent: the day before (24 hours) and soon (2 hours). */
   @Prop()

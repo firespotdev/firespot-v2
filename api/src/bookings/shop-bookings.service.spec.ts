@@ -4,6 +4,7 @@ import { shopPlace } from "./booking-view";
 import { ShopBookingsService } from "./shop-bookings.service";
 
 const merchantId = new Types.ObjectId();
+const recordId = new Types.ObjectId();
 const bookingId = new Types.ObjectId();
 const now = new Date("2026-11-16T10:00:00Z");
 
@@ -67,6 +68,22 @@ function setup(
     request: moved("in_progress"),
     recordCash: moved("done"),
   };
+  const changes = {
+    shopCancel: moved("cancelled"),
+    refundKept: moved("cancelled"),
+    answerTimeChange: moved("confirmed"),
+    reassign: moved("confirmed"),
+  };
+  const refundModel = {
+    findById: () => ({
+      select: () => ({ lean: () => exec({ status: "processed" }) }),
+    }),
+  };
+  const customerModel = {
+    findOne: () => ({
+      select: () => ({ lean: () => exec({ _id: recordId }) }),
+    }),
+  };
   const service = new ShopBookingsService(
     bookingModel as any,
     userModel as any,
@@ -76,6 +93,9 @@ function setup(
     day as any,
     balance as any,
     notifier as any,
+    changes as any,
+    refundModel as any,
+    customerModel as any,
   );
   return {
     service,
@@ -86,6 +106,7 @@ function setup(
     day,
     balance,
     notifier,
+    changes,
   };
 }
 
@@ -110,7 +131,7 @@ describe("ShopBookingsService.list", () => {
         ],
       },
     ],
-    ["cancelled", { status: { $in: ["declined", "unanswered"] } }],
+    ["cancelled", { status: { $in: ["declined", "unanswered", "cancelled"] } }],
   ] as const)("shows %s for this shop only", async (tab, filter) => {
     const { service, finds } = setup();
     const result = await service.list(String(merchantId), tab, now);
@@ -358,5 +379,77 @@ describe("ShopBookingsService on the day", () => {
     expect(balance.request).toHaveBeenCalledWith(bookingId, 30_000);
     expect(balance.recordCash).toHaveBeenCalledWith(bookingId);
     expect(done.status).toBe("done");
+  });
+});
+
+describe("ShopBookingsService changes to a confirmed booking", () => {
+  const confirmed = {
+    _id: bookingId,
+    merchantId,
+    sequence: 1,
+    status: "confirmed",
+    startsAt: new Date("2026-11-19T09:00:00Z"),
+    endsAt: new Date("2026-11-19T13:00:00Z"),
+    deposit: 10_000,
+    total: 40_000,
+    services: [{ name: "Knotless braids", productId: new Types.ObjectId() }],
+    customerPhone: "+2348000000101",
+  };
+
+  it("cancels with the shop's reason", async () => {
+    const { service, changes } = setup(confirmed);
+
+    await service.cancel(String(merchantId), String(bookingId), {
+      reason: "not_available",
+    });
+
+    expect(changes.shopCancel).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: bookingId }),
+      "not_available",
+    );
+  });
+
+  it("gives the booking to anyone free, or to the owner as Me", async () => {
+    const { service, changes } = setup(confirmed);
+
+    await service.reassign(String(merchantId), String(bookingId), {
+      attendeeKey: "anyone",
+    });
+    await service.reassign(String(merchantId), String(bookingId), {
+      attendeeKey: "me",
+    });
+
+    expect(changes.reassign).toHaveBeenNthCalledWith(
+      1,
+      expect.anything(),
+      null,
+    );
+    expect(changes.reassign).toHaveBeenNthCalledWith(2, expect.anything(), {
+      key: "me",
+      name: "Aliyah",
+    });
+  });
+
+  it("shows a deposit refund with its status from the sale refund", async () => {
+    const refunded = {
+      ...confirmed,
+      status: "cancelled",
+      depositKept: true,
+      depositRefund: {
+        amount: 10_000,
+        by: "shop",
+        refundId: new Types.ObjectId(),
+        requestedAt: new Date(),
+      },
+    };
+    const { service } = setup(refunded);
+
+    const view = await service.get(String(merchantId), String(bookingId));
+
+    expect(view.depositRefund).toMatchObject({
+      amount: 10_000,
+      status: "processed",
+    });
+    expect(view.customer.recordId).toBe(String(recordId));
   });
 });

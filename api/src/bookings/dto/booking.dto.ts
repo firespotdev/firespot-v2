@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import {
   ArrayMaxSize,
+  IsISO8601,
   ArrayMinSize,
   IsArray,
   IsDateString,
@@ -76,4 +77,10 @@ export class PayBookingDto {
   @IsOptional()
   @IsIn(PAYSTACK_COLLECTION_CHANNELS)
   channel?: PaystackCollectionChannel;
+}
+
+export class ChangeBookingTimeDto {
+  @ApiProperty({ description: "The new start time, ISO 8601" })
+  @IsISO8601({ strict: true })
+  startsAt: string;
 }

@@ -10,13 +10,23 @@ import {
   BookingDocument,
   TAKEN_STATES,
 } from "../schemas/booking.schema";
+import {
+  MerchantCustomer,
+  MerchantCustomerDocument,
+} from "../schemas/merchant-customer.schema";
+import { Refund, RefundDocument } from "../schemas/refund.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { BookingDecisionsService } from "./booking-decisions.service";
 import {
+  ANYONE_KEY,
   attendeeChoices,
   OWNER_KEY,
+  staffForBooking,
   type StaffBusy,
 } from "./booking-attendees";
+import { BookingChangesService } from "./booking-changes.service";
+import { depositRefundStatus } from "./booking-refund-status";
+import { freeCancelHours } from "./booking-rules";
 import { BookingBalanceService } from "./booking-balance.service";
 import { BookingDayService } from "./booking-day.service";
 import { BookingNotifier } from "./booking-notifier";
@@ -24,6 +34,10 @@ import { BookingPlacesService } from "./booking-places.service";
 import { BookingShopService } from "./booking-shop.service";
 import { shopBookingView, type BookingShopSummary } from "./booking-view";
 import type {
+  AnswerTimeChangeDto,
+  CancelBookingDto,
+  ReassignBookingDto,
+  RefundDepositDto,
   CheckInBookingDto,
   CollectBalanceDto,
   DeclineBookingDto,
@@ -71,7 +85,7 @@ function tabQuery(
       };
     case "cancelled":
       return {
-        filter: { status: { $in: ["declined", "unanswered"] } },
+        filter: { status: { $in: ["declined", "unanswered", "cancelled"] } },
         sort: { closedAt: -1 },
       };
   }
@@ -97,6 +111,11 @@ export class ShopBookingsService {
     private readonly day: BookingDayService,
     private readonly balance: BookingBalanceService,
     private readonly notifier: BookingNotifier,
+    private readonly changes: BookingChangesService,
+    @InjectModel(Refund.name)
+    private readonly refundModel: Model<RefundDocument>,
+    @InjectModel(MerchantCustomer.name)
+    private readonly customerModel: Model<MerchantCustomerDocument>,
   ) {}
 
   async list(merchantId: string, tab: ShopBookingTab, now = new Date()) {
@@ -128,16 +147,46 @@ export class ShopBookingsService {
 
   async get(merchantId: string, id: string) {
     const booking = await this.load(merchantId, id);
-    const [shop, bookings, clashes, attendees] = await Promise.all([
+    const [
+      shop,
+      bookings,
+      clashes,
+      attendees,
+      assignees,
+      refundStatus,
+      record,
+    ] = await Promise.all([
       this.summary(merchantId),
       this.pastBookings(booking),
       this.clashes(booking),
       this.attendees(merchantId, booking),
+      this.assignees(merchantId, booking),
+      depositRefundStatus(this.refundModel, booking),
+      this.customerModel
+        .findOne({
+          merchantId: booking.merchantId,
+          userId: booking.customerUserId,
+        })
+        .select("_id")
+        .lean<{ _id: Types.ObjectId }>()
+        .exec(),
     ]);
+    const view = shopBookingView(booking, shop, {
+      bookings,
+      clashes,
+      refundStatus,
+    });
     return {
-      ...shopBookingView(booking, shop, { bookings, clashes }),
+      ...view,
+      /** The shop's record of this customer, for View customer. */
+      customer: {
+        ...view.customer,
+        recordId: record ? String(record._id) : null,
+      },
       /** Who can attend, offered at check-in when nobody is assigned. */
       attendees,
+      /** "Who's doing this?": people free for the booking's time. */
+      assignees,
     };
   }
 
@@ -222,6 +271,28 @@ export class ShopBookingsService {
     return attendeeChoices(shop.staff, busy, now, shop.timeZone);
   }
 
+  /** People who take bookings, and whether they're free for this one. */
+  private async assignees(merchantId: string, booking: BookingDocument) {
+    if (!["requested", "confirmed", "suggested"].includes(booking.status)) {
+      return null;
+    }
+    const shop = await this.shops.load(merchantId).catch((): null => null);
+    if (!shop?.staff.length) return null;
+    const busy = await this.bookingModel
+      .find({
+        merchantId: booking.merchantId,
+        _id: { $ne: booking._id },
+        status: { $in: TAKEN_STATES },
+        staffKey: { $in: shop.staff.map((person) => person.key) },
+        startsAt: { $lt: booking.blockEndsAt ?? booking.endsAt },
+        blockEndsAt: { $gt: booking.startsAt },
+      })
+      .select("staffKey startsAt blockEndsAt")
+      .lean<StaffBusy[]>()
+      .exec();
+    return staffForBooking(shop.staff, busy, booking, shop.timeZone);
+  }
+
   /** Other confirmed bookings this customer made with the shop. */
   private pastBookings(booking: BookingDocument): Promise<number> {
     return this.bookingModel
@@ -273,6 +344,43 @@ export class ShopBookingsService {
     return shopBookingView(suggested, await this.summary(merchantId));
   }
 
+  /** The shop calls off a confirmed booking; the deposit goes back. */
+  async cancel(merchantId: string, id: string, dto: CancelBookingDto) {
+    const booking = await this.load(merchantId, id);
+    await this.changes.shopCancel(booking, dto.reason);
+    return this.get(merchantId, id);
+  }
+
+  /** Gives back all or part of a deposit kept after a late cancel or no-show. */
+  async refundDeposit(merchantId: string, id: string, dto: RefundDepositDto) {
+    const booking = await this.load(merchantId, id);
+    await this.changes.refundKept(booking, dto.amount);
+    return this.get(merchantId, id);
+  }
+
+  /** Takes or turns down the new time the customer asked for. */
+  async answerTimeChange(
+    merchantId: string,
+    id: string,
+    dto: AnswerTimeChangeDto,
+  ) {
+    const booking = await this.load(merchantId, id);
+    await this.changes.answerTimeChange(booking, dto.accept);
+    return this.get(merchantId, id);
+  }
+
+  /** Changes who attends: someone free then, the owner, or anyone free. */
+  async reassign(merchantId: string, id: string, dto: ReassignBookingDto) {
+    const booking = await this.load(merchantId, id);
+    const person =
+      dto.attendeeKey === ANYONE_KEY
+        ? null
+        : ((await this.attendee(merchantId, dto.attendeeKey)) ?? null);
+    const moved = await this.changes.reassign(booking, person);
+    await this.notifier.bookingChanged(moved);
+    return this.get(merchantId, id);
+  }
+
   /** Free start times for a new time, leaving this booking's own time out. */
   async slots(merchantId: string, id: string, date: string) {
     const booking = await this.load(merchantId, id);
@@ -297,12 +405,20 @@ export class ShopBookingsService {
   private async summary(merchantId: string): Promise<BookingShopSummary> {
     const merchant = await this.userModel
       .findById(merchantId)
-      .select("businessName merchantSlug businessImageUrl mainAddress")
+      .select(
+        "businessName merchantSlug businessImageUrl mainAddress activeHoursSetup.appointmentAndReservation",
+      )
       .lean<{
         businessName?: string;
         merchantSlug?: string;
         businessImageUrl?: string;
         mainAddress?: { address?: string; city?: string; state?: string };
+        activeHoursSetup?: {
+          appointmentAndReservation?: {
+            freeCancellations?: boolean;
+            freeCancellationHours?: number;
+          };
+        };
       }>()
       .exec();
     return {
@@ -310,6 +426,9 @@ export class ShopBookingsService {
       name: merchant?.businessName,
       slug: merchant?.merchantSlug,
       imageUrl: merchant?.businessImageUrl,
+      freeCancelHours: freeCancelHours(
+        merchant?.activeHoursSetup?.appointmentAndReservation,
+      ),
       ...(await this.places.forShop(merchantId, merchant?.mainAddress)),
     };
   }

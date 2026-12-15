@@ -88,12 +88,17 @@ export function SuggestTimeDrawer({ booking, closeDrawer }: Props) {
         >
           {suggest.isPending ? <Spinner /> : 'Suggest new time'}
         </Button>
-        {booking.status === 'requested' && (
+        {(booking.status === 'requested' || booking.status === 'confirmed') && (
           <Button
             type="button"
             variant="ghost"
             disabled={suggest.isPending}
-            onClick={() => swapDrawer({ type: 'booking-decline', props: { booking } })}
+            onClick={() =>
+              swapDrawer({
+                type: booking.status === 'requested' ? 'booking-decline' : 'booking-cancel',
+                props: { booking },
+              })
+            }
             className="h-12 w-full rounded-full bg-[#F9DEDC] text-[16px] font-bold text-[#E5383B] hover:bg-[#F9DEDC]/80 hover:text-[#E5383B]"
           >
             Cancel booking

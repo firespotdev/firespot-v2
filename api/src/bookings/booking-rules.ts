@@ -203,3 +203,25 @@ export function bookingDeposit(
 export function staffKey(phoneNumber: string): string {
   return createHash("sha256").update(phoneNumber).digest("hex").slice(0, 12);
 }
+
+const HOUR_MS = 3_600_000;
+
+/** Hours before the start a customer may cancel free; null when never free. */
+export function freeCancelHours(
+  setup?: {
+    freeCancellations?: boolean;
+    freeCancellationHours?: number;
+  } | null,
+): number | null {
+  if (!setup?.freeCancellations) return null;
+  return setup.freeCancellationHours ?? 24;
+}
+
+/** Inside the window: too late to cancel free or move without asking. */
+export function insideWindow(
+  startsAt: Date,
+  now: Date,
+  hours: number | null,
+): boolean {
+  return hours === null || startsAt.getTime() - now.getTime() < hours * HOUR_MS;
+}

@@ -1,6 +1,13 @@
+import {
+  MerchantCustomer,
+  MerchantCustomerSchema,
+} from "../schemas/merchant-customer.schema";
+import { Refund, RefundSchema } from "../schemas/refund.schema";
+import { BookingChangesService } from "./booking-changes.service";
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
 import { EventsModule } from "../events/events.module";
+import { PaymentCasesModule } from "../payment-cases/payment-cases.module";
 import { SalesModule } from "../sales/sales.module";
 import { FirebaseModule } from "../services/firebase/firebase.module";
 import { SmsModule } from "../services/sms/sms.module";
@@ -45,11 +52,14 @@ import { ShopBookingsService } from "./shop-bookings.service";
       { name: ProductCategory.name, schema: ProductCategorySchema },
       { name: User.name, schema: UserSchema },
       { name: Spot.name, schema: SpotSchema },
+      { name: Refund.name, schema: RefundSchema },
+      { name: MerchantCustomer.name, schema: MerchantCustomerSchema },
     ]),
     EventsModule,
     FirebaseModule,
     SmsModule,
     SalesModule,
+    PaymentCasesModule,
     UsersModule,
   ],
   controllers: [
@@ -70,6 +80,7 @@ import { ShopBookingsService } from "./shop-bookings.service";
     BookingPlacesService,
     BookingDayService,
     BookingBalanceService,
+    BookingChangesService,
     BookingRemindersService,
   ],
   exports: [BookingPaymentService, BookingTimersService, BookingBalanceService],

@@ -22,6 +22,7 @@ const STATUS: Partial<
   confirmed: { label: 'Confirmed', className: GREEN },
   declined: { label: 'Declined', className: GREY },
   unanswered: { label: 'Expired', className: GREY },
+  cancelled: { label: 'Cancelled', className: GREY },
 }
 
 /** One of the customer's bookings, opening its details. */

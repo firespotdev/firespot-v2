@@ -89,7 +89,12 @@ export interface BookingShopSummary {
   area?: string;
   /** Street, area and state, for the map link. */
   address?: string;
+  /** Hours before the start a customer can cancel free; null when never. */
+  freeCancelHours?: number | null;
 }
+
+/** Where a deposit refund through its sale stands. */
+export type DepositRefundStatus = "pending" | "processed" | "failed";
 
 export interface MainAddress {
   address?: string;
@@ -174,6 +179,7 @@ function customerCheckIn(
 export function bookingView(
   booking: BookingDocument,
   shop: BookingShopSummary,
+  refundStatus: DepositRefundStatus = "pending",
 ) {
   return {
     id: String(booking._id),
@@ -234,6 +240,23 @@ export function bookingView(
       method: payment.method,
       paidAt: payment.paidAt,
     })),
+    cancelReason: booking.cancelReason ?? null,
+    depositKept: booking.depositKept ?? false,
+    depositRefund: booking.depositRefund
+      ? {
+          amount: booking.depositRefund.amount,
+          by: booking.depositRefund.by,
+          status: refundStatus,
+          requestedAt: booking.depositRefund.requestedAt,
+        }
+      : null,
+    timeChange: booking.timeChange
+      ? {
+          startsAt: booking.timeChange.startsAt,
+          endsAt: booking.timeChange.endsAt,
+          requestedAt: booking.timeChange.requestedAt,
+        }
+      : null,
     createdAt: booking.createdAt,
   };
 }
@@ -242,18 +265,25 @@ export function bookingView(
 export function shopBookingView(
   booking: BookingDocument,
   shop: BookingShopSummary,
-  extra: { bookings?: number; clashes?: number | null } = {},
+  extra: {
+    bookings?: number;
+    clashes?: number | null;
+    refundStatus?: DepositRefundStatus;
+  } = {},
 ) {
-  const kept = [
-    "requested",
-    "confirmed",
-    "suggested",
-    "in_progress",
-    "done",
-    "no_show",
-  ].includes(bookingState(booking));
+  const kept =
+    [
+      "requested",
+      "confirmed",
+      "suggested",
+      "in_progress",
+      "done",
+      "no_show",
+    ].includes(bookingState(booking)) ||
+    (booking.status === "cancelled" && Boolean(booking.depositKept));
+  const refunded = booking.depositRefund?.amount ?? 0;
   return {
-    ...bookingView(booking, shop),
+    ...bookingView(booking, shop, extra.refundStatus),
     // The PIN is the customer's to give; the shop never sees it.
     checkIn: null,
     customer: {
@@ -270,7 +300,10 @@ export function shopBookingView(
         : { clashes: extra.clashes },
     payout:
       (kept && booking.depositPaidAt
-        ? splitBreakdown(booking.deposit, booking.paystackFee).net
+        ? Math.max(
+            0,
+            splitBreakdown(booking.deposit, booking.paystackFee).net - refunded,
+          )
         : 0) +
       (booking.balancePayments ?? []).reduce(
         (sum, payment) => sum + (payment.net ?? payment.amount),

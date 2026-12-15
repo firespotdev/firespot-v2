@@ -76,9 +76,17 @@ export function BookingFooter({ booking }: { booking: Booking }) {
   }
 
   if (booking.status === 'confirmed' && booking.merchant.address) {
+    // Booking details / Confirmed: [Change time] [Get directions].
     return (
       <div className={BAR}>
-        {messageButton}
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => openDrawer({ type: 'booking-change-time', props: { booking } })}
+          className={cn(GREY, 'hover:text-black')}
+        >
+          Change time
+        </Button>
         <a
           href={mapLink(booking.merchant.address)}
           target="_blank"

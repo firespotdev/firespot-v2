@@ -5,6 +5,8 @@ import { BookingRefunder } from "./booking-refunder";
 const bookingId = new Types.ObjectId();
 const merchantId = new Types.ObjectId();
 const paidAt = new Date("2026-11-16T09:29:00Z");
+const refundId = new Types.ObjectId();
+const saleId = new Types.ObjectId();
 
 const exec = <T>(value: T) => ({ exec: () => Promise.resolve(value) });
 
@@ -28,6 +30,7 @@ function moneySetup(opts: { held?: boolean; saleFails?: boolean } = {}) {
     updateOne: jest.fn(() => Promise.resolve()),
     findOneAndUpdate: jest.fn(() => exec(opts.held === false ? null : {})),
     find: jest.fn(() => ({ limit: () => exec([]) })),
+    findById: jest.fn(() => exec({ depositRefund: undefined })),
   };
   const sales = {
     recordBookingSale: jest.fn(() =>
@@ -38,13 +41,17 @@ function moneySetup(opts: { held?: boolean; saleFails?: boolean } = {}) {
     releaseOrderCollection: jest.fn(() => Promise.resolve()),
   };
   const refunder = { full: jest.fn(() => Promise.resolve()) };
+  const refunds = {
+    requestRefund: jest.fn(() => Promise.resolve({ _id: refundId })),
+  };
   const service = new BookingMoneyService(
     bookingModel as any,
     sales as any,
     refunder as any,
+    refunds as any,
   );
   jest.spyOn((service as any).logger, "error").mockImplementation(() => {});
-  return { service, bookingModel, sales, refunder };
+  return { service, bookingModel, sales, refunder, refunds };
 }
 
 describe("BookingMoneyService.keep", () => {
@@ -167,5 +174,58 @@ describe("BookingRefunder.full", () => {
         },
       },
     );
+  });
+});
+
+describe("BookingMoneyService once the deposit is a sale", () => {
+  it("gives it back through the sale, from the shop's next payout", async () => {
+    const { service, refunds, refunder, bookingModel } = moneySetup();
+
+    await service.giveBack(paidBooking({ saleId }));
+
+    expect(refunder.full).not.toHaveBeenCalled();
+    expect(refunds.requestRefund).toHaveBeenCalledWith(String(merchantId), {
+      saleId: String(saleId),
+      amountKobo: 1_000_000,
+      idempotencyKey: `booking-deposit-${String(bookingId)}`,
+      customerNote: "Deposit refund for booking BK01",
+      merchantNote: undefined,
+    });
+    expect(bookingModel.updateOne).toHaveBeenCalledWith(
+      { _id: bookingId, depositRefund: { $exists: false } },
+      {
+        $set: {
+          depositRefund: expect.objectContaining({
+            amount: 10_000,
+            refundId,
+            by: "policy",
+          }),
+        },
+      },
+    );
+  });
+
+  it("refunds part of a kept deposit when the shop chooses", async () => {
+    const { service, refunds } = moneySetup();
+
+    await service.refundKept(paidBooking({ saleId }), 4_000);
+
+    expect(refunds.requestRefund).toHaveBeenCalledWith(
+      String(merchantId),
+      expect.objectContaining({ amountKobo: 400_000 }),
+    );
+  });
+
+  it("never gives a deposit back twice", async () => {
+    const { service, refunds } = moneySetup();
+
+    await service.giveBack(
+      paidBooking({
+        saleId,
+        depositRefund: { amount: 10_000, by: "policy", requestedAt: paidAt },
+      }),
+    );
+
+    expect(refunds.requestRefund).not.toHaveBeenCalled();
   });
 });

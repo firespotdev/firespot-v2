@@ -158,10 +158,23 @@ describe("BookingDecisionsService.suggest", () => {
   });
 
   it("only answers a request once", async () => {
-    const { service, booking } = setup({ booking: { status: "confirmed" } });
+    const { service, booking } = setup({ booking: { status: "suggested" } });
     await expect(service.suggest(booking, later, now)).rejects.toBeInstanceOf(
       ConflictException,
     );
+  });
+
+  it("reschedules a confirmed booking, which the customer then answers", async () => {
+    const { service, booking, updates } = setup({
+      booking: { status: "confirmed" },
+    });
+    await service.suggest(booking, later, now);
+    expect(updates[0].filter).toMatchObject({ status: "confirmed" });
+    expect(updates[0].update.$set).toMatchObject({
+      status: "suggested",
+      startsAt: later,
+    });
+    expect(updates[0].update.$unset).toMatchObject({ timeChange: 1 });
   });
 });
 

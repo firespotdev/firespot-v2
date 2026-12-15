@@ -5,7 +5,11 @@ import { Button, Spinner, showNotificationToast } from '@/components/ui'
 import { bookingErrorMessage } from '@/components/bookings/customer/api-error'
 import { cn } from '@/lib/utils'
 import { useDrawerStore } from '@/services/drawer'
-import { useAcceptBooking, type ShopBooking } from '@/services/bookings'
+import {
+  useAcceptBooking,
+  useShopBookingChanges,
+  type ShopBooking,
+} from '@/services/bookings'
 import { firstName } from './booking-copy'
 import { dayButtons } from './shop-booking-day-footer'
 
@@ -62,11 +66,62 @@ export function BookingAnswerButtons({ booking }: { booking: ShopBooking }) {
   )
 }
 
+/** Booking details / Reschedule request: keep this time or accept theirs. */
+function TimeChangeButtons({ booking }: { booking: ShopBooking }) {
+  const { answerTimeChange } = useShopBookingChanges()
+  const busy = answerTimeChange.isPending
+  const answer = (accept: boolean) =>
+    answerTimeChange.mutate(
+      { id: booking.id, accept },
+      {
+        onSuccess: () =>
+          showNotificationToast({
+            message: accept ? 'Moved to the new time' : 'Kept the booked time',
+            mode: 'success',
+          }),
+        onError: (error) =>
+          showNotificationToast({
+            message: bookingErrorMessage(error, 'Couldn’t answer the new time'),
+            mode: 'error',
+          }),
+      },
+    )
+  const spinning = (accept: boolean) => busy && answerTimeChange.variables?.accept === accept
+  return (
+    <div className="flex gap-2">
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={busy}
+        onClick={() => answer(false)}
+        className={cn(PILL, 'bg-[#F1F1F1] text-black hover:bg-[#E9EBED] hover:text-black')}
+      >
+        {spinning(false) ? <Spinner /> : 'Keep this time'}
+      </Button>
+      <Button
+        type="button"
+        disabled={busy}
+        onClick={() => answer(true)}
+        className={cn(PILL, 'bg-[#24C166] text-white hover:bg-[#24C166]/90')}
+      >
+        {spinning(true) ? <Spinner /> : 'Accept new time'}
+      </Button>
+    </div>
+  )
+}
+
 const BAR =
   'sticky bottom-0 mt-auto bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]'
 
 /** The white bar at the bottom: the answers to a request, or a message once closed. */
 export function ShopBookingFooter({ booking }: { booking: ShopBooking }) {
+  if (booking.status === 'confirmed' && booking.timeChange) {
+    return (
+      <div className={BAR}>
+        <TimeChangeButtons booking={booking} />
+      </div>
+    )
+  }
   const day = dayButtons(booking)
   if (day) return <div className={BAR}>{day}</div>
   if (booking.status === 'requested') {
