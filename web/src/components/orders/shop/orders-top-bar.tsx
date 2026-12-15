@@ -1,7 +1,8 @@
 'use client'
 
 import { Plus, X } from 'lucide-react'
-import { Button, TabSwitch, showNotificationToast } from '@/components/ui'
+import { useRouter } from '@bprogress/next/app'
+import { Button, TabSwitch } from '@/components/ui'
 
 type Section = 'orders' | 'bookings'
 
@@ -10,31 +11,42 @@ const SECTIONS: Array<{ label: string; value: Section }> = [
   { label: 'BOOKINGS', value: 'bookings' },
 ]
 
-const comingSoon = () => showNotificationToast({ message: 'Coming soon' })
+const HREF: Record<Section, string> = {
+  orders: '/orders',
+  bookings: '/bookings',
+}
 
 /** Plus, the Orders | Bookings switch and Close, as on Figma's Orders screens. */
 export function OrdersTopBar({
   onClose,
   onNewOrder,
+  section = 'orders',
 }: {
   onClose: () => void
-  onNewOrder: () => void
+  /** Leave out where there's nothing to create yet, as on Bookings. */
+  onNewOrder?: () => void
+  section?: Section
 }) {
+  const router = useRouter()
   return (
     <header className="flex h-13 items-center justify-between bg-white p-2">
-      <Button
-        type="button"
-        variant="ghost"
-        aria-label="New order"
-        onClick={onNewOrder}
-        className="size-9 shrink-0 p-0 text-black hover:bg-transparent"
-      >
-        <Plus className="size-6" />
-      </Button>
+      {onNewOrder ? (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="New order"
+          onClick={onNewOrder}
+          className="size-9 shrink-0 p-0 text-black hover:bg-transparent"
+        >
+          <Plus className="size-6" />
+        </Button>
+      ) : (
+        <span className="size-9 shrink-0" aria-hidden />
+      )}
 
       <TabSwitch
-        value="orders"
-        onChange={(value) => value === 'bookings' && comingSoon()}
+        value={section}
+        onChange={(value) => value !== section && router.replace(HREF[value])}
         options={SECTIONS}
         maxW="max-w-[177px]"
         className="mx-auto"

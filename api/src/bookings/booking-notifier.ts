@@ -1,0 +1,80 @@
+import { Injectable, Logger } from "@nestjs/common";
+import { InjectModel } from "@nestjs/mongoose";
+import { Model, Types } from "mongoose";
+import { EventsGateway } from "../events/events/events.gateway";
+import { BookingDocument } from "../schemas/booking.schema";
+import { User, UserDocument } from "../schemas/user.schema";
+import { FirebaseService } from "../services/firebase/firebase.service";
+import { bookingState, formatBookingNumber } from "./booking-view";
+
+/** A push title and body. */
+export type BookingMessage = [title: string, body: string];
+
+const userRoom = (userId: Types.ObjectId | string) => `user-${String(userId)}`;
+
+/**
+ * Tells the shop and the customer about a booking: a live update for open
+ * screens and a push. A failed push never undoes the booking change itself.
+ */
+@Injectable()
+export class BookingNotifier {
+  private readonly logger = new Logger(BookingNotifier.name);
+
+  constructor(
+    private readonly eventsGateway: EventsGateway,
+    private readonly firebaseService: FirebaseService,
+    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+  ) {}
+
+  async bookingChanged(
+    booking: BookingDocument,
+    messages: { customer?: BookingMessage; shop?: BookingMessage } = {},
+  ): Promise<void> {
+    const summary = {
+      id: String(booking._id),
+      number: formatBookingNumber(booking.sequence),
+      status: bookingState(booking),
+    };
+    this.emit(booking.merchantId, summary);
+    this.emit(booking.customerUserId, summary);
+    const data = { type: "booking.updated", bookingId: summary.id };
+    if (messages.shop) {
+      await this.push(booking.merchantId, messages.shop, data);
+    }
+    if (messages.customer) {
+      await this.push(booking.customerUserId, messages.customer, data);
+    }
+  }
+
+  private emit(userId: Types.ObjectId, payload: unknown) {
+    const server = this.eventsGateway.server;
+    if (!server) return;
+    // The merchant dashboard listens in the shop's own room. One call so a
+    // socket in both rooms gets the event once.
+    server
+      .to([userRoom(userId), String(userId)])
+      .emit("booking.updated", payload);
+  }
+
+  private async push(
+    userId: Types.ObjectId,
+    [title, body]: BookingMessage,
+    data: Record<string, string>,
+  ) {
+    try {
+      const user = await this.userModel
+        .findById(userId)
+        .select("fcmTokens")
+        .lean<{ fcmTokens?: string[] }>()
+        .exec();
+      await this.firebaseService.sendPushNotification(
+        user?.fcmTokens ?? [],
+        title,
+        body,
+        data,
+      );
+    } catch (error) {
+      this.logger.warn(`Booking push failed: ${(error as Error).message}`);
+    }
+  }
+}

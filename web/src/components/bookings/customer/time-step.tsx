@@ -14,7 +14,8 @@ import {
 const DAYS_SHOWN = 21
 
 interface TimeStepProps {
-  subtitle: string
+  /** Leave out to drop the heading, as inside a sheet with its own title. */
+  subtitle?: string
   date: string
   onDate: (date: string) => void
   slots?: BookingSlots
@@ -47,12 +48,16 @@ export function TimeStep({
   )
   return (
     <div className="pt-2">
-      <div className="px-4">
-        <h2 className="text-[20px] font-bold text-black">Pick a time</h2>
-        <p className="mt-1 text-[14px] font-medium text-[#6B7280]">{subtitle}</p>
-      </div>
+      {subtitle !== undefined && (
+        <div className="mb-5 px-4">
+          <h2 className="text-[20px] font-bold text-black">Pick a time</h2>
+          <p className="mt-1 text-[14px] font-medium text-[#6B7280]">
+            {subtitle}
+          </p>
+        </div>
+      )}
 
-      <p className="mt-5 px-4 text-[13px] font-bold text-[#6B7280]">Date</p>
+      <p className="px-4 text-[13px] font-bold text-[#6B7280]">Date</p>
       <div className="scrollbar-hide mt-2 flex gap-2 overflow-x-auto px-4">
         {days.map((day) => {
           const label = dayLabel(day)

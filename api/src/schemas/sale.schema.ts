@@ -29,13 +29,18 @@ export class Sale extends Document {
   @Prop({ type: Types.ObjectId, ref: "User", index: true })
   customerUserId?: Types.ObjectId;
 
-  @Prop({ enum: ['QR scan', 'Link shared', 'Manual', 'Order'] })
+  @Prop({ enum: ['QR scan', 'Link shared', 'Manual', 'Order', 'Booking'] })
   source?: string;
 
   // The remote order this sale closed. Its payment already counted toward
   // the daily limit when it was paid, so the sale is not counted again.
   @Prop({ type: Types.ObjectId, ref: "Order", unique: true, sparse: true })
   orderId?: Types.ObjectId;
+
+  // The booking whose deposit this sale holds. The deposit's share of the
+  // daily limit moves from its hold to this sale when it is written.
+  @Prop({ type: Types.ObjectId, ref: "Booking", unique: true, sparse: true })
+  bookingId?: Types.ObjectId;
 
   @Prop({ enum: ['PENDING', 'CONFIRMED', 'CANCELLED', 'OUTSTANDING'], default: 'PENDING', index: true })
   status: string;

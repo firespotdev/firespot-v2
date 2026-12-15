@@ -32,6 +32,7 @@ import {
   BagTick,
   Bank,
   Box1,
+  CalendarTick,
   BoxAdd,
   Clock,
   Graph,
@@ -110,11 +111,12 @@ const MERCHANT_MENU_SECTIONS: SidebarMenuSection[] = [
   {
     items: [
       { label: 'Orders', icon: <BagTick size={24} />, href: '/orders' },
-      // {
-      //   label: 'Bookings',
-      //   icon: <CalendarTick size={24} />,
-      //   proGateLabel: 'Available in',
-      // },
+      {
+        label: 'Bookings',
+        icon: <CalendarTick size={24} />,
+        href: '/bookings',
+        proGateLabel: 'Available in',
+      },
       {
         label: 'Customers',
         icon: <Profile2User size={24} />,

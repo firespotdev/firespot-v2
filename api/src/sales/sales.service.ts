@@ -506,7 +506,23 @@ export class SalesService {
    * the customer checked out. Safe to repeat; one sale per order.
    */
   async recordOrderSale(order: OrderSaleInput): Promise<SaleDocument> {
-    const existing = await this.saleModel.findOne({ orderId: order.id }).exec()
+    return this.recordPaidSale({ orderId: order.id }, 'Order', order)
+  }
+
+  /**
+   * The sale for a confirmed booking's deposit, paid through Paystack when
+   * the customer booked. Safe to repeat; one sale per booking.
+   */
+  async recordBookingSale(booking: OrderSaleInput): Promise<SaleDocument> {
+    return this.recordPaidSale({ bookingId: booking.id }, 'Booking', booking)
+  }
+
+  private async recordPaidSale(
+    key: { orderId: Types.ObjectId } | { bookingId: Types.ObjectId },
+    source: 'Order' | 'Booking',
+    order: OrderSaleInput,
+  ): Promise<SaleDocument> {
+    const existing = await this.saleModel.findOne(key).exec()
     if (existing) return existing
     const breakdown = splitBreakdown(order.total, order.paystackFee)
     const paymentMethod = this.paymentMethodForPaystackChannel(order.channel)
@@ -519,8 +535,8 @@ export class SalesService {
     try {
       const sale = await this.saleModel.create({
         merchantId: order.merchantId,
-        orderId: order.id,
-        source: 'Order',
+        ...key,
+        source,
         status: 'CONFIRMED',
         description: order.description,
         amount: order.total,
@@ -557,9 +573,7 @@ export class SalesService {
       return sale
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
-        const raced = await this.saleModel
-          .findOne({ orderId: order.id })
-          .exec()
+        const raced = await this.saleModel.findOne(key).exec()
         if (raced) return raced
       }
       throw error

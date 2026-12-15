@@ -1,0 +1,67 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import {
+  IsBoolean,
+  IsIn,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from "class-validator";
+import {
+  DECLINE_REASONS,
+  type DeclineReason,
+} from "../../schemas/booking.schema";
+
+export const SHOP_BOOKING_TABS = [
+  "requests",
+  "upcoming",
+  "completed",
+  "cancelled",
+] as const;
+export type ShopBookingTab = (typeof SHOP_BOOKING_TABS)[number];
+
+export class ShopBookingListQuery {
+  @ApiPropertyOptional({ enum: SHOP_BOOKING_TABS, default: "requests" })
+  @IsOptional()
+  @IsIn(SHOP_BOOKING_TABS)
+  tab?: ShopBookingTab;
+}
+
+export class DeclineBookingDto {
+  @ApiProperty({ enum: DECLINE_REASONS })
+  @IsIn(DECLINE_REASONS)
+  reason: DeclineReason;
+
+  @ApiPropertyOptional({ maxLength: 160 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  note?: string;
+}
+
+export class SuggestBookingTimeDto {
+  @ApiProperty({ description: "The new start time, ISO 8601" })
+  @IsISO8601({ strict: true })
+  startsAt: string;
+}
+
+export class ShopBookingSlotsQuery {
+  @ApiProperty({ example: "2026-12-18" })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date: string;
+}
+
+export class AnswerBookingTimeDto {
+  @ApiProperty({ description: "True to take the suggested time" })
+  @IsBoolean()
+  accept: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Another free time on the same sheet, instead of the suggested one",
+  })
+  @IsOptional()
+  @IsISO8601()
+  startsAt?: string;
+}

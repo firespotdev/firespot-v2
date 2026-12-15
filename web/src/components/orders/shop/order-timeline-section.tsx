@@ -6,7 +6,7 @@ import { CANCEL_REASONS } from './order-change-math'
 import { channelLabel, itemsLabel, ngn } from './order-format'
 import { OrderSection } from './order-sections'
 
-interface Step {
+export interface TimelineStep {
   title: string
   detail: string
   aside?: string
@@ -18,12 +18,12 @@ const when = (value?: string) =>
   value ? format(new Date(value), 'MMM d, yyyy . h:mm a') : ''
 
 /** The order's path so far and the steps still ahead. */
-export function orderSteps(order: ShopOrder | MyOrder, side: 'shop' | 'customer'): Step[] {
+export function orderSteps(order: ShopOrder | MyOrder, side: 'shop' | 'customer'): TimelineStep[] {
   const at = (type: string) => order.timeline.find((entry) => entry.type === type)?.at
   const pickup = order.fulfilment.mode === 'pickup'
   const paidAt = at('paid') ?? order.placedAt
   const paid = order.total + (order.changeRefund?.amount ?? 0)
-  const steps: Step[] = [
+  const steps: TimelineStep[] = [
     { title: 'Order received', detail: when(order.placedAt), aside: itemsLabel(order.itemCount), done: true },
     {
       title: `Paid . via ${channelLabel(order.paymentChannel)}`,
@@ -103,7 +103,7 @@ function afterwardsTitle(
   type: string,
   note: string | undefined,
   side: 'shop' | 'customer',
-): Pick<Step, 'title' | 'aside'> | null {
+): Pick<TimelineStep, 'title' | 'aside'> | null {
   switch (type) {
     case 'refunded':
       return { title: 'Refunded', aside: note }
@@ -151,41 +151,47 @@ export function OrderTimelineSection({
   order: ShopOrder | MyOrder
   side: 'shop' | 'customer'
 }) {
-  const steps = orderSteps(order, side)
   return (
     <OrderSection title="Timeline">
-      <ol className="flex flex-col gap-3 p-4">
-        {steps.map((step, index) => (
-          <li key={step.title} className="relative flex gap-2">
-            {index < steps.length - 1 && (
-              <span
-                aria-hidden
-                className="absolute top-5 -bottom-3 left-2.5 border-l border-dashed border-[#9CA3AF]"
-              />
-            )}
-            <span className="relative z-10 flex size-5 shrink-0 items-center justify-center bg-white">
-              {index === 0 ? (
-                <BasketIcon className="size-5 text-black/70" />
-              ) : step.done ? (
-                <span className="flex size-4 items-center justify-center rounded-full bg-[#24C166]">
-                  <CheckIcon weight="bold" className="size-3 text-white" />
-                </span>
-              ) : (
-                <span className="size-4 rounded-full border border-[#D0D5DD] bg-white" />
-              )}
-            </span>
-            <div className="min-w-0 flex-1 text-[14px] leading-5 font-medium">
-              <p className="text-black">{step.title}</p>
-              <p className="text-black/50">{step.detail}</p>
-            </div>
-            {step.aside && (
-              <span className={cn('text-[14px] leading-5 font-medium', step.green ? 'text-[#24C166]' : 'text-black')}>
-                {step.aside}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
+      <TimelineList steps={orderSteps(order, side)} />
     </OrderSection>
+  )
+}
+
+/** Dashed steps with a tick once done; the first shows the basket. */
+export function TimelineList({ steps }: { steps: TimelineStep[] }) {
+  return (
+    <ol className="flex flex-col gap-3 p-4">
+      {steps.map((step, index) => (
+        <li key={step.title} className="relative flex gap-2">
+          {index < steps.length - 1 && (
+            <span
+              aria-hidden
+              className="absolute top-5 -bottom-3 left-2.5 border-l border-dashed border-[#9CA3AF]"
+            />
+          )}
+          <span className="relative z-10 flex size-5 shrink-0 items-center justify-center bg-white">
+            {index === 0 ? (
+              <BasketIcon className="size-5 text-black/70" />
+            ) : step.done ? (
+              <span className="flex size-4 items-center justify-center rounded-full bg-[#24C166]">
+                <CheckIcon weight="bold" className="size-3 text-white" />
+              </span>
+            ) : (
+              <span className="size-4 rounded-full border border-[#D0D5DD] bg-white" />
+            )}
+          </span>
+          <div className="min-w-0 flex-1 text-[14px] leading-5 font-medium">
+            <p className="text-black">{step.title}</p>
+            <p className="text-black/50">{step.detail}</p>
+          </div>
+          {step.aside && (
+            <span className={cn('text-[14px] leading-5 font-medium', step.green ? 'text-[#24C166]' : 'text-black')}>
+              {step.aside}
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
   )
 }

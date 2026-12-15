@@ -18,7 +18,9 @@ import {
   BOOKING_REFERENCE_PREFIX,
   BookingPaymentService,
 } from "./booking-payment.service";
+import { BookingDecisionsService } from "./booking-decisions.service";
 import { bookingDeposit, bookingLength } from "./booking-rules";
+import { BookingPlacesService } from "./booking-places.service";
 import {
   BookingShopService,
   shopChannels,
@@ -31,6 +33,7 @@ import {
   type BookingShopSummary,
 } from "./booking-view";
 import type { CreateBookingDto, PayBookingDto } from "./dto/booking.dto";
+import type { AnswerBookingTimeDto } from "./dto/shop-booking.dto";
 
 const MINUTE_MS = 60_000;
 const RECHECK_MS = 5_000;
@@ -39,8 +42,7 @@ const PAYMENT_FAILED_REASON =
 const TAKEN = "That time was just taken";
 
 export type PayBookingResult =
-  | { status: "redirect"; authorizationUrl: string }
-  | { status: "paid" };
+  { status: "redirect"; authorizationUrl: string } | { status: "paid" };
 
 /** A customer's bookings: holding a time, paying the deposit, seeing them. */
 @Injectable()
@@ -53,6 +55,8 @@ export class BookingsService {
     private readonly payments: BookingPaymentService,
     private readonly sales: SalesService,
     private readonly paystack: PaystackService,
+    private readonly decisions: BookingDecisionsService,
+    private readonly places: BookingPlacesService,
   ) {}
 
   /** Holds the time while the customer pays, or sends it if there's no deposit. */
@@ -107,16 +111,19 @@ export class BookingsService {
 
     const booking =
       deposit === 0 ? await this.payments.send(held, new Date()) : held;
-    return bookingView(booking, summary(shop));
+    return bookingView(booking, await this.summary(shop));
   }
 
   async get(customerId: string, bookingId: string) {
     const found = await this.own(customerId, bookingId);
     const booking = (await this.refresh(found)) ?? found;
-    const shop = await this.shops.load(String(booking.merchantId)).catch(
-      () => null,
+    const shop = await this.shops
+      .load(String(booking.merchantId))
+      .catch((): null => null);
+    return bookingView(
+      booking,
+      shop ? await this.summary(shop) : bare(booking),
     );
-    return bookingView(booking, shop ? summary(shop) : bare(booking));
   }
 
   /** The customer's sent bookings, newest first. */
@@ -124,7 +131,7 @@ export class BookingsService {
     const bookings = await this.bookingModel
       .find({
         customerUserId: new Types.ObjectId(customerId),
-        status: { $in: ["requested", "confirmed"] },
+        sequence: { $exists: true },
       })
       .sort({ startsAt: -1 })
       .limit(50)
@@ -134,17 +141,21 @@ export class BookingsService {
     ];
     const merchants = await this.userModel
       .find({ _id: { $in: merchantIds.map((id) => new Types.ObjectId(id)) } })
-      .select("businessName merchantSlug businessImageUrl")
+      .select("businessName merchantSlug businessImageUrl mainAddress")
       .lean<
         Array<{
           _id: Types.ObjectId;
           businessName?: string;
           merchantSlug?: string;
           businessImageUrl?: string;
+          mainAddress?: { address?: string; city?: string; state?: string };
         }>
       >()
       .exec();
     const byId = new Map(merchants.map((m) => [String(m._id), m]));
+    const places = await this.places.forShops(
+      merchants.map((m) => ({ id: String(m._id), mainAddress: m.mainAddress })),
+    );
     return {
       bookings: bookings.map((booking) => {
         const merchant = byId.get(String(booking.merchantId));
@@ -153,9 +164,38 @@ export class BookingsService {
           name: merchant?.businessName,
           slug: merchant?.merchantSlug,
           imageUrl: merchant?.businessImageUrl,
+          ...places.get(String(booking.merchantId)),
         });
       }),
     };
+  }
+
+  /** The customer takes the suggested time, another free time, or neither. */
+  async answer(
+    customerId: string,
+    bookingId: string,
+    dto: AnswerBookingTimeDto,
+  ) {
+    const booking = await this.own(customerId, bookingId);
+    const answered = await this.decisions.answer(
+      booking,
+      dto.accept,
+      new Date(),
+      dto.startsAt ? new Date(dto.startsAt) : undefined,
+    );
+    const shop = await this.shops
+      .load(String(answered.merchantId))
+      .catch((): null => null);
+    return bookingView(
+      answered,
+      shop ? await this.summary(shop) : bare(answered),
+    );
+  }
+
+  /** Free times on a day for a booking the shop moved, its own time left out. */
+  async slots(customerId: string, bookingId: string, date: string) {
+    const booking = await this.own(customerId, bookingId);
+    return this.shops.bookingSlots(booking, date);
   }
 
   async pay(
@@ -242,7 +282,9 @@ export class BookingsService {
         shop,
         services,
         held.startsAt,
-        held.staffKey ? { key: held.staffKey, name: held.staffName ?? "" } : null,
+        held.staffKey
+          ? { key: held.staffKey, name: held.staffName ?? "" }
+          : null,
         { exceptBookingId: held._id, asOf: held.createdAt },
       );
     } catch (error) {
@@ -261,7 +303,7 @@ export class BookingsService {
         String(booking.merchantId),
         booking.services.map((service) => String(service.productId)),
       )
-      .catch(() => null);
+      .catch((): null => null);
     const person = booking.staffKey
       ? { key: booking.staffKey, name: booking.staffName ?? "" }
       : null;
@@ -318,7 +360,7 @@ export class BookingsService {
       subaccount: shop.merchant.paystackSubaccountCode,
       transactionCharge: firespotChargeKobo(booking.deposit),
       bearer: "subaccount",
-      channels: channel ? [channel as never] : undefined,
+      channels: channel ? [channel] : undefined,
       metadata: {
         type: "booking",
         bookingId: String(booking._id),
@@ -394,16 +436,18 @@ export class BookingsService {
     if (!booking) throw new NotFoundException("Booking not found");
     return booking;
   }
-}
 
-function summary(shop: BookingShop): BookingShopSummary {
-  return {
-    id: String(shop.merchant._id),
-    name: shop.merchant.businessName,
-    slug: shop.merchant.merchantSlug,
-    imageUrl: shop.merchant.businessImageUrl,
-    paystackChannels: shopChannels(shop),
-  };
+  private async summary(shop: BookingShop): Promise<BookingShopSummary> {
+    const id = String(shop.merchant._id);
+    return {
+      id,
+      name: shop.merchant.businessName,
+      slug: shop.merchant.merchantSlug,
+      imageUrl: shop.merchant.businessImageUrl,
+      paystackChannels: shopChannels(shop),
+      ...(await this.places.forShop(id, shop.merchant.mainAddress)),
+    };
+  }
 }
 
 function bare(booking: BookingDocument): BookingShopSummary {

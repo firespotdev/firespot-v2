@@ -14,12 +14,20 @@ import { Throttle } from "@nestjs/throttler";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { BookingShopService } from "./booking-shop.service";
 import { BookingsService } from "./bookings.service";
+import { ShopBookingsService } from "./shop-bookings.service";
 import {
   BookingServicesQuery,
   BookingSlotsQuery,
   CreateBookingDto,
   PayBookingDto,
 } from "./dto/booking.dto";
+import {
+  AnswerBookingTimeDto,
+  DeclineBookingDto,
+  ShopBookingListQuery,
+  ShopBookingSlotsQuery,
+  SuggestBookingTimeDto,
+} from "./dto/shop-booking.dto";
 
 type AuthedRequest = { user: { userId: string } };
 
@@ -107,5 +115,87 @@ export class BookingsController {
     @Body() dto: PayBookingDto,
   ) {
     return this.bookings.pay(req.user.userId, id, dto);
+  }
+
+  @Post(":id/answer")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: "Take or turn down the time the shop suggested" })
+  answer(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: AnswerBookingTimeDto,
+  ) {
+    return this.bookings.answer(req.user.userId, id, dto);
+  }
+
+  @Get(":id/slots")
+  @ApiOperation({ summary: "Free times for a booking the shop moved" })
+  slots(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Query() query: ShopBookingSlotsQuery,
+  ) {
+    return this.bookings.slots(req.user.userId, id, query.date);
+  }
+}
+
+/** The shop's bookings and its answers to requests. */
+@ApiTags("bookings")
+@ApiBearerAuth()
+@Controller("shop/bookings")
+@UseGuards(JwtAuthGuard)
+export class ShopBookingsController {
+  constructor(private readonly bookings: ShopBookingsService) {}
+
+  @Get()
+  @ApiOperation({ summary: "The shop's bookings, one tab at a time" })
+  list(@Request() req: AuthedRequest, @Query() query: ShopBookingListQuery) {
+    return this.bookings.list(req.user.userId, query.tab ?? "requests");
+  }
+
+  @Get(":id")
+  @ApiOperation({ summary: "One of the shop's bookings" })
+  get(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.bookings.get(req.user.userId, id);
+  }
+
+  @Get(":id/slots")
+  @ApiOperation({ summary: "Free times to suggest instead" })
+  slots(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Query() query: ShopBookingSlotsQuery,
+  ) {
+    return this.bookings.slots(req.user.userId, id, query.date);
+  }
+
+  @Post(":id/accept")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Accept a booking request" })
+  accept(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.bookings.accept(req.user.userId, id);
+  }
+
+  @Post(":id/decline")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Decline a booking request and refund the deposit" })
+  decline(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: DeclineBookingDto,
+  ) {
+    return this.bookings.decline(req.user.userId, id, dto);
+  }
+
+  @Post(":id/suggest")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Suggest another time for a booking request" })
+  suggest(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: SuggestBookingTimeDto,
+  ) {
+    return this.bookings.suggest(req.user.userId, id, dto);
   }
 }

@@ -4,18 +4,33 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { MerchantAvatar } from '@/components/layout'
 import { cn } from '@/lib/utils'
-import { formatSlotDay, type Booking } from '@/services/bookings'
+import {
+  formatSlotDay,
+  type Booking,
+  type BookingStatus,
+} from '@/services/bookings'
 
-const STATUS = {
-  requested: { label: 'Waiting for the shop', className: 'text-[#B26B00]' },
-  confirmed: { label: 'Confirmed', className: 'text-[#1C9E52]' },
-} as const
+const AMBER = 'text-[#B26B00]'
+const GREEN = 'text-[#1C9E52]'
+const GREY = 'text-[#00000066]'
+
+const STATUS: Partial<
+  Record<BookingStatus, { label: string; className: string }>
+> = {
+  requested: { label: 'Waiting for the shop', className: AMBER },
+  suggested: { label: 'New time suggested', className: AMBER },
+  confirmed: { label: 'Confirmed', className: GREEN },
+  declined: { label: 'Declined', className: GREY },
+  unanswered: { label: 'Expired', className: GREY },
+}
 
 /** One of the customer's bookings, opening its details. */
 export function BookingActivityRow({ booking }: { booking: Booking }) {
   const shop = booking.merchant.name || 'Shop'
-  const status =
-    booking.status === 'confirmed' ? STATUS.confirmed : STATUS.requested
+  const status = STATUS[booking.status] ?? {
+    label: 'Waiting for the shop',
+    className: AMBER,
+  }
   return (
     <Link
       href={`/activity/bookings/${booking.id}`}

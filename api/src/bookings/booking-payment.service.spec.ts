@@ -24,6 +24,8 @@ function setup(
           startsAt,
           deposit: 10_000,
           status: "held",
+          customerName: "Ifeoma",
+          services: [{ name: "Knotless braids" }],
           ...opts.booking,
         };
   const updates: Array<{ filter: any; update: any }> = [];
@@ -33,7 +35,9 @@ function setup(
     findOneAndUpdate: jest.fn((filter: any, update: any) => {
       updates.push({ filter, update });
       if (filter.depositPaidAt === null && filter.status?.$in) {
-        return exec(opts.claimed === false ? null : { ...booking, ...update.$set });
+        return exec(
+          opts.claimed === false ? null : { ...booking, ...update.$set },
+        );
       }
       if (filter.sequence === null) {
         return exec({ ...booking, ...update.$set });
@@ -58,15 +62,20 @@ function setup(
       }),
     }),
   };
-  const sales = { releaseOrderCollection: jest.fn(() => Promise.resolve()) };
+  const money = {
+    keep: jest.fn(() => Promise.resolve()),
+    releaseHold: jest.fn(() => Promise.resolve()),
+  };
+  const notifier = { bookingChanged: jest.fn(() => Promise.resolve()) };
   const service = new BookingPaymentService(
     bookingModel as any,
     counterModel as any,
     userModel as any,
-    sales as any,
+    money as any,
+    notifier as any,
   );
   jest.spyOn((service as any).logger, "error").mockImplementation(() => {});
-  return { service, bookingModel, counterModel, updates };
+  return { service, bookingModel, counterModel, updates, money, notifier };
 }
 
 const paid = (amount = 1_000_000) => ({
@@ -90,10 +99,34 @@ describe("BookingPaymentService.confirmPayment", () => {
   });
 
   it("confirms at once when the shop confirms bookings itself", async () => {
-    const { service } = setup({ instant: true });
+    const { service, money } = setup({ instant: true });
     const sent = await service.confirmPayment("BKG-1", paid());
     expect(sent).toMatchObject({ status: "confirmed" });
     expect(sent?.respondBy).toBeUndefined();
+    expect(money.keep).toHaveBeenCalledWith(sent);
+  });
+
+  it("keeps the deposit's limit hold and tells the shop about the request", async () => {
+    const { service, money, notifier, updates } = setup();
+    const sent = await service.confirmPayment("BKG-1", {
+      ...paid(),
+      id: 99,
+      fees: 15_000,
+      channel: "card",
+    });
+    expect(updates[0].update.$set).toMatchObject({
+      paystackTransactionId: 99,
+      paystackFee: 150,
+      paymentChannel: "card",
+    });
+    expect(money.releaseHold).not.toHaveBeenCalled();
+    expect(money.keep).not.toHaveBeenCalled();
+    expect(notifier.bookingChanged).toHaveBeenCalledWith(
+      sent,
+      expect.objectContaining({
+        shop: ["New booking request", expect.stringContaining("Accept")],
+      }),
+    );
   });
 
   it("gives the shop only until the start when that's sooner", async () => {
@@ -145,5 +178,11 @@ describe("BookingPaymentService.failPayment", () => {
     expect(set.holdExpiresAt.getTime()).toBeGreaterThanOrEqual(
       before + 10 * 60_000,
     );
+  });
+
+  it("gives back the failed attempt's share of the daily limit", async () => {
+    const { service, money } = setup();
+    await service.failPayment("BKG-1", "Card declined");
+    expect(money.releaseHold).toHaveBeenCalled();
   });
 });

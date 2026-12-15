@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
+import { EventsModule } from "../events/events.module";
 import { SalesModule } from "../sales/sales.module";
+import { FirebaseModule } from "../services/firebase/firebase.module";
 import {
   BookingCounter,
   BookingCounterSchema,
@@ -13,13 +15,22 @@ import {
 import { Product, ProductSchema } from "../schemas/product.schema";
 import { User, UserSchema } from "../schemas/user.schema";
 import { UsersModule } from "../users/users.module";
+import { BookingDecisionsService } from "./booking-decisions.service";
+import { BookingMoneyService } from "./booking-money.service";
+import { BookingNotifier } from "./booking-notifier";
 import { BookingPaymentService } from "./booking-payment.service";
+import { BookingRefunder } from "./booking-refunder";
+import { Spot, SpotSchema } from "../schemas/spot.schema";
+import { BookingPlacesService } from "./booking-places.service";
 import { BookingShopService } from "./booking-shop.service";
+import { BookingTimersService } from "./booking-timers.service";
 import {
   BookingsController,
   PublicBookingsController,
+  ShopBookingsController,
 } from "./bookings.controller";
 import { BookingsService } from "./bookings.service";
+import { ShopBookingsService } from "./shop-bookings.service";
 
 @Module({
   imports: [
@@ -29,12 +40,30 @@ import { BookingsService } from "./bookings.service";
       { name: Product.name, schema: ProductSchema },
       { name: ProductCategory.name, schema: ProductCategorySchema },
       { name: User.name, schema: UserSchema },
+      { name: Spot.name, schema: SpotSchema },
     ]),
+    EventsModule,
+    FirebaseModule,
     SalesModule,
     UsersModule,
   ],
-  controllers: [PublicBookingsController, BookingsController],
-  providers: [BookingShopService, BookingsService, BookingPaymentService],
-  exports: [BookingPaymentService],
+  controllers: [
+    PublicBookingsController,
+    BookingsController,
+    ShopBookingsController,
+  ],
+  providers: [
+    BookingShopService,
+    BookingsService,
+    BookingPaymentService,
+    BookingNotifier,
+    BookingRefunder,
+    BookingMoneyService,
+    BookingDecisionsService,
+    ShopBookingsService,
+    BookingTimersService,
+    BookingPlacesService,
+  ],
+  exports: [BookingPaymentService, BookingTimersService],
 })
 export class BookingsModule {}

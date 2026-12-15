@@ -88,9 +88,7 @@ export function zonedTime(date: string, time: string, timeZone: string): Date {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
   const guess = new Date(Date.UTC(year, month - 1, day, hour, minute));
-  return new Date(
-    guess.getTime() - offsetMinutes(guess, timeZone) * MINUTE_MS,
-  );
+  return new Date(guess.getTime() - offsetMinutes(guess, timeZone) * MINUTE_MS);
 }
 
 /** The calendar date some days after another, both YYYY-MM-DD. */
@@ -143,8 +141,7 @@ function hasRoom(query: SlotQuery, start: Date) {
 export function openSlots(query: SlotQuery): Date[] {
   const window = bookingWindow(query);
   if (!window) return [];
-  const lastStart =
-    window.closes.getTime() - query.lengthMinutes * MINUTE_MS;
+  const lastStart = window.closes.getTime() - query.lengthMinutes * MINUTE_MS;
   const slots: Date[] = [];
   for (
     let at = window.opens.getTime();

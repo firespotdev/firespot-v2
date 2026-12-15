@@ -44,7 +44,20 @@ export interface BookingSlots {
   slots: string[]
 }
 
-export type BookingStatus = 'held' | 'expired' | 'requested' | 'confirmed'
+export type BookingStatus =
+  | 'held'
+  | 'expired'
+  | 'requested'
+  | 'confirmed'
+  | 'suggested'
+  | 'declined'
+  | 'unanswered'
+
+export type DeclineReason =
+  | 'fully_booked'
+  | 'staff_unavailable'
+  | 'unclear'
+  | 'other'
 
 export interface Booking {
   id: string
@@ -57,6 +70,10 @@ export interface Booking {
     slug?: string
     imageUrl?: string
     paystackChannels?: string[]
+    /** "Lekki Phase 1" */
+    area?: string
+    /** Street, area and state, for the map. */
+    address?: string
   }
   services: Array<{
     id: string
@@ -76,7 +93,39 @@ export interface Booking {
   depositPaidAt?: string
   requestedAt?: string
   confirmedAt?: string
+  requestedStartsAt: string | null
+  suggestedAt: string | null
+  answerBy: string | null
+  declineReason: DeclineReason | null
+  declineNote: string | null
+  /** Who declined, or who didn't answer in time. */
+  closedBy: 'shop' | 'customer' | null
+  closedAt: string | null
+  refund: { status: 'pending' | 'processed' | 'failed'; amount: number } | null
+  paymentChannel: string | null
   createdAt: string
+}
+
+/** A booking as the shop sees it. */
+export interface ShopBooking extends Booking {
+  customer: {
+    id: string
+    name: string | null
+    phone: string
+    /** Other confirmed bookings this customer made with the shop. */
+    bookings: number
+  }
+  /** What the deposit pays out to the shop after fees. */
+  payout: number
+  /** Other bookings at the same time, while the shop still has to answer. */
+  calendar: { clashes: number } | null
+}
+
+export type ShopBookingTab = 'requests' | 'upcoming' | 'completed' | 'cancelled'
+
+export interface ShopBookingList {
+  bookings: ShopBooking[]
+  counts: Record<ShopBookingTab, number>
 }
 
 export type PayBookingResult =
@@ -131,6 +180,53 @@ export const BookingsApi = {
     (
       await apiClient.post<PayBookingResult>(`/bookings/${id}/pay`, {
         channel,
+      })
+    ).data,
+  answer: async (id: string, accept: boolean, startsAt?: string) =>
+    (
+      await apiClient.post<Booking>(`/bookings/${id}/answer`, {
+        accept,
+        startsAt,
+      })
+    ).data,
+  /** Free times for a booking the shop moved, its own time left out. */
+  timesFor: async (id: string, date: string) =>
+    (
+      await apiClient.get<BookingSlots>(`/bookings/${id}/slots`, {
+        params: { date },
+      })
+    ).data,
+}
+
+/** The shop's side of bookings. */
+export const ShopBookingsApi = {
+  list: async (tab: ShopBookingTab) =>
+    (
+      await apiClient.get<ShopBookingList>('/shop/bookings', {
+        params: { tab },
+      })
+    ).data,
+  get: async (id: string) =>
+    (await apiClient.get<ShopBooking>(`/shop/bookings/${id}`)).data,
+  slots: async (id: string, date: string) =>
+    (
+      await apiClient.get<BookingSlots>(`/shop/bookings/${id}/slots`, {
+        params: { date },
+      })
+    ).data,
+  accept: async (id: string) =>
+    (await apiClient.post<ShopBooking>(`/shop/bookings/${id}/accept`)).data,
+  decline: async (id: string, reason: DeclineReason, note?: string) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/decline`, {
+        reason,
+        note,
+      })
+    ).data,
+  suggest: async (id: string, startsAt: string) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/suggest`, {
+        startsAt,
       })
     ).data,
 }

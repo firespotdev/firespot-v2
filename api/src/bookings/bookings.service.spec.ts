@@ -2,6 +2,12 @@ import { ConflictException } from "@nestjs/common";
 import { Types } from "mongoose";
 import { BookingsService } from "./bookings.service";
 
+/** Where a shop is; BookingPlacesService has its own spec. */
+const places = {
+  forShop: jest.fn(() => Promise.resolve({})),
+  forShops: jest.fn(() => Promise.resolve(new Map())),
+};
+
 const merchantId = new Types.ObjectId();
 const customerId = new Types.ObjectId();
 const serviceId = new Types.ObjectId();
@@ -51,7 +57,9 @@ function setup(
   };
   const shop = {
     merchant: { _id: merchantId, businessName: "Aliyah Bada Stores" },
-    setup: { deposit: opts.deposit ?? { amount: 25, depositType: "PERCENTAGE" } },
+    setup: {
+      deposit: opts.deposit ?? { amount: 25, depositType: "PERCENTAGE" },
+    },
     timeZone: "Africa/Lagos",
     capacity: 1,
     staff: [],
@@ -80,6 +88,8 @@ function setup(
     payments as any,
     {} as any,
     {} as any,
+    {} as any,
+    places as any,
   );
   return { service, bookingModel, payments, created, assertOpen };
 }
@@ -129,9 +139,9 @@ describe("BookingsService.create", () => {
 
   it("won't book a customer into their own shop", async () => {
     const { service } = setup();
-    await expect(
-      service.create(String(merchantId), dto),
-    ).rejects.toThrow("You can't book your own shop");
+    await expect(service.create(String(merchantId), dto)).rejects.toThrow(
+      "You can't book your own shop",
+    );
   });
 
   it("needs the customer's phone number", async () => {
@@ -147,5 +157,67 @@ describe("BookingsService.create", () => {
       "This shop can't take deposits right now",
     );
     expect(bookingModel.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("BookingsService answering a new time", () => {
+  const bookingId = new Types.ObjectId();
+  const booking: any = {
+    _id: bookingId,
+    merchantId,
+    customerUserId: customerId,
+    status: "suggested",
+    startsAt: new Date(startsAt),
+    services: [],
+  };
+
+  function answering() {
+    const bookingModel = { findOne: jest.fn(() => exec(booking)) };
+    const shops = {
+      load: jest.fn(() => Promise.reject(new Error("offline"))),
+      bookingSlots: jest.fn(() =>
+        Promise.resolve({
+          date: "2026-11-19",
+          timeZone: "Africa/Lagos",
+          slots: [],
+        }),
+      ),
+    };
+    const decisions = { answer: jest.fn(() => Promise.resolve(booking)) };
+    const service = new BookingsService(
+      bookingModel as any,
+      {} as any,
+      shops as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      decisions as any,
+      places as any,
+    );
+    return { service, bookingModel, shops, decisions };
+  }
+
+  it("passes the time the customer picked to the answer", async () => {
+    const { service, decisions } = answering();
+    await service.answer(String(customerId), String(bookingId), {
+      accept: true,
+      startsAt: "2026-11-19T12:00:00.000Z",
+    });
+    expect(decisions.answer).toHaveBeenCalledWith(
+      booking,
+      true,
+      expect.any(Date),
+      new Date("2026-11-19T12:00:00.000Z"),
+    );
+  });
+
+  it("only shows free times for the customer's own booking", async () => {
+    const { service, bookingModel, shops } = answering();
+    await service.slots(String(customerId), String(bookingId), "2026-11-19");
+    expect(bookingModel.findOne).toHaveBeenCalledWith({
+      _id: bookingId,
+      customerUserId: customerId,
+    });
+    expect(shops.bookingSlots).toHaveBeenCalledWith(booking, "2026-11-19");
   });
 });

@@ -21,7 +21,10 @@ export const MAX_BOOKED_SERVICES = 5;
 
 const splitIds = ({ value }: { value: unknown }) =>
   typeof value === "string"
-    ? value.split(",").map((id) => id.trim()).filter(Boolean)
+    ? value
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean)
     : value;
 
 /** The services a customer has picked, as `serviceIds=a,b`. */

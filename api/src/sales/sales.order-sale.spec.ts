@@ -89,3 +89,14 @@ describe("SalesService.recordOrderSale", () => {
     expect(saleModel.create).not.toHaveBeenCalled();
   });
 });
+
+describe("SalesService.recordBookingSale", () => {
+  it("writes the deposit sale keyed on the booking", async () => {
+    const bookingId = new Types.ObjectId();
+    const { service, created, saleModel } = setup();
+    await service.recordBookingSale({ ...input, id: bookingId });
+    expect(saleModel.findOne).toHaveBeenCalledWith({ bookingId });
+    expect(created[0]).toMatchObject({ bookingId, source: "Booking" });
+    expect(created[0]).not.toHaveProperty("orderId");
+  });
+});

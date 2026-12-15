@@ -2,7 +2,6 @@ import { Injectable, Logger } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
 import { validatePaystackPaidValue } from "../payments/payment-validation";
-import { SalesService } from "../sales/sales.service";
 import {
   BookingCounter,
   BookingCounterDocument,
@@ -10,7 +9,16 @@ import {
 import { Booking, BookingDocument } from "../schemas/booking.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import type { PaystackPaymentData } from "../orders/order-payment.service";
-import { HOLD_MS, respondByFor } from "./booking-view";
+import { BookingMoneyService } from "./booking-money.service";
+import { BookingNotifier } from "./booking-notifier";
+import {
+  bookingWhen,
+  formatBookingNumber,
+  HOLD_MS,
+  respondByFor,
+  serviceSummary,
+  shopTimeZone,
+} from "./booking-view";
 
 /** The Paystack reference prefix for booking deposits. */
 export const BOOKING_REFERENCE_PREFIX = "BKG-";
@@ -29,7 +37,8 @@ export class BookingPaymentService {
     @InjectModel(BookingCounter.name)
     private readonly counterModel: Model<BookingCounterDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
-    private readonly sales: SalesService,
+    private readonly money: BookingMoneyService,
+    private readonly notifier: BookingNotifier,
   ) {}
 
   async confirmPayment(
@@ -70,14 +79,23 @@ export class BookingPaymentService {
           status: { $in: ["held", "expired"] },
         },
         {
-          $set: { depositPaidAt: paidAt, paystackReference: reference },
+          $set: {
+            depositPaidAt: paidAt,
+            paystackReference: reference,
+            paystackTransactionId:
+              typeof data.id === "number" ? data.id : undefined,
+            paystackFee:
+              typeof data.fees === "number" ? data.fees / 100 : undefined,
+            paymentChannel: data.channel,
+          },
           $unset: { authorizationUrl: 1, failureReason: 1 },
         },
         { returnDocument: "after" },
       )
       .exec();
     if (!claimed) return this.bookingModel.findById(booking._id).exec();
-    await this.releaseHold(claimed);
+    // The deposit keeps its share of the daily limit until it becomes a
+    // sale or goes back to the customer.
     return this.send(claimed, paidAt);
   }
 
@@ -88,7 +106,7 @@ export class BookingPaymentService {
   async send(booking: BookingDocument, at: Date): Promise<BookingDocument> {
     const merchant = await this.userModel
       .findById(booking.merchantId)
-      .select("activeHoursSetup")
+      .select("activeHoursSetup businessName")
       .lean<Pick<UserDocument, "activeHoursSetup">>()
       .exec();
     const instant = Boolean(
@@ -113,7 +131,43 @@ export class BookingPaymentService {
         { returnDocument: "after" },
       )
       .exec();
-    return sent ?? (await this.bookingModel.findById(booking._id).exec()) ?? booking;
+    if (!sent) {
+      return (await this.bookingModel.findById(booking._id).exec()) ?? booking;
+    }
+    if (instant) await this.money.keep(sent);
+    await this.announce(sent, merchant);
+    return sent;
+  }
+
+  /** Tells the shop about a new booking, and the customer when it's confirmed. */
+  private async announce(
+    booking: BookingDocument,
+    merchant: Pick<UserDocument, "activeHoursSetup" | "businessName"> | null,
+  ): Promise<void> {
+    const zone = shopTimeZone(merchant);
+    const when = bookingWhen(booking.startsAt, zone);
+    const number = formatBookingNumber(booking.sequence);
+    const who = booking.customerName || "A customer";
+    const what = serviceSummary(booking.services);
+    if (booking.status === "confirmed") {
+      await this.notifier.bookingChanged(booking, {
+        shop: [`New booking ${number}`, `${who} booked ${what} for ${when}.`],
+        customer: [
+          `Booking ${number} confirmed`,
+          `${merchant?.businessName ?? "The shop"} has you down for ${when}.`,
+        ],
+      });
+      return;
+    }
+    const respondBy = booking.respondBy
+      ? bookingWhen(booking.respondBy, zone)
+      : when;
+    await this.notifier.bookingChanged(booking, {
+      shop: [
+        "New booking request",
+        `${who} wants ${what} on ${when}. Accept or suggest another time by ${respondBy}.`,
+      ],
+    });
   }
 
   /** A payment Paystack says failed: the slot stays held a while longer. */
@@ -131,27 +185,12 @@ export class BookingPaymentService {
         { returnDocument: "after" },
       )
       .exec();
-    if (failed) await this.releaseHold(failed);
+    if (failed) await this.money.releaseHold(failed);
   }
 
   /** Gives back the part of the daily limit held while the payment ran. */
-  async releaseHold(booking: BookingDocument): Promise<void> {
-    const released = await this.bookingModel
-      .findOneAndUpdate(
-        { _id: booking._id, capReservationStatus: "active" },
-        { $set: { capReservationStatus: "released" } },
-      )
-      .exec();
-    if (!released) return;
-    await this.sales
-      .releaseOrderCollection(
-        booking.merchantId,
-        booking.capReservationDay,
-        booking.capReservationAmount,
-      )
-      .catch((error) =>
-        this.logger.error(`Could not release booking hold: ${error}`),
-      );
+  releaseHold(booking: BookingDocument): Promise<void> {
+    return this.money.releaseHold(booking);
   }
 
   private async nextSequence(merchantId: Types.ObjectId): Promise<number> {

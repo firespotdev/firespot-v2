@@ -26,7 +26,12 @@ function shopWith(overrides: Record<string, unknown> = {}) {
     },
     employeeSetup: {
       staff: [
-        { name: "Ada", phoneNumber: "+2348031230000", role: "Stylist", takesBookings: true },
+        {
+          name: "Ada",
+          phoneNumber: "+2348031230000",
+          role: "Stylist",
+          takesBookings: true,
+        },
         { name: "Tunde", phoneNumber: "+2348031230001", takesBookings: false },
       ],
     },
@@ -55,8 +60,9 @@ describe("BookingShopService.load", () => {
 
   it("lets no one be picked when the shop assigns people itself", async () => {
     const merchant = shopWith();
-    (merchant.activeHoursSetup.appointmentAndReservation as any).attendanceMode =
-      "SHOP_ASSIGNS";
+    (
+      merchant.activeHoursSetup.appointmentAndReservation as any
+    ).attendanceMode = "SHOP_ASSIGNS";
     const shop = await service(merchant).load(String(merchantId));
     expect(shop.staff).toEqual([]);
   });
@@ -81,5 +87,43 @@ describe("BookingShopService.load", () => {
     await expect(service(merchant).load(String(merchantId))).rejects.toThrow(
       "This shop isn't taking bookings right now",
     );
+  });
+});
+
+describe("BookingShopService.bookingSlots", () => {
+  it("leaves the booking's own time out of the busy times", async () => {
+    const shops = service(shopWith());
+    const shop = await shops.load(String(merchantId));
+    jest.spyOn(shops, "load").mockResolvedValue(shop);
+    const slots = jest.spyOn(shops, "slots").mockResolvedValue([]);
+    const bookingId = new Types.ObjectId();
+    const result = await shops.bookingSlots(
+      {
+        _id: bookingId,
+        merchantId,
+        services: [
+          {
+            productId: new Types.ObjectId(),
+            name: "Braids",
+            price: 1,
+            durationMinutes: 60,
+            gapMinutes: 0,
+          },
+        ],
+      } as any,
+      "2026-11-20",
+    );
+    expect(slots).toHaveBeenCalledWith(
+      shop,
+      [expect.objectContaining({ durationMinutes: 60 })],
+      "2026-11-20",
+      null,
+      bookingId,
+    );
+    expect(result).toEqual({
+      date: "2026-11-20",
+      timeZone: "Africa/Lagos",
+      slots: [],
+    });
   });
 });

@@ -98,7 +98,7 @@ export class BookingShopService {
     const merchant = await this.userModel
       .findById(merchantId)
       .select(
-        `${PLAN_STATE_PROJECTION} businessName merchantSlug businessImageUrl paystackSubaccountCode paystackCollectionEnabled paystackCollectionChannels activeHoursSetup employeeSetup`,
+        `${PLAN_STATE_PROJECTION} businessName merchantSlug businessImageUrl paystackSubaccountCode paystackCollectionEnabled paystackCollectionChannels activeHoursSetup employeeSetup mainAddress`,
       )
       .exec();
     if (!merchant) throw new NotFoundException("Shop not found");
@@ -137,7 +137,7 @@ export class BookingShopService {
 
   /** What a customer sees on the shop's Services tab. */
   async catalogue(merchantId: string) {
-    const shop = await this.load(merchantId).catch(() => null);
+    const shop = await this.load(merchantId).catch((): null => null);
     if (!shop) return { takesBookings: false, services: [], categories: [] };
     const services = await this.bookable(merchantId);
     const categoryIds = [
@@ -178,14 +178,16 @@ export class BookingShopService {
   async pick(merchantId: string, serviceIds: string[]): Promise<ServiceRow[]> {
     const ids = [...new Set(serviceIds)];
     const found = await this.bookable(merchantId, ids);
-    const byId = new Map(found.map((service) => [String(service._id), service]));
+    const byId = new Map(
+      found.map((service) => [String(service._id), service]),
+    );
     const picked = ids.map((id) => byId.get(id));
     if (picked.some((service) => !service)) {
       throw new BadRequestException(
         "Some of these services can't be booked right now",
       );
     }
-    return picked as ServiceRow[];
+    return picked;
   }
 
   /** The person a customer picked, if this shop lets them pick. */
@@ -199,6 +201,23 @@ export class BookingShopService {
   }
 
   /** Open start times on a date. */
+  /** Free start times for one booking's services, leaving its own time out. */
+  async bookingSlots(booking: BookingDocument, date: string) {
+    const shop = await this.load(String(booking.merchantId));
+    const services = booking.services.map((service) => ({
+      _id: service.productId,
+      name: service.name,
+      price: service.price,
+      durationMinutes: service.durationMinutes,
+      gapMinutes: service.gapMinutes,
+    }));
+    const person = booking.staffKey
+      ? { key: booking.staffKey, name: booking.staffName ?? "" }
+      : null;
+    const slots = await this.slots(shop, services, date, person, booking._id);
+    return { date, timeZone: shop.timeZone, slots };
+  }
+
   async slots(
     shop: BookingShop,
     services: ServiceRow[],
@@ -228,7 +247,10 @@ export class BookingShopService {
       anyone: nextOpenSlot(base, NEXT_FREE_DAYS),
       staff: shop.staff.map((person) => ({
         ...person,
-        nextFree: nextOpenSlot({ ...base, staffKey: person.key }, NEXT_FREE_DAYS),
+        nextFree: nextOpenSlot(
+          { ...base, staffKey: person.key },
+          NEXT_FREE_DAYS,
+        ),
       })),
     };
   }
@@ -319,7 +341,9 @@ export class BookingShopService {
         isArchived: false,
         bookingStatus: "BOOKABLE",
         durationMinutes: { $gte: 5 },
-        ...(ids ? { _id: { $in: ids.map((id) => new Types.ObjectId(id)) } } : {}),
+        ...(ids
+          ? { _id: { $in: ids.map((id) => new Types.ObjectId(id)) } }
+          : {}),
       })
       .select(SERVICE_FIELDS)
       .sort({ createdAt: -1 })

@@ -1,5 +1,17 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { BookingsApi } from './bookings-api'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
+import {
+  BookingsApi,
+  ShopBookingsApi,
+  type Booking,
+  type DeclineReason,
+  type ShopBooking,
+  type ShopBookingTab,
+} from './bookings-api'
 
 export const bookingKey = (id?: string) => ['booking', id]
 
@@ -70,3 +82,81 @@ export const usePayBooking = () =>
     mutationFn: (input: { id: string; channel?: string }) =>
       BookingsApi.pay(input.id, input.channel),
   })
+
+export const useAnswerBookingTime = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; accept: boolean; startsAt?: string }) =>
+      BookingsApi.answer(input.id, input.accept, input.startsAt),
+    onSuccess: (booking: Booking) => {
+      client.setQueryData(bookingKey(booking.id), booking)
+      void client.invalidateQueries({ queryKey: ['my-bookings'] })
+    },
+  })
+}
+
+/** Free times on a day for the customer's booking the shop moved. */
+export const useMovedBookingSlots = (id: string, date: string, enabled = true) =>
+  useQuery({
+    queryKey: ['my-booking-slots', id, date],
+    queryFn: () => BookingsApi.timesFor(id, date),
+    enabled: enabled && Boolean(id && date),
+  })
+
+// ---- shop ----------------------------------------------------------------
+
+export const shopBookingKey = (id?: string) => ['shop-booking', id]
+
+export const useShopBookings = (tab: ShopBookingTab, enabled = true) =>
+  useQuery({
+    queryKey: ['shop-bookings', tab],
+    queryFn: () => ShopBookingsApi.list(tab),
+    enabled,
+  })
+
+export const useShopBooking = (id?: string) =>
+  useQuery({
+    queryKey: shopBookingKey(id),
+    queryFn: () => ShopBookingsApi.get(id ?? ''),
+    enabled: Boolean(id),
+    retry: false,
+  })
+
+export const useShopBookingSlots = (id: string, date: string, enabled = true) =>
+  useQuery({
+    queryKey: ['shop-booking-slots', id, date],
+    queryFn: () => ShopBookingsApi.slots(id, date),
+    enabled: enabled && Boolean(id && date),
+  })
+
+/** After an answer: the booking shows its new state and the lists refresh. */
+const settled = (client: QueryClient) => (booking: ShopBooking) => {
+  client.setQueryData(shopBookingKey(booking.id), booking)
+  void client.invalidateQueries({ queryKey: ['shop-bookings'] })
+}
+
+export const useAcceptBooking = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ShopBookingsApi.accept,
+    onSuccess: settled(client),
+  })
+}
+
+export const useDeclineBooking = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; reason: DeclineReason; note?: string }) =>
+      ShopBookingsApi.decline(input.id, input.reason, input.note),
+    onSuccess: settled(client),
+  })
+}
+
+export const useSuggestBookingTime = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; startsAt: string }) =>
+      ShopBookingsApi.suggest(input.id, input.startsAt),
+    onSuccess: settled(client),
+  })
+}

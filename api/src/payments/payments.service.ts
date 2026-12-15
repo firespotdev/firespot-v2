@@ -28,6 +28,7 @@ import {
   BookingPaymentService,
 } from "../bookings/booking-payment.service";
 import { OrderTimersService } from "../orders/order-timers.service";
+import { BookingTimersService } from "../bookings/booking-timers.service";
 import { DisputesService } from "../payment-cases/disputes.service";
 
 const WEBHOOK_POLL_MS = 5_000;
@@ -55,6 +56,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     private orderPayments: OrderPaymentService,
     private bookingPayments: BookingPaymentService,
     private orderTimers: OrderTimersService,
+    private bookingTimers: BookingTimersService,
   ) {}
 
   onModuleInit() {
@@ -245,6 +247,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     if (event.startsWith("refund.")) {
       await this.refundsService.handleWebhook(event, data);
       await this.orderTimers.handleRefundWebhook(event, data);
+      await this.bookingTimers.handleRefundWebhook(event, data);
     }
 
     if (event.startsWith("charge.dispute.")) {

@@ -8,15 +8,13 @@ import {
   type SlotQuery,
 } from "./booking-rules";
 
-const weekdays: DayHours[] = ["MON", "TUE", "WED", "THU", "FRI"].map(
-  (day) => ({
-    day,
-    enabled: true,
-    opensAt: "09:00",
-    closesAt: "18:00",
-    closesNextDay: false,
-  }),
-);
+const weekdays: DayHours[] = ["MON", "TUE", "WED", "THU", "FRI"].map((day) => ({
+  day,
+  enabled: true,
+  opensAt: "09:00",
+  closesAt: "18:00",
+  closesNextDay: false,
+}));
 
 // Thursday 19 November 2026, 07:00 in Lagos.
 const thursdayMorning = new Date("2026-11-19T06:00:00Z");
@@ -82,9 +80,7 @@ describe("openSlots", () => {
   });
 
   it("skips times that have already passed", () => {
-    const slots = times(
-      openSlots(query({ now: lagos("10:10") })),
-    );
+    const slots = times(openSlots(query({ now: lagos("10:10") })));
     expect(slots[0]).toBe("10:30");
   });
 

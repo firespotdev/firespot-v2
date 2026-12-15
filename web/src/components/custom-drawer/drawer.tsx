@@ -82,6 +82,10 @@ import { RefundOrderDrawer } from '@/components/orders/shop/drawers/refund-order
 import { ShopOrderOptionsDrawer } from '@/components/orders/shop/drawers/shop-order-options-drawer'
 import { MyOrderOptionsDrawer } from '@/components/orders/customer/drawers/my-order-options-drawer'
 import { MyOrderCancelDrawer } from '@/components/orders/customer/drawers/my-order-cancel-drawer'
+import { DeclineBookingDrawer } from '@/components/bookings/shop/decline-booking-drawer'
+import { SuggestTimeDrawer } from '@/components/bookings/shop/suggest-time-drawer'
+import { BookingFeesDrawer } from '@/components/bookings/shop/booking-fees-drawer'
+import { AnswerTimeDrawer } from '@/components/bookings/customer/answer-time-drawer'
 import { MyOrderChangeDrawer } from '@/components/orders/customer/drawers/my-order-change-drawer'
 import { SpotFormDrawer } from './spot-form-drawer'
 import { ExpenseRepaymentDrawer } from './expense-repayment-drawer'
@@ -510,6 +514,36 @@ const DRAWER_CONFIG: Record<
     Content: ExpenseRepaymentDrawer,
     noHeader: true,
     direction: 'bottom',
+  },
+  'booking-decline': {
+    title: 'Why are you declining?',
+    Content: DeclineBookingDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-suggest-time': {
+    title: 'Suggest another time',
+    Content: SuggestTimeDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+  },
+  'booking-fees': {
+    title: 'Fees and payouts',
+    Content: BookingFeesDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-answer-time': {
+    title: 'The shop suggested a new time',
+    Content: AnswerTimeDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
   },
   'record-sale': {
     title: '',

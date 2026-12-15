@@ -98,6 +98,10 @@ export type DrawerContentType =
   | 'my-order-cancel'
   | 'my-order-change'
   | 'expense-repayment'
+  | 'booking-decline'
+  | 'booking-suggest-time'
+  | 'booking-fees'
+  | 'booking-answer-time'
 
 export type DrawerDirection = 'left' | 'right' | 'top' | 'bottom'
 

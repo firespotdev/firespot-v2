@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** "GTBank **** 4821", the shop's primary payout account. */
-function usePayoutAccount(): string | null {
+export function usePayoutAccount(): string | null {
   const { data: profile } = useUserProfile()
   const accounts = profile?.bankAccounts ?? []
   const account = accounts.find((item) => item.isPrimary) ?? accounts[0]

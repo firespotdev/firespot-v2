@@ -1,164 +1,184 @@
 'use client'
 
-import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
+import { MoneyIcon } from '@phosphor-icons/react'
 import {
-  formatDuration,
-  formatSlotDay,
-  formatSlotTime,
-  naira,
-  type Booking,
-} from '@/services/bookings'
+  BlueIcon,
+  DetailRow,
+  OrderCard,
+  OrderSection,
+} from '@/components/orders/shop/order-card-parts'
+import { PersonRow } from '@/components/orders/shop/order-sections'
+import {
+  PoliciesRow,
+  StatusChip,
+  StatusNote,
+} from '@/components/orders/shop/order-status-card'
+import { TimelineList } from '@/components/orders/shop/order-timeline-section'
+import { useMessageShop } from '@/components/orders/customer/use-message-shop'
+import { formatDuration, type Booking, type DeclineReason } from '@/services/bookings'
+import {
+  dayAt,
+  deadlineLabel,
+  isClosed,
+  money,
+  serviceCount,
+  timeRange,
+} from '../booking-format'
+import { bookingSteps } from '../shop/booking-steps'
+import {
+  BookingCharges,
+  BookingServicesRow,
+  BookingWhereRow,
+} from '../shop/shop-booking-sections'
+import { totalMinutes } from '../shop/booking-copy'
 
-const STEPS = ['Request', 'Confirmed', 'In progress', 'Done'] as const
-
-/** Request → Confirmed → In progress → Done, with the reached steps dark. */
-export function BookingStepper({ booking }: { booking: Booking }) {
-  const reached = booking.status === 'confirmed' ? 2 : 1
-  return (
-    <ol className="flex gap-1.5" aria-label="Booking progress">
-      {STEPS.map((step, index) => (
-        <li key={step} className="flex-1">
-          <span
-            className={cn(
-              'block h-1 rounded-full',
-              index < reached ? 'bg-black' : 'bg-[#E5E7EB]',
-            )}
-          />
-          <span
-            className={cn(
-              'mt-1.5 block text-[12px] font-bold',
-              index < reached ? 'text-black' : 'text-[#9CA3AF]',
-            )}
-          >
-            {step}
-          </span>
-        </li>
-      ))}
-    </ol>
-  )
+/** "because they’re fully booked that day". */
+const BECAUSE: Record<DeclineReason, string> = {
+  fully_booked: ' because they’re fully booked that day',
+  staff_unavailable: ' because the stylist isn’t available',
+  unclear: ' because the request was unclear',
+  other: '',
 }
 
-/** What happens next, in plain words. */
-export function BookingStatusCard({ booking }: { booking: Booking }) {
+/** The chip and words for where the booking stands, as the customer frames say. */
+function statusCopy(booking: Booking, now = new Date()): { chip: string; body: string } {
   const shop = booking.merchant.name ?? 'The shop'
-  const confirmed = booking.status === 'confirmed'
-  return (
-    <section className="rounded-[16px] bg-white p-4 shadow-[0px_4px_8px_0px_#0000000A]">
-      <h2 className="text-[16px] font-bold text-black">
-        {confirmed ? 'You’re booked' : 'Waiting for the shop'}
-      </h2>
-      <p className="mt-1 text-[14px] leading-[140%] font-medium text-[#6B7280]">
-        {confirmed
-          ? `${shop} confirmed your booking for ${formatSlotDay(booking.startsAt)}.`
-          : `${shop} has until ${booking.respondBy ? formatSlotTime(booking.respondBy) : 'soon'} to accept or decline. If they don’t answer, your ${naira(booking.deposit)} deposit comes back.`}
-      </p>
-    </section>
-  )
+  const paid = Boolean(booking.depositPaidAt) && booking.deposit > 0
+  const deposit = money(booking.deposit)
+  const back = paid ? ` Your ${deposit} deposit is on its way back to you.` : ''
+  const what =
+    booking.services.length === 1 ? 'Your booking is' : `Your ${serviceCount(booking.services.length)} are`
+  switch (booking.status) {
+    case 'confirmed':
+      return {
+        chip: 'Confirmed',
+        body: `${what} confirmed for ${dayAt(booking.startsAt, now)}. You’ll get a reminder the day before and 2 hours before.`,
+      }
+    case 'suggested':
+      return {
+        chip: 'New time suggested',
+        body: `${shop} can’t do ${booking.requestedStartsAt ? dayAt(booking.requestedStartsAt, now) : 'the time you asked for'} and suggested ${dayAt(booking.startsAt, now)}. Answer by ${deadlineLabel(booking.answerBy, now)}, or the booking closes${paid ? ' and your deposit comes back' : ''}.`,
+      }
+    case 'declined':
+      return booking.closedBy === 'customer'
+        ? { chip: 'Closed', body: `You turned down the new time.${back}` }
+        : {
+            chip: 'Declined',
+            body: `${shop} couldn’t take your booking${booking.declineReason ? BECAUSE[booking.declineReason] : ''}.${back}`,
+          }
+    case 'unanswered':
+      return booking.closedBy === 'customer'
+        ? {
+            chip: 'Closed',
+            body: `You didn’t answer the new time in time, so the booking closed.${back}`,
+          }
+        : {
+            chip: 'Expired',
+            body: `${shop} didn’t answer by ${deadlineLabel(booking.respondBy ?? booking.closedAt, now)}, so your request expired.${back}`,
+          }
+    default:
+      return {
+        chip: 'Waiting for the shop',
+        body: `${shop} has until ${deadlineLabel(booking.respondBy, now)} to accept, suggest another time or decline. If they don’t answer, your ${deposit} deposit comes back automatically.`,
+      }
+  }
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** The chip, what's happening, and the shop's policies. */
+export function BookingStatusCard({ booking }: { booking: Booking }) {
+  const copy = statusCopy(booking)
   return (
-    <section>
-      <h2 className="mb-2 text-[13px] font-bold tracking-[0.5px] text-[#9CA3AF] uppercase">
-        {title}
-      </h2>
-      <div className="divide-y divide-[#F1F1F1] rounded-[16px] bg-white px-4 shadow-[0px_4px_8px_0px_#0000000A]">
-        {children}
-      </div>
-    </section>
-  )
-}
-
-function Row({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-4 py-3 text-[14px] font-medium">
-      <span className="text-[#6B7280]">{label}</span>
-      <span className="text-right font-bold text-black">{value}</span>
+    <div className="flex flex-col gap-2">
+      <StatusChip>{copy.chip}</StatusChip>
+      <StatusNote>{copy.body}</StatusNote>
+      <PoliciesRow
+        href={`/business?businessId=${encodeURIComponent(booking.merchant.id)}`}
+        label="The shop’s policies apply."
+      />
     </div>
   )
 }
 
-/** The services and money. */
-export function BookingMoneySection({ booking }: { booking: Booking }) {
-  const minutes = booking.services.reduce((s, x) => s + x.durationMinutes, 0)
-  const count = booking.services.length
+/** "₦10,000 on its way back · To your bank · 1 to 3 working days". */
+export function BookingRefundSection({ booking }: { booking: Booking }) {
+  if (!isClosed(booking) || !booking.depositPaidAt || booking.deposit <= 0) return null
+  const done = booking.refund?.status === 'processed'
   return (
-    <Section title="Booking details">
-      <Row
-        label={`${count} service${count === 1 ? '' : 's'} · ${formatDuration(minutes)}`}
-        value={booking.services.map((service) => service.name).join(', ')}
-      />
-      <Row label="Total" value={naira(booking.total)} />
-      <Row label="Deposit" value={naira(booking.deposit)} />
-      <Row label="Balance at appointment" value={naira(booking.balance)} />
-      <Row
-        label="Paid so far"
-        value={naira(booking.depositPaidAt ? booking.deposit : 0)}
-      />
-    </Section>
+    <OrderSection title="Refund">
+      <div className="flex items-center gap-2 p-3">
+        <BlueIcon>
+          <MoneyIcon weight="fill" />
+        </BlueIcon>
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] leading-5 font-bold text-black">
+            {money(booking.deposit)} {done ? 'refunded' : 'on its way back'}
+          </p>
+          <p className="text-[12px] leading-4 font-medium text-black/50">
+            {done ? 'Back in your bank' : 'To your bank · 1 to 3 working days'}
+          </p>
+        </div>
+      </div>
+    </OrderSection>
   )
 }
 
-/** Where, when and who. */
+/** The services, the money and what's been paid. */
+export function BookingMoneySection({ booking }: { booking: Booking }) {
+  return (
+    <OrderSection title="Booking details">
+      <BookingServicesRow booking={booking} />
+      <div className="flex flex-col gap-3 px-3 pt-3 pb-5">
+        <BookingCharges booking={booking} />
+        <DetailRow label="Paid so far">
+          {money(booking.depositPaidAt ? booking.deposit : 0)}
+        </DetailRow>
+      </div>
+    </OrderSection>
+  )
+}
+
+/** The shop: name, area, and a way to message them. */
+export function BookingShopSection({ booking }: { booking: Booking }) {
+  const { message } = useMessageShop()
+  const { merchant } = booking
+  return (
+    <OrderSection title="Shop">
+      <PersonRow
+        name={merchant.name ?? 'Shop'}
+        line={merchant.area ?? 'See their shop'}
+        photo={merchant.imageUrl}
+        onChat={() => message(merchant.id)}
+      />
+    </OrderSection>
+  )
+}
+
+/** Where, when and who; how long it takes once the booking has closed. */
 export function BookingAppointmentSection({ booking }: { booking: Booking }) {
   return (
-    <Section title="Appointment">
-      <Row label="Shop" value={booking.merchant.name ?? '—'} />
-      <Row
-        label="Date"
-        value={`${formatSlotDay(booking.startsAt)} – ${formatSlotTime(booking.endsAt)}`}
-      />
-      <Row label="Attended by" value={booking.staffName ?? 'Anyone free'} />
-    </Section>
+    <OrderSection title="Appointment" bare>
+      <OrderCard>
+        <BookingWhereRow booking={booking} />
+        <div className="flex flex-col gap-3 border-t border-[#F1F1F1] p-3">
+          <DetailRow label="Date">{timeRange(booking)}</DetailRow>
+          {booking.requestedStartsAt && (
+            <DetailRow label="You asked for">{dayAt(booking.requestedStartsAt)}</DetailRow>
+          )}
+          {isClosed(booking) ? (
+            <DetailRow label="Duration">{formatDuration(totalMinutes(booking))}</DetailRow>
+          ) : (
+            <DetailRow label="Attended by">{booking.staffName ?? 'Anyone free'}</DetailRow>
+          )}
+        </div>
+      </OrderCard>
+    </OrderSection>
   )
 }
 
-/** What has happened and what comes next. */
 export function BookingTimelineSection({ booking }: { booking: Booking }) {
-  const steps = [
-    {
-      title: 'Booking requested',
-      detail: booking.requestedAt ? formatSlotDay(booking.requestedAt) : '',
-      done: true,
-    },
-    {
-      title: `Deposit paid ${naira(booking.deposit)}`,
-      detail: booking.depositPaidAt ? formatSlotDay(booking.depositPaidAt) : '',
-      done: Boolean(booking.depositPaidAt),
-    },
-    {
-      title: 'Shop accepts',
-      detail: booking.confirmedAt
-        ? formatSlotDay(booking.confirmedAt)
-        : booking.respondBy
-          ? `By ${formatSlotDay(booking.respondBy)}`
-          : '',
-      done: booking.status === 'confirmed',
-    },
-    { title: 'Reminders', detail: '24 hrs and 2 hrs before', done: false },
-    { title: 'Done · balance paid', detail: `${naira(booking.balance)} at the end`, done: false },
-  ].filter((step) => booking.deposit > 0 || !step.title.startsWith('Deposit'))
   return (
-    <Section title="Timeline">
-      {steps.map((step) => (
-        <div key={step.title} className="flex gap-3 py-3">
-          <span
-            className={cn(
-              'mt-1.5 size-2.5 shrink-0 rounded-full',
-              step.done ? 'bg-[#24C166]' : 'bg-[#D1D5DB]',
-            )}
-          />
-          <div>
-            <p className="text-[14px] font-bold text-black">{step.title}</p>
-            {step.detail && (
-              <p className="mt-0.5 text-[13px] font-medium text-[#6B7280]">
-                {step.detail}
-              </p>
-            )}
-          </div>
-        </div>
-      ))}
-    </Section>
+    <OrderSection title="Timeline">
+      <TimelineList steps={bookingSteps(booking, 'customer')} />
+    </OrderSection>
   )
 }
