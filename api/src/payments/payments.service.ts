@@ -23,6 +23,10 @@ import {
 } from "../schemas/paystack-webhook-event.schema";
 import { RefundsService } from "../payment-cases/refunds.service";
 import { OrderPaymentService } from "../orders/order-payment.service";
+import {
+  BOOKING_REFERENCE_PREFIX,
+  BookingPaymentService,
+} from "../bookings/booking-payment.service";
 import { OrderTimersService } from "../orders/order-timers.service";
 import { DisputesService } from "../payment-cases/disputes.service";
 
@@ -49,6 +53,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     private refundsService: RefundsService,
     private disputesService: DisputesService,
     private orderPayments: OrderPaymentService,
+    private bookingPayments: BookingPaymentService,
     private orderTimers: OrderTimersService,
   ) {}
 
@@ -227,6 +232,11 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         await this.salesService.confirmPaystackSale(reference, data);
       } else if (reference && reference.startsWith("CHK-")) {
         await this.orderPayments.confirmPayment(reference, data);
+      } else if (
+        reference &&
+        reference.startsWith(BOOKING_REFERENCE_PREFIX)
+      ) {
+        await this.bookingPayments.confirmPayment(reference, data);
       } else {
         await this.qrKitsService.completeActivationByWebhook(reference, data);
       }

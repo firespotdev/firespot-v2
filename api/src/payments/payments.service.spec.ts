@@ -121,6 +121,7 @@ const makeService = (validSignature = true) => {
   const disputesService = { handleWebhook: jest.fn() }
 
   const orderPayments = { confirmPayment: jest.fn().mockResolvedValue(null) }
+  const bookingPayments = { confirmPayment: jest.fn().mockResolvedValue(null) }
   const orderTimers = { handleRefundWebhook: jest.fn().mockResolvedValue(undefined) }
   const service = new PaymentsService(
     paystackService as any,
@@ -132,6 +133,7 @@ const makeService = (validSignature = true) => {
     refundsService as any,
     disputesService as any,
     orderPayments as any,
+    bookingPayments as any,
     orderTimers as any,
   )
   jest.spyOn((service as any).logger, 'error').mockImplementation(() => {})
@@ -146,6 +148,7 @@ const makeService = (validSignature = true) => {
     webhookEventModel,
     refundsService,
     disputesService,
+    bookingPayments,
   }
 }
 
@@ -155,6 +158,14 @@ const process = (service: PaymentsService, payload: any) =>
 
 describe('PaymentsService.handleWebhook', () => {
   afterEach(() => jest.clearAllMocks())
+
+  it('sends a paid booking deposit to the booking handler, not QR kits', async () => {
+    const { service, bookingPayments, qrKitsService } = makeService()
+    const data = { reference: 'BKG-ABC123', status: 'success' }
+    await process(service, { event: 'charge.success', data })
+    expect(bookingPayments.confirmPayment).toHaveBeenCalledWith('BKG-ABC123', data)
+    expect(qrKitsService.completeActivationByWebhook).not.toHaveBeenCalled()
+  })
 
   it('rejects a forged signature before doing any work', async () => {
     const { service, merchantPlansService } = makeService(false)

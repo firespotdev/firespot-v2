@@ -22,9 +22,12 @@ import { Activity } from './activity'
 import { ItemsTab } from './items-tab'
 import { Feedback } from './feedback'
 import { AboutTab } from './about-tab'
+import { ServicesTab } from '@/components/bookings/customer'
+import { useServiceCatalogue } from '@/services/bookings'
 
 export type BusinessTab =
   | 'items'
+  | 'services'
   | 'posts'
   | 'feedback'
   | 'activity'
@@ -168,6 +171,9 @@ export function MerchantProfile({
   isScrolled,
 }: MerchantProfileProps) {
   const statsContainerRef = useRef<HTMLDivElement>(null)
+  const takesBookings = Boolean(
+    useServiceCatalogue(business.id).data?.takesBookings,
+  )
   const [showLeftArrow, setShowLeftArrow] = useState(false)
   const [showRightArrow, setShowRightArrow] = useState(true)
 
@@ -189,6 +195,9 @@ export function MerchantProfile({
 
   const tabItems: Array<{ value: BusinessTab; label: string }> = [
     { value: 'items', label: 'Items' },
+    ...(takesBookings
+      ? [{ value: 'services' as const, label: 'Services' }]
+      : []),
     { value: 'posts', label: 'Posts' },
     { value: 'feedback', label: 'Feedback' },
     { value: 'activity', label: 'Activity' },
@@ -459,6 +468,10 @@ export function MerchantProfile({
             serialNumber={business.serialNumber}
             isScrolled={isScrolled}
           />
+        )}
+
+        {activeTab === 'services' && (
+          <ServicesTab businessId={business.id} isScrolled={isScrolled} />
         )}
 
         {activeTab === 'posts' && (

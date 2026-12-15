@@ -1,0 +1,111 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Request,
+  UseGuards,
+} from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { BookingShopService } from "./booking-shop.service";
+import { BookingsService } from "./bookings.service";
+import {
+  BookingServicesQuery,
+  BookingSlotsQuery,
+  CreateBookingDto,
+  PayBookingDto,
+} from "./dto/booking.dto";
+
+type AuthedRequest = { user: { userId: string } };
+
+/** What a shop offers and when. No sign-in needed. */
+@ApiTags("bookings")
+@Controller("public/bookings/:merchantId")
+export class PublicBookingsController {
+  constructor(private readonly shops: BookingShopService) {}
+
+  @Get("services")
+  @ApiOperation({ summary: "The services a shop takes bookings for" })
+  services(@Param("merchantId") merchantId: string) {
+    return this.shops.catalogue(merchantId);
+  }
+
+  @Get("services/:serviceId")
+  @ApiOperation({ summary: "One bookable service" })
+  service(
+    @Param("merchantId") merchantId: string,
+    @Param("serviceId") serviceId: string,
+  ) {
+    return this.shops.service(merchantId, serviceId);
+  }
+
+  @Get("people")
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: "Who can attend, and when each is next free" })
+  async people(
+    @Param("merchantId") merchantId: string,
+    @Query() query: BookingServicesQuery,
+  ) {
+    const shop = await this.shops.load(merchantId);
+    const services = await this.shops.pick(merchantId, query.serviceIds);
+    return this.shops.people(shop, services);
+  }
+
+  @Get("slots")
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({ summary: "Open start times on a date" })
+  async slots(
+    @Param("merchantId") merchantId: string,
+    @Query() query: BookingSlotsQuery,
+  ) {
+    const shop = await this.shops.load(merchantId);
+    const services = await this.shops.pick(merchantId, query.serviceIds);
+    const person = this.shops.person(shop, query.staff);
+    const slots = await this.shops.slots(shop, services, query.date, person);
+    return { date: query.date, timeZone: shop.timeZone, slots };
+  }
+}
+
+@ApiTags("bookings")
+@ApiBearerAuth()
+@Controller("bookings")
+@UseGuards(JwtAuthGuard)
+export class BookingsController {
+  constructor(private readonly bookings: BookingsService) {}
+
+  @Post()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: "Hold a time and price the deposit" })
+  create(@Request() req: AuthedRequest, @Body() dto: CreateBookingDto) {
+    return this.bookings.create(req.user.userId, dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: "Your bookings" })
+  list(@Request() req: AuthedRequest) {
+    return this.bookings.list(req.user.userId);
+  }
+
+  @Get(":id")
+  @ApiOperation({ summary: "One of your bookings" })
+  get(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.bookings.get(req.user.userId, id);
+  }
+
+  @Post(":id/pay")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: "Pay the deposit with Paystack" })
+  pay(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: PayBookingDto,
+  ) {
+    return this.bookings.pay(req.user.userId, id, dto);
+  }
+}

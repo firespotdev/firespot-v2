@@ -34,6 +34,7 @@ import { PostsModule } from './posts/posts.module'
 import { ChatsModule } from './chats/chats.module'
 import { OrdersModule } from './orders/orders.module'
 import { ExpensesModule } from './expenses/expenses.module'
+import { BookingsModule } from './bookings/bookings.module'
 import { SavedModule } from './saved/saved.module'
 
 @Module({
@@ -75,6 +76,7 @@ import { SavedModule } from './saved/saved.module'
     MerchantPlansModule,
     KycModule,
     FeedbackModule,
+    BookingsModule,
     MerchantReferralsModule,
     PayoutsModule,
     PaymentCasesModule,

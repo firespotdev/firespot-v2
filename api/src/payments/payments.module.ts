@@ -1,4 +1,5 @@
 import { OrdersModule } from "../orders/orders.module";
+import { BookingsModule } from "../bookings/bookings.module";
 import { Module, forwardRef } from "@nestjs/common";
 import { PaymentsController } from "./payments.controller";
 import { PaymentsService } from "./payments.service";
@@ -26,6 +27,7 @@ import { PaymentCasesModule } from "../payment-cases/payment-cases.module";
     forwardRef(() => SalesModule),
     PaymentCasesModule,
     OrdersModule,
+    BookingsModule,
   ],
   controllers: [PaymentsController],
   providers: [PaymentsService],

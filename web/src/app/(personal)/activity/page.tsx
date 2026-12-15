@@ -12,6 +12,7 @@ import { useMyRecentScans, type RecentScan } from '@/services/scans'
 import { useReportSaleContexts } from '@/services/reports'
 import { useFavorites } from '@/services/favorites'
 import { useMyOrders, type MyOrderListItem } from '@/services/orders'
+import { useMyBookings, type Booking } from '@/services/bookings'
 import { useDrawerStore } from '@/services/drawer'
 import type { CustomerSale } from '@/services/sales/interface'
 import {
@@ -21,6 +22,7 @@ import {
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   ActivityRow,
+  BookingActivityRow,
   NeedsYouSection,
   OrderActivityRow,
   ScanActivityRow,
@@ -69,6 +71,7 @@ type FeedItem =
   | { kind: 'sale'; key: string; at: string | Date; sale: CustomerSale }
   | { kind: 'scan'; key: string; at: string; scan: RecentScan }
   | { kind: 'order'; key: string; at: string; order: MyOrderListItem }
+  | { kind: 'booking'; key: string; at: string; booking: Booking }
 
 const dayDetails = (raw?: string | Date) => {
   const date = raw ? new Date(raw) : new Date()
@@ -107,6 +110,7 @@ function ActivityContent() {
   const { data: recentScans } = useMyRecentScans()
   // Orders bought on Firespot; a finished one also shows as its sale.
   const { data: myOrders } = useMyOrders()
+  const { data: myBookings } = useMyBookings()
   useFavorites()
   const openDrawer = useDrawerStore((state) => state.openDrawer)
   const [activeTab, setActiveTab] = useState<ActivityTab>('ALL')
@@ -142,8 +146,8 @@ function ActivityContent() {
         )
       case 'PAYMENTS':
         return scopedSales.filter((sale) => saleItemCount(sale) === 0)
-      // ORDERS lists Firespot orders, RECENTS scanned businesses, and
-      // bookings don't exist yet: none of them list sales.
+      // ORDERS lists Firespot orders, BOOKINGS bookings and RECENTS scanned
+      // businesses: none of them list sales.
       case 'ORDERS':
       case 'BOOKINGS':
       case 'RECENTS':
@@ -192,10 +196,24 @@ function ActivityContent() {
               order,
             }))
         : []
-    return [...saleItems, ...scanItems, ...orderItems].sort(
+    const bookingItems: FeedItem[] =
+      activeTab === 'BOOKINGS' || activeTab === 'ALL'
+        ? (myBookings?.bookings || [])
+            .filter(
+              (booking) =>
+                !merchantFilter || booking.merchant.id === merchantFilter.id,
+            )
+            .map((booking) => ({
+              kind: 'booking',
+              key: `booking-${booking.id}`,
+              at: booking.requestedAt ?? booking.createdAt,
+              booking,
+            }))
+        : []
+    return [...saleItems, ...scanItems, ...orderItems, ...bookingItems].sort(
       (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
     )
-  }, [filteredSales, recentScans, myOrders, activeTab, merchantFilter])
+  }, [filteredSales, recentScans, myOrders, myBookings, activeTab, merchantFilter])
 
   const feedGroups = useMemo(
     () => groupByDay(feedItems, (item) => item.at),
@@ -345,6 +363,11 @@ function ActivityContent() {
                     {group.items.map((item) =>
                       item.kind === 'order' ? (
                         <OrderActivityRow key={item.key} order={item.order} />
+                      ) : item.kind === 'booking' ? (
+                        <BookingActivityRow
+                          key={item.key}
+                          booking={item.booking}
+                        />
                       ) : item.kind === 'sale' ? (
                         <ActivityRow
                           key={item.key}

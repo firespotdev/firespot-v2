@@ -12,6 +12,9 @@ import {
 } from '@/components/ui'
 import { NumberStepper } from '@/components/shop/number-stepper'
 import type { BookingStatus } from '@/services/products/productsApi'
+import { formatDuration } from '@/services/bookings/format'
+
+export { formatDuration }
 
 const GAP_STEP_MINUTES = 15
 const MAX_GAP_MINUTES = 240
@@ -31,15 +34,6 @@ const STATUS_HINTS: Record<BookingStatus, string> = {
   BOOKABLE: 'Customers can book and pay a deposit.',
   PAUSED: "Hidden from customers until you turn it back on.",
   QUOTE_FIRST: 'Price on request. Customers ask for a quote first.',
-}
-
-/** "4 hrs", "1 hr 30 min", "45 min". */
-export function formatDuration(minutes: number) {
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  const hourText = hours ? `${hours} ${hours === 1 ? 'hr' : 'hrs'}` : ''
-  const minuteText = rest ? `${rest} min` : ''
-  return [hourText, minuteText].filter(Boolean).join(' ')
 }
 
 export function serviceStatusLabel(status: BookingStatus = 'BOOKABLE') {
