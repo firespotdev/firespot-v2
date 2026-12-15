@@ -23,6 +23,8 @@ import {
 } from "./dto/booking.dto";
 import {
   AnswerBookingTimeDto,
+  CheckInBookingDto,
+  CollectBalanceDto,
   DeclineBookingDto,
   ShopBookingListQuery,
   ShopBookingSlotsQuery,
@@ -117,6 +119,20 @@ export class BookingsController {
     return this.bookings.pay(req.user.userId, id, dto);
   }
 
+  @Post(":id/balance/pay")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Pay the balance the shop asked for, with Paystack",
+  })
+  payBalance(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: PayBookingDto,
+  ) {
+    return this.bookings.payBalance(req.user.userId, id, dto);
+  }
+
   @Post(":id/answer")
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -197,5 +213,50 @@ export class ShopBookingsController {
     @Body() dto: SuggestBookingTimeDto,
   ) {
     return this.bookings.suggest(req.user.userId, id, dto);
+  }
+
+  @Post(":id/check-in")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Check the customer in with their QR or PIN" })
+  checkIn(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: CheckInBookingDto,
+  ) {
+    return this.bookings.checkIn(req.user.userId, id, dto);
+  }
+
+  @Post(":id/extend")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Add 30 minutes to a visit that is running over" })
+  extend(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.bookings.extend(req.user.userId, id);
+  }
+
+  @Post(":id/collect")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Ask the customer to pay the balance, or part of it",
+  })
+  collect(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: CollectBalanceDto,
+  ) {
+    return this.bookings.collect(req.user.userId, id, dto);
+  }
+
+  @Post(":id/collect/cash")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Record the amount asked as paid in cash" })
+  recordCash(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.bookings.recordCash(req.user.userId, id);
+  }
+
+  @Post(":id/no-show")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Mark that the customer didn't come" })
+  noShow(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.bookings.noShow(req.user.userId, id);
   }
 }

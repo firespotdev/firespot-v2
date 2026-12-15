@@ -12,6 +12,7 @@ import {
   relativeDay,
   serviceCount,
 } from '../booking-format'
+import { isBookingDay, minutesLate, remindersSent } from '../booking-day-format'
 
 export { bookingDay }
 
@@ -76,10 +77,17 @@ export function shopStatusCopy(
         body: `You suggested ${dayAt(booking.startsAt, now)} instead of ${booking.requestedStartsAt ? dayAt(booking.requestedStartsAt, now) : 'the time asked for'}. ${who} has until ${deadlineLabel(booking.answerBy, now)} to answer. If ${who} turns it down or doesn’t answer, the deposit goes back.`,
       }
     case 'confirmed':
+      return confirmedCopy(booking, who, now)
+    case 'in_progress':
+      return inProgressCopy(booking, who)
+    case 'done':
       return {
-        chip: `Confirmed · ${relativeDay(booking.startsAt, now)}, ${formatSlotTime(booking.startsAt)}`,
-        body: `${who} is booked for ${dayAt(booking.startsAt, now)} for ${what}. ${who} gets reminders the day before and 2 hours before.`,
+        chip: booking.balanceDue === 0 ? 'Done · paid in full' : 'Done',
+        body: `Finished at ${formatSlotTime(booking.doneAt ?? booking.endsAt)}.${booking.balancePaid > 0 ? ` ${who} paid the ${money(booking.balancePaid)} balance.` : ''} Saved to your Sales and their receipts. We’ll ask them for a review tomorrow.`,
       }
+    case 'no_show':
+      // No Figma frame after the shop marks a no-show yet.
+      return { chip: 'No-show', body: '' }
     case 'declined':
       return booking.closedBy === 'customer'
         ? {
@@ -104,6 +112,57 @@ export function shopStatusCopy(
       return { chip: booking.status, body: '' }
   }
 }
+
+/** Confirmed: the day ahead, or how late the customer is. */
+function confirmedCopy(
+  booking: ShopBooking,
+  who: string,
+  now: Date,
+): { chip: string; body: string } {
+  const what = serviceCount(booking.services.length)
+  const late = minutesLate(booking, now)
+  if (late > 0) {
+    const paid = Boolean(booking.depositPaidAt) && booking.deposit > 0
+    const messaged = booking.lateNoticeAt
+      ? ` We messaged them at ${formatSlotTime(booking.lateNoticeAt)}.`
+      : ''
+    const kept = paid
+      ? ` Under your policy you keep the ${money(booking.deposit)} deposit after 30 minutes. They agreed to this when they paid.`
+      : ''
+    return {
+      chip: `${late} min late`,
+      body: `${who} was due at ${formatSlotTime(booking.startsAt)} and hasn’t checked in.${messaged}${kept}`,
+    }
+  }
+  const sent = remindersSent(booking, now)
+  const reminders = sent
+    ? `They got reminders ${sent.replace(/^Sent /, '')}.`
+    : `${who} gets reminders the day before and 2 hours before.`
+  const scan = isBookingDay(booking, now) ? ' Scan their QR when they arrive.' : ''
+  return {
+    chip: `Confirmed · ${relativeDay(booking.startsAt, now)}, ${formatSlotTime(booking.startsAt)}`,
+    body: `${who} is booked for ${dayAt(booking.startsAt, now)} for ${what}. ${reminders}${scan}`,
+  }
+}
+
+/** In progress: when it started, what follows, and what's owed at the end. */
+function inProgressCopy(booking: ShopBooking, who: string): { chip: string; body: string } {
+  const [first, second] = booking.services
+  const secondAt = second
+    ? new Date(new Date(booking.startsAt).getTime() + first.durationMinutes * 60_000).toISOString()
+    : null
+  const follows = second && secondAt ? ` ${second.name} follows at ${formatSlotTime(secondAt)}.` : ''
+  const owes =
+    booking.balanceDue > 0
+      ? ` ${who} owes ${money(booking.balanceDue)} when you finish.`
+      : ' Nothing left to collect.'
+  return {
+    chip: `In progress · ends about ${formatSlotTime(booking.endsAt)}`,
+    body: `Started at ${formatSlotTime(booking.checkedInAt ?? booking.startsAt)} with ${first?.name ?? what(booking)}.${follows}${owes}`,
+  }
+}
+
+const what = (booking: ShopBooking) => serviceCount(booking.services.length)
 
 /** Where the refunded deposit is, as the refund card says it. */
 export function refundLine(booking: Pick<ShopBooking, 'refund'>): string {

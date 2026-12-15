@@ -3,6 +3,12 @@ import { Types } from "mongoose";
 import { BookingsService } from "./bookings.service";
 
 /** Where a shop is; BookingPlacesService has its own spec. */
+const balance = {
+  settlePending: jest.fn((booking: any) => Promise.resolve(booking)),
+  pay: jest.fn(() =>
+    Promise.resolve({ status: "redirect", authorizationUrl: "https://pay" }),
+  ),
+};
 const places = {
   forShop: jest.fn(() => Promise.resolve({})),
   forShops: jest.fn(() => Promise.resolve(new Map())),
@@ -90,6 +96,7 @@ function setup(
     {} as any,
     {} as any,
     places as any,
+    balance as any,
   );
   return { service, bookingModel, payments, created, assertOpen };
 }
@@ -118,6 +125,8 @@ describe("BookingsService.create", () => {
       before + 10 * 60_000,
     );
     expect(payments.send).not.toHaveBeenCalled();
+    expect(created[0].pin).toMatch(/^\d{4}$/);
+    expect(created[0].checkInToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
   });
 
   it("sends the request at once when there's no deposit", async () => {
@@ -193,6 +202,7 @@ describe("BookingsService answering a new time", () => {
       {} as any,
       decisions as any,
       places as any,
+      balance as any,
     );
     return { service, bookingModel, shops, decisions };
   }
@@ -219,5 +229,119 @@ describe("BookingsService answering a new time", () => {
       customerUserId: customerId,
     });
     expect(shops.bookingSlots).toHaveBeenCalledWith(booking, "2026-11-19");
+  });
+});
+
+describe("BookingsService check-in codes", () => {
+  const bookingId = new Types.ObjectId();
+  const confirmed: any = {
+    _id: bookingId,
+    merchantId,
+    customerUserId: customerId,
+    status: "confirmed",
+    startsAt: new Date(startsAt),
+    endsAt: new Date(startsAt),
+    depositPaidAt: new Date(),
+    total: 30_000,
+    deposit: 7_500,
+    services: [],
+    balancePayments: [],
+  };
+
+  function opening(found: any) {
+    const saved = { ...found, pin: "1234", checkInToken: "t".repeat(32) };
+    const bookingModel = {
+      findOne: jest.fn(() => ({ select: () => exec(found) })),
+      updateOne: jest.fn(() => exec({})),
+      findById: jest.fn(() => ({ select: () => exec(saved) })),
+    };
+    const shops = { load: jest.fn(() => Promise.reject(new Error("offline"))) };
+    const service = new BookingsService(
+      bookingModel as any,
+      {} as any,
+      shops as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      places as any,
+      balance as any,
+    );
+    return { service, bookingModel };
+  }
+
+  it("shows the customer the PIN and QR on a confirmed booking", async () => {
+    const { service, bookingModel } = opening({
+      ...confirmed,
+      pin: "7314",
+      checkInToken: "q".repeat(32),
+    });
+
+    const view = await service.get(String(customerId), String(bookingId));
+
+    expect(view.checkIn?.pin).toBe("7314");
+    expect(view.checkIn?.qrUrl).toContain(
+      `/bookings/${String(bookingId)}/check-in?code=`,
+    );
+    expect(bookingModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("gives a booking made before check-in codes existed its codes", async () => {
+    const { service, bookingModel } = opening({ ...confirmed });
+
+    const view = await service.get(String(customerId), String(bookingId));
+
+    expect(bookingModel.updateOne).toHaveBeenCalledWith(
+      { _id: bookingId, checkInToken: { $exists: false } },
+      {
+        $set: {
+          pin: expect.stringMatching(/^\d{4}$/),
+          checkInToken: expect.any(String),
+        },
+      },
+    );
+    expect(view.checkIn?.pin).toBe("1234");
+  });
+});
+
+describe("BookingsService paying the balance", () => {
+  const bookingId = new Types.ObjectId();
+  const started: any = {
+    _id: bookingId,
+    merchantId,
+    customerUserId: customerId,
+    status: "in_progress",
+    balanceRequest: { amount: 22_500, requestedAt: new Date() },
+  };
+
+  it("opens the shop's checkout for what it asked", async () => {
+    const shop = { staff: [], canPayOnline: true, merchant: {} };
+    const bookingModel = { findOne: jest.fn(() => exec(started)) };
+    const shops = { load: jest.fn(() => Promise.resolve(shop)) };
+    const service = new BookingsService(
+      bookingModel as any,
+      {} as any,
+      shops as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      places as any,
+      balance as any,
+    );
+
+    const result = await service.payBalance(
+      String(customerId),
+      String(bookingId),
+      {},
+    );
+
+    expect(balance.pay).toHaveBeenCalledWith(
+      started,
+      shop,
+      String(customerId),
+      undefined,
+    );
+    expect(result.authorizationUrl).toBe("https://pay");
   });
 });

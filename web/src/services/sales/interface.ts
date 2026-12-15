@@ -1,6 +1,6 @@
 export type SaleStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'OUTSTANDING' | 'ARCHIVED';
 export type CustomerType = 'New' | 'Repeat';
-export type SaleSource = 'QR scan' | 'Link shared' | 'Manual' | 'Order';
+export type SaleSource = 'QR scan' | 'Link shared' | 'Manual' | 'Order' | 'Booking';
 export type PaymentMethod = 'Bank Transfer' | 'Cash' | 'POS' | 'Other';
 
 export interface SaleItem {
@@ -127,6 +127,8 @@ export interface Sale {
   customerFingerprint?: string;
   customerType?: CustomerType;
   source?: SaleSource;
+  /** The booking this sale paid part of the balance for. */
+  bookingBalanceOf?: string;
   status: SaleStatus;
   reference?: string;
   amount?: number;

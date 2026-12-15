@@ -98,7 +98,7 @@ export class BookingShopService {
     const merchant = await this.userModel
       .findById(merchantId)
       .select(
-        `${PLAN_STATE_PROJECTION} businessName merchantSlug businessImageUrl paystackSubaccountCode paystackCollectionEnabled paystackCollectionChannels activeHoursSetup employeeSetup mainAddress`,
+        `${PLAN_STATE_PROJECTION} businessName fullName merchantSlug businessImageUrl paystackSubaccountCode paystackCollectionEnabled paystackCollectionChannels activeHoursSetup employeeSetup mainAddress`,
       )
       .exec();
     if (!merchant) throw new NotFoundException("Shop not found");

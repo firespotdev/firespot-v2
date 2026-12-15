@@ -20,6 +20,8 @@ import {
 } from "./booking-payment.service";
 import { BookingDecisionsService } from "./booking-decisions.service";
 import { bookingDeposit, bookingLength } from "./booking-rules";
+import { generateHandoverToken, generateOrderPin } from "../orders/order-codes";
+import { BookingBalanceService } from "./booking-balance.service";
 import { BookingPlacesService } from "./booking-places.service";
 import {
   BookingShopService,
@@ -57,6 +59,7 @@ export class BookingsService {
     private readonly paystack: PaystackService,
     private readonly decisions: BookingDecisionsService,
     private readonly places: BookingPlacesService,
+    private readonly balance: BookingBalanceService,
   ) {}
 
   /** Holds the time while the customer pays, or sends it if there's no deposit. */
@@ -106,6 +109,8 @@ export class BookingsService {
       deposit,
       status: "held",
       holdExpiresAt: new Date(Date.now() + HOLD_MS),
+      pin: generateOrderPin(),
+      checkInToken: generateHandoverToken(),
     });
     await this.keepIfFirst(shop, held);
 
@@ -115,8 +120,11 @@ export class BookingsService {
   }
 
   async get(customerId: string, bookingId: string) {
-    const found = await this.own(customerId, bookingId);
-    const booking = (await this.refresh(found)) ?? found;
+    const found = await this.withCheckIn(
+      await this.own(customerId, bookingId, "+pin +checkInToken"),
+    );
+    const refreshed = (await this.refresh(found)) ?? found;
+    const booking = await this.balance.settlePending(refreshed);
     const shop = await this.shops
       .load(String(booking.merchantId))
       .catch((): null => null);
@@ -124,6 +132,14 @@ export class BookingsService {
       booking,
       shop ? await this.summary(shop) : bare(booking),
     );
+  }
+
+  /** Pays the balance the shop asked for on the day, through Paystack. */
+  async payBalance(customerId: string, bookingId: string, dto: PayBookingDto) {
+    const booking = await this.own(customerId, bookingId);
+    const shop = await this.shops.load(String(booking.merchantId));
+    const channel = this.channel(shop, dto.channel);
+    return this.balance.pay(booking, shop, customerId, channel);
   }
 
   /** The customer's sent bookings, newest first. */
@@ -423,16 +439,35 @@ export class BookingsService {
     return this.bookingModel.findById(booking._id).exec();
   }
 
-  private async own(customerId: string, bookingId: string) {
+  /** A booking made before check-in codes existed gets them now. */
+  private async withCheckIn(
+    booking: BookingDocument,
+  ): Promise<BookingDocument> {
+    if (booking.pin && booking.checkInToken) return booking;
+    const pin = generateOrderPin();
+    const checkInToken = generateHandoverToken();
+    await this.bookingModel
+      .updateOne(
+        { _id: booking._id, checkInToken: { $exists: false } },
+        { $set: { pin, checkInToken } },
+      )
+      .exec();
+    const saved = await this.bookingModel
+      .findById(booking._id)
+      .select("+pin +checkInToken")
+      .exec();
+    return saved ?? booking;
+  }
+
+  private async own(customerId: string, bookingId: string, secrets = "") {
     if (!Types.ObjectId.isValid(bookingId)) {
       throw new NotFoundException("Booking not found");
     }
-    const booking = await this.bookingModel
-      .findOne({
-        _id: new Types.ObjectId(bookingId),
-        customerUserId: new Types.ObjectId(customerId),
-      })
-      .exec();
+    const query = this.bookingModel.findOne({
+      _id: new Types.ObjectId(bookingId),
+      customerUserId: new Types.ObjectId(customerId),
+    });
+    const booking = await (secrets ? query.select(secrets) : query).exec();
     if (!booking) throw new NotFoundException("Booking not found");
     return booking;
   }

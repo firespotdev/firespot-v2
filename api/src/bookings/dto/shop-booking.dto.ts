@@ -1,12 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
   IsBoolean,
+  IsInt,
   IsIn,
   IsISO8601,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
 } from "class-validator";
 import {
   DECLINE_REASONS,
@@ -64,4 +67,37 @@ export class AnswerBookingTimeDto {
   @IsOptional()
   @IsISO8601()
   startsAt?: string;
+}
+
+export class CheckInBookingDto {
+  @ApiPropertyOptional({
+    description: "The secret from the customer's arrival QR",
+  })
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9_-]{16,100}$/)
+  token?: string;
+
+  @ApiPropertyOptional({ example: "7314" })
+  @IsOptional()
+  @Matches(/^\d{4}$/)
+  pin?: string;
+
+  @ApiPropertyOptional({ description: "Check in without the QR or PIN" })
+  @IsOptional()
+  @IsBoolean()
+  withoutPin?: boolean;
+
+  @ApiPropertyOptional({ description: "Who attends: a staff key, or me" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  attendeeKey?: string;
+}
+
+export class CollectBalanceDto {
+  @ApiProperty({ description: "Naira to collect now, at most what's left" })
+  @IsInt()
+  @Min(1)
+  @Max(100_000_000)
+  amount: number;
 }

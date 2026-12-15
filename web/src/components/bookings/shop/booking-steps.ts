@@ -9,6 +9,7 @@ import {
   serviceCount,
   stamp,
 } from '../booking-format'
+import { arrivedLine, minutesLate, remindersSent } from '../booking-day-format'
 import { DECLINE_REASONS } from './booking-copy'
 
 /** "Mon 10:40 AM", for who answered and when. */
@@ -66,18 +67,37 @@ export function bookingSteps(
     )
     return steps
   }
+  return [...steps, ...daySteps(booking, shop)]
+}
+
+/** Reminders, check-in and the balance: the day itself. */
+function daySteps(booking: Booking, shop: boolean): TimelineStep[] {
+  const started = booking.status === 'in_progress' || booking.status === 'done'
+  const sent = remindersSent(booking)
+  const late = booking.status === 'no_show' || (booking.status === 'confirmed' && minutesLate(booking) > 0)
   return [
-    ...steps,
-    { title: 'Reminders', detail: '24 hrs and 2 hrs before', done: false },
+    {
+      title: 'Reminders',
+      detail: sent ?? '24 hrs and 2 hrs before',
+      done: Boolean(booking.remindedSoonAt) || (started && Boolean(sent)),
+    },
     {
       title: 'Check in',
-      detail: shop ? 'Scan their QR' : 'Show your QR when you arrive',
-      done: false,
+      detail: booking.checkedInAt
+        ? arrivedLine(booking)
+        : late
+          ? 'Not checked in yet'
+          : shop
+            ? 'Scan their QR'
+            : 'Show your QR when you arrive',
+      done: Boolean(booking.checkedInAt),
     },
     {
       title: 'Done · balance paid',
-      detail: `${money(booking.balance)} at the end`,
-      done: false,
+      detail: booking.doneAt
+        ? `Paid at ${formatSlotTime(booking.doneAt)}`
+        : `${money(booking.balanceDue ?? booking.balance)} at the end`,
+      done: booking.status === 'done',
     },
   ]
 }
@@ -108,6 +128,9 @@ function answerSteps(booking: Booking, shop: boolean, who: string): TimelineStep
         },
       ]
     case 'confirmed':
+    case 'in_progress':
+    case 'done':
+    case 'no_show':
       return [
         booking.suggestedAt
           ? {

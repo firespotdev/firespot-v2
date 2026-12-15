@@ -29,6 +29,10 @@ import {
 } from "../bookings/booking-payment.service";
 import { OrderTimersService } from "../orders/order-timers.service";
 import { BookingTimersService } from "../bookings/booking-timers.service";
+import {
+  BALANCE_REFERENCE_PREFIX,
+  BookingBalanceService,
+} from "../bookings/booking-balance.service";
 import { DisputesService } from "../payment-cases/disputes.service";
 
 const WEBHOOK_POLL_MS = 5_000;
@@ -57,6 +61,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     private bookingPayments: BookingPaymentService,
     private orderTimers: OrderTimersService,
     private bookingTimers: BookingTimersService,
+    private bookingBalance: BookingBalanceService,
   ) {}
 
   onModuleInit() {
@@ -234,6 +239,8 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
         await this.salesService.confirmPaystackSale(reference, data);
       } else if (reference && reference.startsWith("CHK-")) {
         await this.orderPayments.confirmPayment(reference, data);
+      } else if (reference && reference.startsWith(BALANCE_REFERENCE_PREFIX)) {
+        await this.bookingBalance.confirmPaystack(reference, data);
       } else if (
         reference &&
         reference.startsWith(BOOKING_REFERENCE_PREFIX)

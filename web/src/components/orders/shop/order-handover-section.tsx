@@ -44,7 +44,7 @@ function howItClosed(order: ShopOrder): string {
   }
 }
 
-function HandoverHead({ title, line, action }: { title: string; line: string; action?: React.ReactNode }) {
+export function HandoverHead({ title, line, action }: { title: string; line: string; action?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 p-3">
       <BlueIcon>

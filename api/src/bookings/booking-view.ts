@@ -12,7 +12,7 @@ export const RESPOND_WITHIN_MS = 4 * 60 * 60_000;
 export const HOLD_MS = 10 * 60_000;
 /** How long a customer has to answer a time the shop suggests. */
 export const ANSWER_WITHIN_MS = 24 * 60 * 60_000;
-const DEFAULT_TIME_ZONE = "Africa/Lagos";
+export const DEFAULT_TIME_ZONE = "Africa/Lagos";
 
 /** The shop's time zone, Lagos when it hasn't set one. */
 export function shopTimeZone(
@@ -110,6 +110,67 @@ export function shopPlace(main?: MainAddress | null): {
   return { area, address: address || undefined };
 }
 
+/** The shop's check-in page, opened by the customer's arrival QR. */
+export function checkInUrl(bookingId: string, token: string): string {
+  const site = (process.env.FRONTEND_URL || "https://lite.firespot.co").replace(
+    /\/+$/,
+    "",
+  );
+  return `${site}/bookings/${bookingId}/check-in?code=${encodeURIComponent(token)}`;
+}
+
+/** Where the customer pays the balance the shop asked for. */
+export function balancePayUrl(bookingId: string): string {
+  const site = (process.env.FRONTEND_URL || "https://lite.firespot.co").replace(
+    /\/+$/,
+    "",
+  );
+  return `${site}/activity/bookings/${bookingId}/balance`;
+}
+
+type DayFields = Pick<
+  BookingDocument,
+  "total" | "deposit" | "depositPaidAt" | "balancePayments"
+>;
+
+/** What the customer has paid towards the balance on the day. */
+export function balancePaid(booking: Pick<BookingDocument, "balancePayments">) {
+  return (booking.balancePayments ?? []).reduce(
+    (sum, payment) => sum + payment.amount,
+    0,
+  );
+}
+
+/** What's still to pay: the total less the deposit and the balance paid. */
+export function balanceDue(booking: DayFields): number {
+  const deposit = booking.depositPaidAt ? booking.deposit : 0;
+  return Math.max(0, booking.total - deposit - balancePaid(booking));
+}
+
+/** The sale a finished visit is rated against: the deposit's, else the first balance payment's. */
+function feedbackSale(
+  booking: Pick<BookingDocument, "status" | "saleId" | "balancePayments">,
+): string | null {
+  if (booking.status !== "done") return null;
+  const saleId =
+    booking.saleId ??
+    (booking.balancePayments ?? []).find((payment) => payment.saleId)?.saleId;
+  return saleId ? String(saleId) : null;
+}
+
+/** The customer's PIN and arrival QR, from confirmed until check-in. */
+function customerCheckIn(
+  booking: Pick<BookingDocument, "_id" | "status" | "pin" | "checkInToken">,
+) {
+  if (booking.status !== "confirmed" || !booking.pin || !booking.checkInToken) {
+    return null;
+  }
+  return {
+    pin: booking.pin,
+    qrUrl: checkInUrl(String(booking._id), booking.checkInToken),
+  };
+}
+
 export function bookingView(
   booking: BookingDocument,
   shop: BookingShopSummary,
@@ -133,6 +194,8 @@ export function bookingView(
     total: booking.total,
     deposit: booking.deposit,
     balance: booking.total - booking.deposit,
+    balancePaid: balancePaid(booking),
+    balanceDue: balanceDue(booking),
     holdExpiresAt: booking.holdExpiresAt,
     respondBy: booking.respondBy,
     depositPaidAt: booking.depositPaidAt,
@@ -149,6 +212,28 @@ export function bookingView(
       ? { status: booking.refund.status, amount: booking.refund.amount }
       : null,
     paymentChannel: booking.paymentChannel ?? null,
+    checkIn: customerCheckIn(booking),
+    balanceRequest: booking.balanceRequest
+      ? {
+          amount: booking.balanceRequest.amount,
+          requestedAt: booking.balanceRequest.requestedAt,
+          payUrl: balancePayUrl(String(booking._id)),
+        }
+      : null,
+    checkedInAt: booking.checkedInAt ?? null,
+    checkInMethod: booking.checkInMethod ?? null,
+    extendedMinutes: booking.extendedMinutes ?? 0,
+    doneAt: booking.doneAt ?? null,
+    feedbackSaleId: feedbackSale(booking),
+    noShowAt: booking.noShowAt ?? null,
+    remindedDayAt: booking.remindedDayAt ?? null,
+    remindedSoonAt: booking.remindedSoonAt ?? null,
+    lateNoticeAt: booking.lateNoticeAt ?? null,
+    balancePayments: (booking.balancePayments ?? []).map((payment) => ({
+      amount: payment.amount,
+      method: payment.method,
+      paidAt: payment.paidAt,
+    })),
     createdAt: booking.createdAt,
   };
 }
@@ -159,11 +244,18 @@ export function shopBookingView(
   shop: BookingShopSummary,
   extra: { bookings?: number; clashes?: number | null } = {},
 ) {
-  const kept = ["requested", "confirmed", "suggested"].includes(
-    bookingState(booking),
-  );
+  const kept = [
+    "requested",
+    "confirmed",
+    "suggested",
+    "in_progress",
+    "done",
+    "no_show",
+  ].includes(bookingState(booking));
   return {
     ...bookingView(booking, shop),
+    // The PIN is the customer's to give; the shop never sees it.
+    checkIn: null,
     customer: {
       id: String(booking.customerUserId),
       name: booking.customerName ?? null,
@@ -177,9 +269,13 @@ export function shopBookingView(
         ? null
         : { clashes: extra.clashes },
     payout:
-      kept && booking.depositPaidAt
+      (kept && booking.depositPaidAt
         ? splitBreakdown(booking.deposit, booking.paystackFee).net
-        : 0,
+        : 0) +
+      (booking.balancePayments ?? []).reduce(
+        (sum, payment) => sum + (payment.net ?? payment.amount),
+        0,
+      ),
   };
 }
 

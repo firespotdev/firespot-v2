@@ -42,6 +42,11 @@ export class Sale extends Document {
   @Prop({ type: Types.ObjectId, ref: "Booking", unique: true, sparse: true })
   bookingId?: Types.ObjectId;
 
+  // A balance paid on the day of a booking: one sale per payment, keyed on
+  // its reference, since bookingId belongs to the deposit sale.
+  @Prop({ type: Types.ObjectId, ref: "Booking", index: true })
+  bookingBalanceOf?: Types.ObjectId;
+
   @Prop({ enum: ['PENDING', 'CONFIRMED', 'CANCELLED', 'OUTSTANDING'], default: 'PENDING', index: true })
   status: string;
 

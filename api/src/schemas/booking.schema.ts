@@ -10,6 +10,9 @@ import type { OrderRefund } from "./order.schema";
  * suggested: the shop offered another time; the customer answers.
  * declined: the shop said no, or the customer turned the new time down.
  * unanswered: the shop, or the customer for a new time, didn't answer in time.
+ * in_progress: the customer checked in; the balance is still to be paid.
+ * done: finished and the balance is paid.
+ * no_show: the customer didn't come; the shop keeps the deposit.
  */
 export const BOOKING_STATES = [
   "held",
@@ -19,6 +22,9 @@ export const BOOKING_STATES = [
   "suggested",
   "declined",
   "unanswered",
+  "in_progress",
+  "done",
+  "no_show",
 ] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
@@ -27,7 +33,90 @@ export const TAKEN_STATES: BookingState[] = [
   "requested",
   "confirmed",
   "suggested",
+  "in_progress",
 ];
+
+/** How the customer was checked in. */
+export const CHECK_IN_METHODS = ["qr", "pin", "no_pin"] as const;
+export type CheckInMethod = (typeof CHECK_IN_METHODS)[number];
+
+/** One payment towards the balance, by Paystack or in cash. */
+@Schema({ _id: false })
+export class BalancePayment {
+  @Prop({ required: true, min: 0 })
+  amount: number;
+
+  @Prop({ type: String, enum: ["paystack", "cash"], required: true })
+  method: "paystack" | "cash";
+
+  /** What reaches the shop after fees; cash has none. */
+  @Prop({ min: 0 })
+  net?: number;
+
+  @Prop({ type: Types.ObjectId, ref: "Sale" })
+  saleId?: Types.ObjectId;
+
+  @Prop()
+  reference?: string;
+
+  @Prop({ required: true })
+  paidAt: Date;
+
+  /** Paystack's fee in naira, for the sale's fee split. */
+  @Prop()
+  paystackFee?: number;
+
+  @Prop()
+  channel?: string;
+
+  @Prop()
+  paystackTransactionId?: number;
+}
+const BalancePaymentSchema = SchemaFactory.createForClass(BalancePayment);
+
+/** The balance the shop asked the customer to pay through Paystack. */
+@Schema({ _id: false })
+export class BalanceRequest {
+  @Prop({ required: true, min: 0 })
+  amount: number;
+
+  /** The checkout the customer opened for this request, if any. */
+  @Prop()
+  reference?: string;
+
+  @Prop()
+  authorizationUrl?: string;
+
+  /** When the customer's page last asked Paystack about the checkout. */
+  @Prop()
+  checkedAt?: Date;
+
+  @Prop({ required: true })
+  requestedAt: Date;
+}
+const BalanceRequestSchema = SchemaFactory.createForClass(BalanceRequest);
+
+/**
+ * One Paystack checkout for the balance. Each keeps its amount and its hold
+ * on the daily limit, so a late webhook for an older one is still checked
+ * and released correctly.
+ */
+@Schema({ _id: false })
+export class BalanceAttempt {
+  @Prop({ required: true })
+  reference: string;
+
+  @Prop({ required: true, min: 0 })
+  amount: number;
+
+  @Prop()
+  capReservationDay?: string;
+
+  /** active until the payment becomes a sale or the checkout is dropped. */
+  @Prop({ type: String, enum: ["active", "released"], default: "active" })
+  capStatus: "active" | "released";
+}
+const BalanceAttemptSchema = SchemaFactory.createForClass(BalanceAttempt);
 
 /** Why a shop turns a request down. */
 export const DECLINE_REASONS = [
@@ -195,6 +284,60 @@ export class Booking {
   @Prop({ type: Types.ObjectId, ref: "Sale" })
   saleId?: Types.ObjectId;
 
+  /** The 4-digit check-in code. Only the customer is shown it. */
+  @Prop({ select: false })
+  pin?: string;
+
+  /** The secret in the customer's arrival QR. */
+  @Prop({ select: false, unique: true, sparse: true })
+  checkInToken?: string;
+
+  @Prop({ default: 0 })
+  wrongPinTries: number;
+
+  @Prop()
+  pinLockedUntil?: Date;
+
+  @Prop()
+  checkedInAt?: Date;
+
+  @Prop({ type: String, enum: CHECK_IN_METHODS })
+  checkInMethod?: CheckInMethod;
+
+  /** Minutes the shop added with +30 min while the visit ran over. */
+  @Prop({ default: 0 })
+  extendedMinutes: number;
+
+  @Prop({ type: [BalancePaymentSchema], default: [] })
+  balancePayments: BalancePayment[];
+
+  @Prop({ type: BalanceRequestSchema })
+  balanceRequest?: BalanceRequest;
+
+  /** Every balance checkout, so a late webhook still finds the booking. */
+  @Prop({ type: [BalanceAttemptSchema], default: [] })
+  balanceAttempts: BalanceAttempt[];
+
+  @Prop()
+  doneAt?: Date;
+
+  @Prop()
+  noShowAt?: Date;
+
+  /** Reminders sent: the day before (24 hours) and soon (2 hours). */
+  @Prop()
+  remindedDayAt?: Date;
+
+  @Prop()
+  remindedSoonAt?: Date;
+
+  /** The message sent when the customer is 10 minutes late. */
+  @Prop()
+  lateNoticeAt?: Date;
+
+  @Prop()
+  feedbackAskedAt?: Date;
+
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -206,6 +349,9 @@ BookingSchema.index({ merchantId: 1, startsAt: 1, status: 1 });
 BookingSchema.index({ customerUserId: 1, createdAt: -1 });
 BookingSchema.index({ status: 1, respondBy: 1 });
 BookingSchema.index({ status: 1, answerBy: 1 });
+BookingSchema.index({ status: 1, startsAt: 1 });
+BookingSchema.index({ status: 1, doneAt: 1 });
+BookingSchema.index({ "balanceAttempts.reference": 1 }, { sparse: true });
 BookingSchema.index(
   { merchantId: 1, sequence: 1 },
   { unique: true, partialFilterExpression: { sequence: { $exists: true } } },

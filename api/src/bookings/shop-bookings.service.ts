@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, QueryFilter, Types } from "mongoose";
 import {
@@ -8,10 +12,20 @@ import {
 } from "../schemas/booking.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { BookingDecisionsService } from "./booking-decisions.service";
+import {
+  attendeeChoices,
+  OWNER_KEY,
+  type StaffBusy,
+} from "./booking-attendees";
+import { BookingBalanceService } from "./booking-balance.service";
+import { BookingDayService } from "./booking-day.service";
+import { BookingNotifier } from "./booking-notifier";
 import { BookingPlacesService } from "./booking-places.service";
 import { BookingShopService } from "./booking-shop.service";
 import { shopBookingView, type BookingShopSummary } from "./booking-view";
 import type {
+  CheckInBookingDto,
+  CollectBalanceDto,
   DeclineBookingDto,
   ShopBookingTab,
   SuggestBookingTimeDto,
@@ -21,6 +35,7 @@ const PAGE = 50;
 
 /** States where the shop still has a time to check against its calendar. */
 const ANSWERING: string[] = ["requested", "suggested"];
+const DAY_MS = 24 * 60 * 60_000;
 
 /** Which bookings each tab of the shop's list shows, and in what order. */
 function tabQuery(
@@ -34,13 +49,24 @@ function tabQuery(
         sort: { requestedAt: -1 },
       };
     case "upcoming":
+      // Checked-in visits stay here until they're done, even if they run over.
       return {
-        filter: { status: "confirmed", endsAt: { $gt: now } },
+        filter: {
+          $or: [
+            { status: "confirmed", endsAt: { $gt: now } },
+            { status: "in_progress" },
+          ],
+        },
         sort: { startsAt: 1 },
       };
     case "completed":
       return {
-        filter: { status: "confirmed", endsAt: { $lte: now } },
+        filter: {
+          $or: [
+            { status: { $in: ["done", "no_show"] } },
+            { status: "confirmed", endsAt: { $lte: now } },
+          ],
+        },
         sort: { startsAt: -1 },
       };
     case "cancelled":
@@ -68,6 +94,9 @@ export class ShopBookingsService {
     private readonly shops: BookingShopService,
     private readonly decisions: BookingDecisionsService,
     private readonly places: BookingPlacesService,
+    private readonly day: BookingDayService,
+    private readonly balance: BookingBalanceService,
+    private readonly notifier: BookingNotifier,
   ) {}
 
   async list(merchantId: string, tab: ShopBookingTab, now = new Date()) {
@@ -99,12 +128,98 @@ export class ShopBookingsService {
 
   async get(merchantId: string, id: string) {
     const booking = await this.load(merchantId, id);
-    const [shop, bookings, clashes] = await Promise.all([
+    const [shop, bookings, clashes, attendees] = await Promise.all([
       this.summary(merchantId),
       this.pastBookings(booking),
       this.clashes(booking),
+      this.attendees(merchantId, booking),
     ]);
-    return shopBookingView(booking, shop, { bookings, clashes });
+    return {
+      ...shopBookingView(booking, shop, { bookings, clashes }),
+      /** Who can attend, offered at check-in when nobody is assigned. */
+      attendees,
+    };
+  }
+
+  async checkIn(merchantId: string, id: string, dto: CheckInBookingDto) {
+    const booking = await this.load(merchantId, id);
+    const attendee = await this.attendee(merchantId, dto.attendeeKey);
+    const proof = dto.withoutPin
+      ? ("no_pin" as const)
+      : { token: dto.token, pin: dto.pin };
+    const checked = await this.day.checkIn(booking._id, proof, { attendee });
+    return this.changed(merchantId, checked);
+  }
+
+  async extend(merchantId: string, id: string) {
+    const booking = await this.load(merchantId, id);
+    const extended = await this.day.extend(booking._id);
+    return this.changed(merchantId, extended);
+  }
+
+  /** Asks the customer for the balance, or part of it. */
+  async collect(merchantId: string, id: string, dto: CollectBalanceDto) {
+    const booking = await this.load(merchantId, id);
+    const asked = await this.balance.request(booking._id, dto.amount);
+    return this.changed(merchantId, asked);
+  }
+
+  /** The customer paid the amount asked in cash. */
+  async recordCash(merchantId: string, id: string) {
+    const booking = await this.load(merchantId, id);
+    const paid = await this.balance.recordCash(booking._id);
+    return this.changed(merchantId, paid);
+  }
+
+  async noShow(merchantId: string, id: string) {
+    const booking = await this.load(merchantId, id);
+    const marked = await this.day.markNoShow(booking._id);
+    return this.changed(merchantId, marked);
+  }
+
+  /** Tells open screens, then returns the shop's view of the booking. */
+  private async changed(merchantId: string, booking: BookingDocument) {
+    await this.notifier.bookingChanged(booking);
+    return shopBookingView(booking, await this.summary(merchantId));
+  }
+
+  /** The person picked at check-in: someone who takes bookings, or the owner. */
+  private async attendee(
+    merchantId: string,
+    key?: string,
+  ): Promise<{ key: string; name: string } | undefined> {
+    if (!key) return undefined;
+    const shop = await this.shops.load(merchantId).catch((): null => null);
+    if (key === OWNER_KEY) {
+      const first = shop?.merchant.fullName?.trim().split(/\s+/)[0];
+      return { key: OWNER_KEY, name: first || "Owner" };
+    }
+    const person = shop?.staff.find((candidate) => candidate.key === key);
+    if (!person) {
+      throw new BadRequestException("That person isn't taking bookings");
+    }
+    return { key: person.key, name: person.name };
+  }
+
+  /** Who can attend a confirmed booking nobody was assigned to, and when they're free. */
+  private async attendees(merchantId: string, booking: BookingDocument) {
+    if (booking.status !== "confirmed" || booking.staffKey) return null;
+    const shop = await this.shops.load(merchantId).catch((): null => null);
+    if (!shop?.staff.length) return null;
+    const now = new Date();
+    const busy = await this.bookingModel
+      .find({
+        merchantId: booking.merchantId,
+        _id: { $ne: booking._id },
+        status: { $in: TAKEN_STATES },
+        staffKey: { $in: shop.staff.map((person) => person.key) },
+        blockEndsAt: { $gt: now },
+        startsAt: { $lt: new Date(now.getTime() + DAY_MS) },
+      })
+      .select("staffKey startsAt blockEndsAt")
+      .lean<StaffBusy[]>()
+      .exec();
+    return attendeeChoices(shop.staff, busy, now, shop.timeZone);
   }
 
   /** Other confirmed bookings this customer made with the shop. */
@@ -113,7 +228,7 @@ export class ShopBookingsService {
       .countDocuments({
         merchantId: booking.merchantId,
         customerUserId: booking.customerUserId,
-        status: "confirmed",
+        status: { $in: ["confirmed", "in_progress", "done"] },
         _id: { $ne: booking._id },
       })
       .exec();

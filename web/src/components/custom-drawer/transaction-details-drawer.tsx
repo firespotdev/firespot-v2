@@ -189,7 +189,9 @@ const TransactionDetailsDrawer = ({
               size="md"
               onClick={closeDrawer}
             />
-            <h2 className="text-base font-bold">Transaction details</h2>
+            <h2 className="text-base font-bold">
+              {sale.source === 'Booking' ? 'Booking payment' : 'Transaction details'}
+            </h2>
             <CircularIconButton
               icon={<MoreVertical size={20} />}
               size="sm"
@@ -289,7 +291,9 @@ const TransactionDetailsDrawer = ({
                 <p className="text-[14px] text-[#898A8D] font-medium">
                   {isUnconfirmed
                     ? 'Waiting for confirmation'
-                    : 'Sale recorded successfully'}
+                    : sale.bookingBalanceOf
+                      ? `Balance paid by ${customerName.split(' ')[0]}`
+                      : 'Sale recorded successfully'}
                 </p>
               </>
             )}
@@ -607,7 +611,9 @@ const TransactionDetailsDrawer = ({
                   ? `${sale.qrKitName}`
                   : sale.source === 'Order'
                     ? 'Firespot order'
-                    : sale.serialNumber || 'N/A'}
+                    : sale.source === 'Booking'
+                      ? 'Booking'
+                      : sale.serialNumber || 'N/A'}
               </span>
             </div>
 

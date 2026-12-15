@@ -10,10 +10,12 @@ describe("FeedbackService for orders", () => {
     sale = {},
     tier = "PRO",
     existing = null,
+    booking = null,
   }: {
     sale?: Record<string, unknown> | null;
     tier?: string;
     existing?: unknown;
+    booking?: Record<string, unknown> | null;
   } = {}) => {
     const saleModel = {
       findOne: jest.fn().mockResolvedValue(
@@ -45,11 +47,17 @@ describe("FeedbackService for orders", () => {
       }),
       create: jest.fn().mockResolvedValue({ _id: new Types.ObjectId() }),
     };
+    const bookingModel = {
+      findById: jest.fn().mockReturnValue({
+        lean: () => ({ exec: () => Promise.resolve(booking) }),
+      }),
+    };
     const service = new FeedbackService(
       feedbackModel as never,
       saleModel as never,
       qrKitModel as never,
       userModel as never,
+      bookingModel as never,
     );
     return { service, saleModel, qrKitModel, feedbackModel };
   };
@@ -65,7 +73,11 @@ describe("FeedbackService for orders", () => {
     });
     expect(saleModel.findOne).toHaveBeenCalledWith({
       _id: saleId,
-      orderId: { $exists: true },
+      $or: [
+        { orderId: { $exists: true } },
+        { bookingId: { $exists: true } },
+        { bookingBalanceOf: { $exists: true } },
+      ],
       status: "CONFIRMED",
     });
     expect(qrKitModel.findOne).not.toHaveBeenCalled();
@@ -120,5 +132,65 @@ describe("FeedbackService for orders", () => {
         customerFingerprint: `user:${customerId.toString()}`,
       }),
     );
+  });
+
+  describe("for a booking", () => {
+    const bookingId = new Types.ObjectId();
+    const bookingSale = {
+      orderId: undefined,
+      bookingId,
+      // The deposit was paid days before the visit.
+      recordedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
+    };
+    const visit = (extra: Record<string, unknown> = {}) => ({
+      _id: bookingId,
+      customerUserId: customerId,
+      status: "done",
+      doneAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+      saleId,
+      balancePayments: [],
+      ...extra,
+    });
+
+    it("opens once the visit is done, timed from the visit, not the deposit", async () => {
+      const { service } = setup({ sale: bookingSale, booking: visit() });
+      await expect(
+        eligibility(service, customerId.toString()),
+      ).resolves.toEqual({
+        eligible: true,
+        reason: null,
+      });
+    });
+
+    it("stays closed before the visit is done", async () => {
+      const { service } = setup({
+        sale: bookingSale,
+        booking: visit({ status: "confirmed", doneAt: undefined }),
+      });
+      await expect(
+        eligibility(service, customerId.toString()),
+      ).resolves.toEqual({
+        eligible: false,
+        reason: "not_eligible",
+      });
+    });
+
+    it("takes one rating for the whole booking, whichever sale it came from", async () => {
+      const balanceSaleId = new Types.ObjectId();
+      const { service, feedbackModel } = setup({
+        sale: bookingSale,
+        booking: visit({ balancePayments: [{ saleId: balanceSaleId }] }),
+        existing: { _id: new Types.ObjectId() },
+      });
+      await expect(
+        eligibility(service, customerId.toString()),
+      ).resolves.toEqual({
+        eligible: false,
+        reason: "submitted",
+      });
+      expect(feedbackModel.findOne).toHaveBeenCalledWith({
+        saleId: { $in: [saleId, balanceSaleId] },
+      });
+    });
   });
 });

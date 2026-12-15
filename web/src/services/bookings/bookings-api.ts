@@ -52,6 +52,9 @@ export type BookingStatus =
   | 'suggested'
   | 'declined'
   | 'unanswered'
+  | 'in_progress'
+  | 'done'
+  | 'no_show'
 
 export type DeclineReason =
   | 'fully_booked'
@@ -103,8 +106,43 @@ export interface Booking {
   closedAt: string | null
   refund: { status: 'pending' | 'processed' | 'failed'; amount: number } | null
   paymentChannel: string | null
+  /** The customer's PIN and arrival QR link, from confirmed until check-in. */
+  checkIn: { pin: string; qrUrl: string } | null
+  checkedInAt: string | null
+  checkInMethod: 'qr' | 'pin' | 'no_pin' | null
+  extendedMinutes: number
+  /** Paid towards the balance on the day, and what's still to pay. */
+  balancePaid: number
+  balanceDue: number
+  balancePayments: Array<{
+    amount: number
+    method: 'paystack' | 'cash'
+    paidAt: string
+  }>
+  /** What the shop asked the customer to pay now, and where. */
+  balanceRequest: { amount: number; requestedAt: string; payUrl: string } | null
+  doneAt: string | null
+  noShowAt: string | null
+  remindedDayAt: string | null
+  remindedSoonAt: string | null
+  lateNoticeAt: string | null
+  /** The sale a finished visit is rated against. */
+  feedbackSaleId: string | null
   createdAt: string
 }
+
+/** Someone who can attend a booking nobody was assigned to. */
+export interface AttendeeChoice {
+  key: string
+  name: string
+  /** "Free now until 2:00 PM" */
+  line: string
+}
+
+export type CheckInProof =
+  | { token: string }
+  | { pin: string }
+  | { withoutPin: true }
 
 /** A booking as the shop sees it. */
 export interface ShopBooking extends Booking {
@@ -119,6 +157,8 @@ export interface ShopBooking extends Booking {
   payout: number
   /** Other bookings at the same time, while the shop still has to answer. */
   calendar: { clashes: number } | null
+  /** Who can attend, offered at check-in when nobody is assigned. */
+  attendees?: AttendeeChoice[] | null
 }
 
 export type ShopBookingTab = 'requests' | 'upcoming' | 'completed' | 'cancelled'
@@ -189,6 +229,12 @@ export const BookingsApi = {
         startsAt,
       })
     ).data,
+  payBalance: async (id: string, channel?: string) =>
+    (
+      await apiClient.post<PayBookingResult>(`/bookings/${id}/balance/pay`, {
+        channel,
+      })
+    ).data,
   /** Free times for a booking the shop moved, its own time left out. */
   timesFor: async (id: string, date: string) =>
     (
@@ -229,4 +275,24 @@ export const ShopBookingsApi = {
         startsAt,
       })
     ).data,
+  checkIn: async (id: string, proof: CheckInProof, attendeeKey?: string) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/check-in`, {
+        ...proof,
+        attendeeKey,
+      })
+    ).data,
+  extend: async (id: string) =>
+    (await apiClient.post<ShopBooking>(`/shop/bookings/${id}/extend`)).data,
+  noShow: async (id: string) =>
+    (await apiClient.post<ShopBooking>(`/shop/bookings/${id}/no-show`)).data,
+  collect: async (id: string, amount: number) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/collect`, {
+        amount,
+      })
+    ).data,
+  recordCash: async (id: string) =>
+    (await apiClient.post<ShopBooking>(`/shop/bookings/${id}/collect/cash`))
+      .data,
 }

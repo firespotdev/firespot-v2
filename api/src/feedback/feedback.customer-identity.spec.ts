@@ -36,6 +36,7 @@ describe("FeedbackService customer identity", () => {
       saleModel as never,
       qrKitModel as never,
       userModel as never,
+      {} as never,
     );
   };
 

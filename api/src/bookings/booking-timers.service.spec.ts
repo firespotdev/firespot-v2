@@ -15,6 +15,8 @@ function setup(lapsed: any[], verify: jest.Mock) {
   };
   const refunder = { retryFailed: jest.fn(() => Promise.resolve()) };
   const payments = { confirmPayment: jest.fn(() => Promise.resolve()) };
+  const reminders = { run: jest.fn(() => Promise.resolve()) };
+  const balance = { retryMissingSales: jest.fn(() => Promise.resolve()) };
   const service = new BookingTimersService(
     bookingModel as any,
     decisions as any,
@@ -22,8 +24,19 @@ function setup(lapsed: any[], verify: jest.Mock) {
     refunder as any,
     payments as any,
     { verifyTransaction: verify } as any,
+    reminders as any,
+    balance as any,
   );
-  return { service, bookingModel, decisions, money, refunder, payments };
+  return {
+    service,
+    bookingModel,
+    decisions,
+    money,
+    refunder,
+    payments,
+    reminders,
+    balance,
+  };
 }
 
 const hold = () => ({
@@ -38,6 +51,13 @@ describe("BookingTimersService.tick", () => {
     expect(decisions.closeUnanswered).toHaveBeenCalledWith(now);
     expect(money.retryMissingSales).toHaveBeenCalled();
     expect(refunder.retryFailed).toHaveBeenCalled();
+  });
+
+  it("sends reminders and retries balance sales", async () => {
+    const { service, reminders, balance } = setup([], jest.fn());
+    await service.tick(now);
+    expect(reminders.run).toHaveBeenCalledWith(now);
+    expect(balance.retryMissingSales).toHaveBeenCalled();
   });
 });
 

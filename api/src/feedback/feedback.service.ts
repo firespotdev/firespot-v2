@@ -9,6 +9,7 @@ import { Model, Types } from "mongoose";
 import { Feedback, FeedbackDocument } from "../schemas/feedback.schema";
 import { Sale, SaleDocument } from "../schemas/sale.schema";
 import { QRKit, QRKitDocument } from "../schemas/qrkit.schema";
+import { Booking, BookingDocument } from "../schemas/booking.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { getEffectiveTier } from "../merchant-plans/constants/plans";
 import { CreateFeedbackDto } from "./dto/create-feedback.dto";
@@ -44,6 +45,8 @@ export class FeedbackService {
     @InjectModel(Sale.name) private readonly saleModel: Model<SaleDocument>,
     @InjectModel(QRKit.name) private readonly qrKitModel: Model<QRKitDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    @InjectModel(Booking.name)
+    private readonly bookingModel: Model<BookingDocument>,
   ) {}
 
   private hasFeedbackAccess(user: UserDocument) {
@@ -142,20 +145,33 @@ export class FeedbackService {
     if (!customerUserId) return NOT_ELIGIBLE;
     const sale = await this.saleModel.findOne({
       _id: new Types.ObjectId(saleId),
-      orderId: { $exists: true },
+      $or: [
+        { orderId: { $exists: true } },
+        { bookingId: { $exists: true } },
+        { bookingBalanceOf: { $exists: true } },
+      ],
       status: "CONFIRMED",
     });
-    if (
-      !sale ||
-      String(sale.customerUserId) !== customerUserId ||
-      !withinFeedbackWindow(sale)
-    ) {
+    if (!sale || String(sale.customerUserId) !== customerUserId) {
       return NOT_ELIGIBLE;
     }
+    const bookingId = sale.bookingId ?? sale.bookingBalanceOf;
+    const rated = bookingId
+      ? await this.bookingSales(bookingId, customerUserId)
+      : withinFeedbackWindow(sale)
+        ? [sale._id]
+        : null;
+    if (!rated) return NOT_ELIGIBLE;
 
     const [merchant, existing] = await Promise.all([
       this.userModel.findById(sale.merchantId),
-      this.feedbackModel.findOne({ saleId: sale._id }).select("_id"),
+      this.feedbackModel
+        .findOne(
+          rated.length === 1
+            ? { saleId: rated[0] }
+            : { saleId: { $in: rated } },
+        )
+        .select("_id"),
     ]);
     if (existing) {
       return { eligible: false as const, reason: "submitted" as const };
@@ -164,6 +180,38 @@ export class FeedbackService {
       return { eligible: false as const, reason: "disabled" as const };
     }
     return { eligible: true as const, sale, qrKit: null, merchant };
+  }
+
+  /**
+   * A booking is rated once, after the visit is done, timed from the visit
+   * rather than the deposit. Returns the booking's sales, or null when it
+   * can't be rated.
+   */
+  private async bookingSales(
+    bookingId: Types.ObjectId,
+    customerUserId: string,
+  ): Promise<Types.ObjectId[] | null> {
+    const booking = await this.bookingModel
+      .findById(bookingId)
+      .lean<{
+        customerUserId?: Types.ObjectId;
+        status?: string;
+        doneAt?: Date;
+        saleId?: Types.ObjectId;
+        balancePayments?: Array<{ saleId?: Types.ObjectId }>;
+      }>()
+      .exec();
+    if (
+      booking?.status !== "done" ||
+      String(booking.customerUserId) !== customerUserId ||
+      !withinFeedbackWindow({ recordedAt: booking.doneAt })
+    ) {
+      return null;
+    }
+    return [
+      booking.saleId,
+      ...(booking.balancePayments ?? []).map((payment) => payment.saleId),
+    ].filter((id): id is Types.ObjectId => Boolean(id));
   }
 
   async getEligibility(

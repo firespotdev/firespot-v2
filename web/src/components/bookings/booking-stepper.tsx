@@ -4,9 +4,17 @@ import type { BookingStatus } from '@/services/bookings'
 
 const STEPS = ['Request', 'Confirmed', 'In progress', 'Done'] as const
 
+/** Where each state sits; Done ticks every step. A no-show stays at Confirmed. */
+const STEP_OF: Partial<Record<BookingStatus, number>> = {
+  confirmed: 1,
+  no_show: 1,
+  in_progress: 2,
+  done: 4,
+}
+
 /** Request · Confirmed · In progress · Done: dots on a dashed line, as drawn. */
 export function BookingStepper({ status }: { status: BookingStatus }) {
-  const current = status === 'confirmed' ? 1 : 0
+  const current = STEP_OF[status] ?? 0
   return (
     <ol className="relative flex items-start justify-between" aria-label="Booking progress">
       <span

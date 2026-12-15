@@ -9,9 +9,11 @@ import { Model } from "mongoose";
 import { verifiedPayment } from "../orders/order-payment.service";
 import { Booking, BookingDocument } from "../schemas/booking.schema";
 import { PaystackService } from "../users/services/paystack.service";
+import { BookingBalanceService } from "./booking-balance.service";
 import { BookingDecisionsService } from "./booking-decisions.service";
 import { BookingMoneyService } from "./booking-money.service";
 import { BookingPaymentService } from "./booking-payment.service";
+import { BookingRemindersService } from "./booking-reminders.service";
 import { BookingRefunder } from "./booking-refunder";
 
 const TICK_MS = 60_000;
@@ -38,6 +40,8 @@ export class BookingTimersService implements OnModuleInit, OnModuleDestroy {
     private readonly refunder: BookingRefunder,
     private readonly payments: BookingPaymentService,
     private readonly paystack: PaystackService,
+    private readonly reminders: BookingRemindersService,
+    private readonly balance: BookingBalanceService,
   ) {}
 
   onModuleInit() {
@@ -57,6 +61,8 @@ export class BookingTimersService implements OnModuleInit, OnModuleDestroy {
       await this.money.retryMissingSales();
       await this.refunder.retryFailed();
       await this.lapseUnpaidHolds(now);
+      await this.balance.retryMissingSales();
+      await this.reminders.run(now);
     } catch (error) {
       this.logger.error(`Booking timers failed: ${(error as Error).message}`);
     } finally {

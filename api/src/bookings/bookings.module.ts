@@ -3,6 +3,7 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { EventsModule } from "../events/events.module";
 import { SalesModule } from "../sales/sales.module";
 import { FirebaseModule } from "../services/firebase/firebase.module";
+import { SmsModule } from "../services/sms/sms.module";
 import {
   BookingCounter,
   BookingCounterSchema,
@@ -21,6 +22,9 @@ import { BookingNotifier } from "./booking-notifier";
 import { BookingPaymentService } from "./booking-payment.service";
 import { BookingRefunder } from "./booking-refunder";
 import { Spot, SpotSchema } from "../schemas/spot.schema";
+import { BookingBalanceService } from "./booking-balance.service";
+import { BookingDayService } from "./booking-day.service";
+import { BookingRemindersService } from "./booking-reminders.service";
 import { BookingPlacesService } from "./booking-places.service";
 import { BookingShopService } from "./booking-shop.service";
 import { BookingTimersService } from "./booking-timers.service";
@@ -44,6 +48,7 @@ import { ShopBookingsService } from "./shop-bookings.service";
     ]),
     EventsModule,
     FirebaseModule,
+    SmsModule,
     SalesModule,
     UsersModule,
   ],
@@ -63,7 +68,10 @@ import { ShopBookingsService } from "./shop-bookings.service";
     ShopBookingsService,
     BookingTimersService,
     BookingPlacesService,
+    BookingDayService,
+    BookingBalanceService,
+    BookingRemindersService,
   ],
-  exports: [BookingPaymentService, BookingTimersService],
+  exports: [BookingPaymentService, BookingTimersService, BookingBalanceService],
 })
 export class BookingsModule {}

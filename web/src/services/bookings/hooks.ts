@@ -8,6 +8,7 @@ import {
   BookingsApi,
   ShopBookingsApi,
   type Booking,
+  type CheckInProof,
   type DeclineReason,
   type ShopBooking,
   type ShopBookingTab,
@@ -114,12 +115,14 @@ export const useShopBookings = (tab: ShopBookingTab, enabled = true) =>
     enabled,
   })
 
-export const useShopBooking = (id?: string) =>
+/** One booking for the shop. `pollMs` keeps checking while a screen waits. */
+export const useShopBooking = (id?: string, pollMs?: number) =>
   useQuery({
     queryKey: shopBookingKey(id),
     queryFn: () => ShopBookingsApi.get(id ?? ''),
     enabled: Boolean(id),
     retry: false,
+    refetchInterval: pollMs,
   })
 
 export const useShopBookingSlots = (id: string, date: string, enabled = true) =>
@@ -160,3 +163,33 @@ export const useSuggestBookingTime = () => {
     onSuccess: settled(client),
   })
 }
+
+/** The shop's actions on the day: check in, +30 min, no-show, collect. */
+export const useShopBookingDay = () => {
+  const client = useQueryClient()
+  const onSuccess = settled(client)
+  return {
+    checkIn: useMutation({
+      mutationFn: (input: {
+        id: string
+        proof: CheckInProof
+        attendeeKey?: string
+      }) => ShopBookingsApi.checkIn(input.id, input.proof, input.attendeeKey),
+      onSuccess,
+    }),
+    extend: useMutation({ mutationFn: ShopBookingsApi.extend, onSuccess }),
+    noShow: useMutation({ mutationFn: ShopBookingsApi.noShow, onSuccess }),
+    collect: useMutation({
+      mutationFn: (input: { id: string; amount: number }) =>
+        ShopBookingsApi.collect(input.id, input.amount),
+      onSuccess,
+    }),
+    recordCash: useMutation({ mutationFn: ShopBookingsApi.recordCash, onSuccess }),
+  }
+}
+
+export const usePayBookingBalance = () =>
+  useMutation({
+    mutationFn: (input: { id: string; channel?: string }) =>
+      BookingsApi.payBalance(input.id, input.channel),
+  })

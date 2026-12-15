@@ -100,3 +100,71 @@ describe("SalesService.recordBookingSale", () => {
     expect(created[0]).not.toHaveProperty("orderId");
   });
 });
+
+describe("SalesService.recordBookingBalanceSale", () => {
+  const bookingId = new Types.ObjectId();
+
+  it("writes a Paystack balance payment as its own sale, keyed on its reference", async () => {
+    const { service, created, saleModel } = setup();
+    await service.recordBookingBalanceSale({
+      ...input,
+      id: bookingId,
+      total: 30000,
+      paystackReference: "BKB-1",
+      reference: "BKB-1",
+      method: "paystack",
+    });
+    expect(saleModel.findOne).toHaveBeenCalledWith({
+      reference: "BKB-1",
+      bookingBalanceOf: bookingId,
+    });
+    expect(created[0]).toMatchObject({
+      bookingBalanceOf: bookingId,
+      reference: "BKB-1",
+      source: "Booking",
+      amount: 30000,
+      isCollection: true,
+      paymentRail: "paystack",
+    });
+    expect(created[0]).not.toHaveProperty("bookingId");
+  });
+
+  it("writes cash taken at the shop as a plain cash sale with no fees", async () => {
+    const { service, created } = setup();
+    await service.recordBookingBalanceSale({
+      ...input,
+      id: bookingId,
+      total: 30000,
+      paystackFee: undefined,
+      paystackReference: undefined,
+      channel: undefined,
+      reference: "BKC-1",
+      method: "cash",
+    });
+    expect(created[0]).toMatchObject({
+      bookingBalanceOf: bookingId,
+      reference: "BKC-1",
+      source: "Booking",
+      status: "CONFIRMED",
+      paymentMethod: "Cash",
+      amount: 30000,
+      amountPaid: 30000,
+      balanceOwed: 0,
+    });
+    expect(created[0].isCollection).toBeFalsy();
+    expect(created[0].firespotFee).toBeUndefined();
+  });
+
+  it("returns the sale already written for that payment", async () => {
+    const existing = { _id: new Types.ObjectId() };
+    const { service, saleModel } = setup(existing);
+    const sale = await service.recordBookingBalanceSale({
+      ...input,
+      id: bookingId,
+      reference: "BKC-1",
+      method: "cash",
+    });
+    expect(sale).toBe(existing);
+    expect(saleModel.create).not.toHaveBeenCalled();
+  });
+});

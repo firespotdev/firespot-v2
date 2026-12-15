@@ -81,6 +81,12 @@ const FAILED_PAYSTACK_ATTEMPTS: Array<'failed' | 'abandoned'> = ['failed', 'aban
 const CUSTOMER_MERCHANT_ACTIVITY_LIMIT = 200
 
 /** What recordOrderSale needs from a handed-over order. */
+export interface BookingBalanceSaleInput extends OrderSaleInput {
+  /** The payment's own reference: BKB- for Paystack, BKC- for cash. */
+  reference: string
+  method: 'paystack' | 'cash'
+}
+
 export interface OrderSaleInput {
   id: Types.ObjectId
   merchantId: Types.ObjectId
@@ -517,8 +523,60 @@ export class SalesService {
     return this.recordPaidSale({ bookingId: booking.id }, 'Booking', booking)
   }
 
+  /**
+   * One payment towards a booking's balance on the day: through Paystack, or
+   * cash the shop took. Safe to repeat for the same reference.
+   */
+  async recordBookingBalanceSale(
+    payment: BookingBalanceSaleInput,
+  ): Promise<SaleDocument> {
+    const key = { reference: payment.reference, bookingBalanceOf: payment.id }
+    if (payment.method === 'paystack') {
+      return this.recordPaidSale(key, 'Booking', payment)
+    }
+    const existing = await this.saleModel.findOne(key).exec()
+    if (existing) return existing
+    const relationship = payment.customerUserId
+      ? await this.customersService.findOrCreateForUser(
+          payment.merchantId,
+          payment.customerUserId,
+        )
+      : undefined
+    const sale = await this.saleModel.create({
+      merchantId: payment.merchantId,
+      ...key,
+      source: 'Booking',
+      status: 'CONFIRMED',
+      description: payment.description,
+      amount: payment.total,
+      customerUserId: payment.customerUserId,
+      customerName: payment.customerName,
+      customerPhone: payment.customerPhone,
+      customerId: relationship?._id,
+      items: payment.items,
+      recordedAt: payment.completedAt,
+      paymentMethod: 'Cash',
+      isPaidInFull: true,
+      amountPaid: payment.total,
+      totalDue: payment.total,
+      balanceOwed: 0,
+      repayments: [
+        {
+          amount: payment.total,
+          paymentMethod: 'Cash',
+          recordedAt: payment.completedAt,
+        },
+      ],
+    })
+    this.emitSaleEvent('sale.confirmed', sale)
+    return sale
+  }
+
   private async recordPaidSale(
-    key: { orderId: Types.ObjectId } | { bookingId: Types.ObjectId },
+    key:
+      | { orderId: Types.ObjectId }
+      | { bookingId: Types.ObjectId }
+      | { reference: string; bookingBalanceOf: Types.ObjectId },
     source: 'Order' | 'Booking',
     order: OrderSaleInput,
   ): Promise<SaleDocument> {

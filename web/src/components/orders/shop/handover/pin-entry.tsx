@@ -4,19 +4,23 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { format } from 'date-fns'
-import { BackButton, Input, Label, Spinner } from '@/components/ui'
+import { BackButton, Button, Input, Label, Spinner } from '@/components/ui'
 import { apiErrorBody, orderErrorMessage } from '@/components/orders/shop/order-errors'
 import { cn } from '@/lib/utils'
 
 /** "That PIN doesn't match …" with the tries left, or the lock time. */
-export function pinError(error: unknown, orElse: string): string {
+export function pinError(
+  error: unknown,
+  orElse: string,
+  noun: 'order' | 'booking' = 'order',
+): string {
   const body = apiErrorBody(error)
   if (body?.lockedUntil) {
     return `Too many wrong tries. Try again after ${format(new Date(body.lockedUntil), 'h:mm a')}, or ${orElse}.`
   }
   if (typeof body?.triesLeft === 'number') {
     const n = body.triesLeft
-    return `That PIN doesn’t match this order. ${n} ${n === 1 ? 'try' : 'tries'} left.`
+    return `That PIN doesn’t match this ${noun}. ${n} ${n === 1 ? 'try' : 'tries'} left.`
   }
   return orderErrorMessage(error)
 }
@@ -33,17 +37,33 @@ interface PinEntryProps {
   scanHref: string
   /** The shop can hand over without a PIN; the rider's page can't. */
   withoutPinHref?: string
+  /** Acts at once instead of opening a page, as check-in does. */
+  onWithoutPin?: () => void
+  /** What the PIN is on. Defaults to an order. */
+  noun?: 'order' | 'booking'
 }
 
 /** The 4-digit PIN fallback for when the QR won't scan. */
-export function PinEntry({ who, lockedUntil, pending, submit: send, onBack, scanHref, withoutPinHref }: PinEntryProps) {
+export function PinEntry({
+  who,
+  lockedUntil,
+  pending,
+  submit: send,
+  onBack,
+  scanHref,
+  withoutPinHref,
+  onWithoutPin,
+  noun = 'order',
+}: PinEntryProps) {
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const locked = lockedUntil
+  const withoutPin = noun === 'booking' ? 'Check in without a PIN' : 'Hand over without a PIN'
+  const canSkipPin = Boolean(withoutPinHref || onWithoutPin)
 
   const submit = (value: string) =>
     send(value, (err) => {
-      setError(pinError(err, withoutPinHref ? 'hand over without a PIN' : 'call the shop'))
+      setError(pinError(err, canSkipPin ? withoutPin.toLowerCase() : 'call the shop', noun))
       setPin('')
     })
 
@@ -54,10 +74,10 @@ export function PinEntry({ who, lockedUntil, pending, submit: send, onBack, scan
         Enter {who ? `${who}’s` : 'the customer’s'} PIN
       </h1>
       <p className="pt-1 text-[14px] leading-5 font-medium text-black/50">
-        Use this when the QR won’t scan. Ask for the 4 digits on their order.
+        Use this when the QR won’t scan. Ask for the 4 digits on their {noun}.
       </p>
       <Label htmlFor="order-pin" className="pt-6 text-[12px] leading-4 font-medium text-[#545F6C]">
-        Order PIN
+        {noun === 'booking' ? 'Booking PIN' : 'Order PIN'}
       </Label>
       <Input
         id="order-pin"
@@ -94,8 +114,19 @@ export function PinEntry({ who, lockedUntil, pending, submit: send, onBack, scan
             href={withoutPinHref}
             className="text-[12px] leading-5 font-medium text-[#878F98] underline underline-offset-2"
           >
-            Hand over without a PIN
+            {withoutPin}
           </Link>
+        )}
+        {locked && onWithoutPin && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={onWithoutPin}
+            className="h-auto w-auto p-0 text-[12px] leading-5 font-medium text-[#878F98] underline underline-offset-2 hover:bg-transparent hover:text-[#878F98]"
+          >
+            {withoutPin}
+          </Button>
         )}
         <Link
           href={scanHref}

@@ -1,11 +1,13 @@
 'use client'
 
-import { MoneyIcon } from '@phosphor-icons/react'
+import Link from 'next/link'
+import { BarcodeIcon, MoneyIcon } from '@phosphor-icons/react'
 import {
   BlueIcon,
   DetailRow,
   OrderCard,
   OrderSection,
+  PILL_CLASS,
 } from '@/components/orders/shop/order-card-parts'
 import { PersonRow } from '@/components/orders/shop/order-sections'
 import {
@@ -15,7 +17,12 @@ import {
 } from '@/components/orders/shop/order-status-card'
 import { TimelineList } from '@/components/orders/shop/order-timeline-section'
 import { useMessageShop } from '@/components/orders/customer/use-message-shop'
-import { formatDuration, type Booking, type DeclineReason } from '@/services/bookings'
+import {
+  formatDuration,
+  formatSlotTime,
+  type Booking,
+  type DeclineReason,
+} from '@/services/bookings'
 import {
   dayAt,
   deadlineLabel,
@@ -54,6 +61,21 @@ function statusCopy(booking: Booking, now = new Date()): { chip: string; body: s
         chip: 'Confirmed',
         body: `${what} confirmed for ${dayAt(booking.startsAt, now)}. You’ll get a reminder the day before and 2 hours before.`,
       }
+    case 'in_progress':
+      return {
+        chip: 'In progress',
+        body: `${shop} started your booking at ${formatSlotTime(booking.checkedInAt ?? booking.startsAt)}.${booking.balanceDue > 0 ? ` You’ll pay the ${money(booking.balanceDue)} balance when it’s done.` : ''}`,
+      }
+    case 'done': {
+      const at = formatSlotTime(booking.doneAt ?? booking.endsAt)
+      return {
+        chip: `Done · ${at}`,
+        body: `Done at ${at}. Something wrong? Contact the shop within 48 hours.`,
+      }
+    }
+    case 'no_show':
+      // No Figma frame for the customer's side of a no-show yet.
+      return { chip: 'No-show', body: '' }
     case 'suggested':
       return {
         chip: 'New time suggested',
@@ -90,12 +112,35 @@ export function BookingStatusCard({ booking }: { booking: Booking }) {
   return (
     <div className="flex flex-col gap-2">
       <StatusChip>{copy.chip}</StatusChip>
-      <StatusNote>{copy.body}</StatusNote>
+      {copy.body && <StatusNote>{copy.body}</StatusNote>}
       <PoliciesRow
         href={`/business?businessId=${encodeURIComponent(booking.merchant.id)}`}
         label="The shop’s policies apply."
       />
     </div>
+  )
+}
+
+/** Booking PIN: the 4 digits, and the QR to show on arrival. */
+export function BookingPinSection({ booking }: { booking: Booking }) {
+  if (!booking.checkIn) return null
+  return (
+    <OrderSection title="Booking PIN">
+      <div className="flex items-center gap-2 p-3">
+        <BlueIcon>
+          <BarcodeIcon weight="bold" />
+        </BlueIcon>
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] leading-5 font-bold text-black">{booking.checkIn.pin}</p>
+          <p className="text-[12px] leading-4 font-medium text-black/50">
+            Show your QR when you arrive. Say this PIN if it won’t scan
+          </p>
+        </div>
+        <Link href={`/activity/bookings/${booking.id}/check-in`} className={PILL_CLASS}>
+          SHOW QR
+        </Link>
+      </div>
+    </OrderSection>
   )
 }
 
@@ -130,7 +175,7 @@ export function BookingMoneySection({ booking }: { booking: Booking }) {
       <div className="flex flex-col gap-3 px-3 pt-3 pb-5">
         <BookingCharges booking={booking} />
         <DetailRow label="Paid so far">
-          {money(booking.depositPaidAt ? booking.deposit : 0)}
+          {money((booking.depositPaidAt ? booking.deposit : 0) + booking.balancePaid)}
         </DetailRow>
       </div>
     </OrderSection>

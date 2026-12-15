@@ -48,7 +48,7 @@ export function ShopBookingStatusCard({ booking }: { booking: ShopBooking }) {
   return (
     <div className="flex flex-col gap-2">
       <StatusChip>{copy.chip}</StatusChip>
-      <StatusNote>{copy.body}</StatusNote>
+      {copy.body && <StatusNote>{copy.body}</StatusNote>}
       <PoliciesRow
         href="/settings/policies"
         label="Your policies apply to this booking."
@@ -166,6 +166,7 @@ export function ShopBookingMoneySection({ booking }: { booking: ShopBooking }) {
   const openDrawer = useDrawerStore((state) => state.openDrawer)
   const openFees = () => openDrawer({ type: 'booking-fees', props: { booking } })
   const paid = Boolean(booking.depositPaidAt) && booking.deposit > 0
+  const paidRow = paidLine(booking, paid)
   return (
     <OrderSection title="Booking details">
       <BookingServicesRow booking={booking} />
@@ -173,18 +174,16 @@ export function ShopBookingMoneySection({ booking }: { booking: ShopBooking }) {
         <BookingCharges booking={booking} />
         <div className="h-px bg-[#F1F1F1]" />
         <div className="flex flex-col gap-2">
-          {paid && (
+          {paidRow && (
             <Button
               type="button"
               variant="ghost"
               onClick={openFees}
               className="flex h-6 justify-between px-0 py-0.5 text-[14px] leading-4.5 font-bold text-[#111827] hover:bg-transparent"
             >
-              <span>
-                {isClosed(booking) ? 'Refunded' : 'Deposit'} · {paidBy(booking.paymentChannel)}
-              </span>
+              <span>{paidRow.label}</span>
               <span className="flex items-center gap-0.5">
-                <span className="underline underline-offset-2">{money(booking.deposit)}</span>
+                <span className="underline underline-offset-2">{money(paidRow.amount)}</span>
                 <CaretRightIcon weight="bold" className="size-4" aria-hidden />
               </span>
             </Button>
@@ -206,6 +205,25 @@ export function ShopBookingMoneySection({ booking }: { booking: ShopBooking }) {
       </div>
     </OrderSection>
   )
+}
+
+/** "Deposit · card", "Paid so far" or "Paid in full", and how much. */
+function paidLine(
+  booking: ShopBooking,
+  depositPaid: boolean,
+): { label: string; amount: number } | null {
+  const deposit = depositPaid ? booking.deposit : 0
+  if (booking.balancePaid > 0) {
+    return {
+      label: booking.balanceDue === 0 ? 'Paid in full' : 'Paid so far',
+      amount: deposit + booking.balancePaid,
+    }
+  }
+  if (!depositPaid) return null
+  return {
+    label: `${isClosed(booking) ? 'Refunded' : 'Deposit'} · ${paidBy(booking.paymentChannel)}`,
+    amount: booking.deposit,
+  }
 }
 
 /** "Booked 2 times", or a first booking. */

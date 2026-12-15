@@ -85,6 +85,8 @@ import { MyOrderCancelDrawer } from '@/components/orders/customer/drawers/my-ord
 import { DeclineBookingDrawer } from '@/components/bookings/shop/decline-booking-drawer'
 import { SuggestTimeDrawer } from '@/components/bookings/shop/suggest-time-drawer'
 import { BookingFeesDrawer } from '@/components/bookings/shop/booking-fees-drawer'
+import { AttendeeDrawer } from '@/components/bookings/shop/check-in/attendee-drawer'
+import { CollectBalanceDrawer } from '@/components/bookings/shop/collect-balance-drawer'
 import { AnswerTimeDrawer } from '@/components/bookings/customer/answer-time-drawer'
 import { MyOrderChangeDrawer } from '@/components/orders/customer/drawers/my-order-change-drawer'
 import { SpotFormDrawer } from './spot-form-drawer'
@@ -529,6 +531,22 @@ const DRAWER_CONFIG: Record<
     noHeader: true,
     direction: 'bottom',
     dismissible: true,
+  },
+  'booking-attendee': {
+    title: 'Who’s attending?',
+    Content: AttendeeDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-collect': {
+    title: 'Collect balance',
+    Content: CollectBalanceDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
   },
   'booking-fees': {
     title: 'Fees and payouts',

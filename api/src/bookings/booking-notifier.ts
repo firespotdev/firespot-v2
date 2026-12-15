@@ -5,6 +5,7 @@ import { EventsGateway } from "../events/events/events.gateway";
 import { BookingDocument } from "../schemas/booking.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { FirebaseService } from "../services/firebase/firebase.service";
+import { SmsService } from "../services/sms/sms.service";
 import { bookingState, formatBookingNumber } from "./booking-view";
 
 /** A push title and body. */
@@ -24,7 +25,34 @@ export class BookingNotifier {
     private readonly eventsGateway: EventsGateway,
     private readonly firebaseService: FirebaseService,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    private readonly smsService: SmsService,
   ) {}
+
+  /**
+   * A reminder to the customer by push and SMS, the same words in both. The
+   * SMS carries the link, if any, since it opens outside the app.
+   */
+  async remindCustomer(
+    booking: BookingDocument,
+    [title, body]: BookingMessage,
+    options: { type: string; link?: string },
+  ): Promise<void> {
+    await this.push(booking.customerUserId, [title, body], {
+      type: options.type,
+      bookingId: String(booking._id),
+    });
+    if (!booking.customerPhone) return;
+    const joiner = /[.?!]$/.test(title) ? " " : ". ";
+    const link = options.link ? ` ${options.link}` : "";
+    try {
+      await this.smsService.sendSms(
+        booking.customerPhone,
+        `Firespot: ${title}${body ? `${joiner}${body}` : ""}${link}`,
+      );
+    } catch (error) {
+      this.logger.warn(`Booking SMS failed: ${(error as Error).message}`);
+    }
+  }
 
   async bookingChanged(
     booking: BookingDocument,

@@ -102,6 +102,8 @@ export type DrawerContentType =
   | 'booking-suggest-time'
   | 'booking-fees'
   | 'booking-answer-time'
+  | 'booking-attendee'
+  | 'booking-collect'
 
 export type DrawerDirection = 'left' | 'right' | 'top' | 'bottom'
 

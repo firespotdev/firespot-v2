@@ -128,6 +128,9 @@ const makeService = (validSignature = true) => {
   const bookingTimers = {
     handleRefundWebhook: jest.fn().mockResolvedValue(undefined),
   };
+  const bookingBalance = {
+    confirmPaystack: jest.fn().mockResolvedValue(null),
+  };
   const service = new PaymentsService(
     paystackService as any,
     qrKitsService as any,
@@ -141,6 +144,7 @@ const makeService = (validSignature = true) => {
     bookingPayments as any,
     orderTimers as any,
     bookingTimers as any,
+    bookingBalance as any,
   );
   jest.spyOn((service as any).logger, "error").mockImplementation(() => {});
 
@@ -156,6 +160,7 @@ const makeService = (validSignature = true) => {
     disputesService,
     bookingPayments,
     bookingTimers,
+    bookingBalance,
   };
 };
 
@@ -174,6 +179,19 @@ describe("PaymentsService.handleWebhook", () => {
       "BKG-ABC123",
       data,
     );
+    expect(qrKitsService.completeActivationByWebhook).not.toHaveBeenCalled();
+  });
+
+  it("sends a paid booking balance to the balance handler", async () => {
+    const { service, bookingBalance, bookingPayments, qrKitsService } =
+      makeService();
+    const data = { reference: "BKB-ABC123", status: "success" };
+    await process(service, { event: "charge.success", data });
+    expect(bookingBalance.confirmPaystack).toHaveBeenCalledWith(
+      "BKB-ABC123",
+      data,
+    );
+    expect(bookingPayments.confirmPayment).not.toHaveBeenCalled();
     expect(qrKitsService.completeActivationByWebhook).not.toHaveBeenCalled();
   });
 

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { useDrawerStore } from '@/services/drawer'
 import { useAcceptBooking, type ShopBooking } from '@/services/bookings'
 import { firstName } from './booking-copy'
+import { dayButtons } from './shop-booking-day-footer'
 
 const PILL = 'h-10 flex-1 rounded-[40px] text-[14px] leading-5 font-bold'
 
@@ -66,6 +67,8 @@ const BAR =
 
 /** The white bar at the bottom: the answers to a request, or a message once closed. */
 export function ShopBookingFooter({ booking }: { booking: ShopBooking }) {
+  const day = dayButtons(booking)
+  if (day) return <div className={BAR}>{day}</div>
   if (booking.status === 'requested') {
     return (
       <div className={BAR}>

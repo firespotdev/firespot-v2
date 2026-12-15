@@ -6,6 +6,7 @@ import { BookingStepper } from '@/components/bookings/booking-stepper'
 import {
   ShopBookingAppointmentSection,
   ShopBookingCalendarSection,
+  ShopBookingCheckInSection,
   ShopBookingCustomerSection,
   ShopBookingFooter,
   ShopBookingMoneySection,
@@ -61,6 +62,7 @@ export default function ShopBookingPage() {
           <BookingStepper status={booking.status} />
           <ShopBookingStatusCard booking={booking} />
           <ShopBookingCalendarSection booking={booking} />
+          <ShopBookingCheckInSection booking={booking} />
           <ShopBookingRefundSection booking={booking} />
           <ShopBookingMoneySection booking={booking} />
           <ShopBookingCustomerSection booking={booking} />

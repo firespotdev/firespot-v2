@@ -8,6 +8,7 @@ import {
   BookingAppointmentSection,
   BookingFooter,
   BookingMoneySection,
+  BookingPinSection,
   BookingRefundSection,
   BookingShopSection,
   BookingStatusCard,
@@ -72,6 +73,7 @@ export default function MyBookingPage() {
           <BookingStepper status={booking.status} />
           <BookingStatusCard booking={booking} />
           <BookingRefundSection booking={booking} />
+          <BookingPinSection booking={booking} />
           <BookingMoneySection booking={booking} />
           <BookingShopSection booking={booking} />
           <BookingAppointmentSection booking={booking} />
