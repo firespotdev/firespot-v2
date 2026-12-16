@@ -22,7 +22,11 @@ import {
   BookingBlockDocument,
 } from "../schemas/booking-block.schema";
 import { ProductCategory } from "../schemas/product-category.schema";
-import { Product, ProductDocument } from "../schemas/product.schema";
+import {
+  BOOKING_STATUSES,
+  Product,
+  ProductDocument,
+} from "../schemas/product.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import {
   addDays,
@@ -41,6 +45,11 @@ export const BOOKING_HORIZON_DAYS = 60;
 const NEXT_FREE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60_000;
 const DEFAULT_TIME_ZONE = "Africa/Lagos";
+
+/** Services customers see: bookable ones and ones priced by quote. */
+const LISTED: ServiceBookingStatus[] = ["BOOKABLE", "QUOTE_FIRST"];
+
+type ServiceBookingStatus = (typeof BOOKING_STATUSES)[number];
 
 const NOT_TAKING = "This shop isn't taking bookings right now";
 
@@ -61,6 +70,7 @@ export interface ServiceRow {
   durationMinutes: number;
   gapMinutes?: number;
   depositAmount?: number | null;
+  bookingStatus?: ServiceBookingStatus;
 }
 
 type Setup = NonNullable<
@@ -79,7 +89,7 @@ export interface BookingShop {
 }
 
 const SERVICE_FIELDS =
-  "name description imageUrl price compareAtPrice categoryId durationMinutes gapMinutes depositAmount";
+  "name description imageUrl price compareAtPrice categoryId durationMinutes gapMinutes depositAmount bookingStatus";
 
 /** A shop's bookable services, people and open times. */
 @Injectable()
@@ -145,7 +155,7 @@ export class BookingShopService {
   async catalogue(merchantId: string) {
     const shop = await this.load(merchantId).catch((): null => null);
     if (!shop) return { takesBookings: false, services: [], categories: [] };
-    const services = await this.bookable(merchantId);
+    const services = await this.bookable(merchantId, undefined, LISTED);
     const categoryIds = [
       ...new Set(
         services.flatMap((service) =>
@@ -176,14 +186,25 @@ export class BookingShopService {
 
   /** One service, for its details page. */
   async service(merchantId: string, serviceId: string) {
-    const [service] = await this.pick(merchantId, [serviceId]);
+    const [service] = Types.ObjectId.isValid(serviceId)
+      ? await this.bookable(merchantId, [serviceId], LISTED)
+      : [];
+    if (!service) throw new NotFoundException("Service not found");
     return serviceView(service);
   }
 
   /** The picked services, in the order picked, if all can still be booked. */
-  async pick(merchantId: string, serviceIds: string[]): Promise<ServiceRow[]> {
+  async pick(
+    merchantId: string,
+    serviceIds: string[],
+    options: { quote?: boolean } = {},
+  ): Promise<ServiceRow[]> {
     const ids = [...new Set(serviceIds)];
-    const found = await this.bookable(merchantId, ids);
+    const found = await this.bookable(
+      merchantId,
+      ids,
+      options.quote ? ["QUOTE_FIRST"] : ["BOOKABLE"],
+    );
     const byId = new Map(
       found.map((service) => [String(service._id), service]),
     );
@@ -355,13 +376,17 @@ export class BookingShopService {
     return [...booked, ...blocks];
   }
 
-  private bookable(merchantId: string, ids?: string[]) {
+  private bookable(
+    merchantId: string,
+    ids?: string[],
+    statuses: ServiceBookingStatus[] = ["BOOKABLE"],
+  ) {
     return this.productModel
       .find({
         merchantId: new Types.ObjectId(merchantId),
         kind: "SERVICE",
         isArchived: false,
-        bookingStatus: "BOOKABLE",
+        bookingStatus: { $in: statuses },
         durationMinutes: { $gte: 5 },
         ...(ids
           ? { _id: { $in: ids.map((id) => new Types.ObjectId(id)) } }
@@ -390,5 +415,7 @@ function serviceView(service: ServiceRow) {
     durationMinutes: service.durationMinutes,
     gapMinutes: service.gapMinutes ?? 0,
     depositAmount: service.depositAmount ?? null,
+    /** No fixed price: customers ask for a quote instead of booking. */
+    quoteFirst: service.bookingStatus === "QUOTE_FIRST",
   };
 }

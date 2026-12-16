@@ -127,7 +127,12 @@ export function CreateBookingDrawer({ customer }: { customer: Customer }) {
   return hold(
     <PickServicesStep
       customer={{ name: customer.name, photoUrl: customer.profilePhotoUrl }}
-      catalogue={catalogue.data}
+      catalogue={
+        catalogue.data && {
+          ...catalogue.data,
+          services: catalogue.data.services.filter((s) => !s.quoteFirst),
+        }
+      }
       isLoading={!merchantId || catalogue.isPending}
       picked={picked}
       onToggle={(id) => setPicked((current) => toggled(current, id))}

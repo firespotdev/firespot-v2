@@ -14,6 +14,8 @@ import type { OrderRefund } from "./order.schema";
  * done: finished and the balance is paid.
  * no_show: the customer didn't come; the shop keeps the deposit.
  * cancelled: called off after it was confirmed, by the shop or the customer.
+ * asked: the customer asked a quote-first service for a price.
+ * quoted: the shop sent a price; the customer pays the deposit to book.
  */
 export const BOOKING_STATES = [
   "held",
@@ -27,6 +29,8 @@ export const BOOKING_STATES = [
   "done",
   "no_show",
   "cancelled",
+  "asked",
+  "quoted",
 ] as const;
 export type BookingState = (typeof BOOKING_STATES)[number];
 
@@ -173,6 +177,39 @@ export class TimeChangeRequest {
 }
 const TimeChangeRequestSchema = SchemaFactory.createForClass(TimeChangeRequest);
 
+/** One line of the price a shop quotes. */
+@Schema({ _id: false })
+export class QuoteLine {
+  @Prop({ required: true })
+  name: string;
+
+  @Prop({ required: true, min: 1 })
+  quantity: number;
+
+  /** The price of one, in naira. */
+  @Prop({ required: true, min: 0 })
+  price: number;
+}
+const QuoteLineSchema = SchemaFactory.createForClass(QuoteLine);
+
+/** The price a shop sent for a quote-first service. */
+@Schema({ _id: false })
+export class BookingQuote {
+  @Prop({ type: [QuoteLineSchema], required: true })
+  lines: QuoteLine[];
+
+  @Prop({ required: true, min: 0 })
+  total: number;
+
+  @Prop({ required: true })
+  sentAt: Date;
+
+  /** The customer pays the deposit by this, or the quote lapses. */
+  @Prop({ required: true })
+  validUntil: Date;
+}
+const BookingQuoteSchema = SchemaFactory.createForClass(BookingQuote);
+
 /** Money sent back through Paystack, in naira. */
 export type BookingRefund = OrderRefund;
 
@@ -216,6 +253,17 @@ export class Booking {
   /** The shop made it and texted the customer a deposit link. */
   @Prop()
   bookedByShop?: boolean;
+
+  /** What the customer asked for, on a quote-first service. */
+  @Prop()
+  askNote?: string;
+
+  /** Photos the customer sent with the ask. */
+  @Prop({ type: [String], default: undefined })
+  askPhotos?: string[];
+
+  @Prop({ type: BookingQuoteSchema })
+  quote?: BookingQuote;
 
   /** The shop's booking number, given once the booking is sent. */
   @Prop()

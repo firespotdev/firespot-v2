@@ -11,6 +11,8 @@ export interface BookableService {
   durationMinutes: number
   gapMinutes: number
   depositAmount: number | null
+  /** No fixed price: customers ask for a quote instead of booking. */
+  quoteFirst?: boolean
 }
 
 export interface DepositRule {
@@ -56,6 +58,24 @@ export type BookingStatus =
   | 'done'
   | 'no_show'
   | 'cancelled'
+  /** Asked a quote-first service for a price. */
+  | 'asked'
+  /** The shop sent a price; paying the deposit books it. */
+  | 'quoted'
+
+export interface QuoteLine {
+  name: string
+  quantity: number
+  /** Naira, for one. */
+  price: number
+}
+
+export interface BookingQuote {
+  lines: QuoteLine[]
+  total: number
+  sentAt: string
+  validUntil: string
+}
 
 export type ShopCancelReason =
   | 'not_available'
@@ -138,6 +158,9 @@ export interface Booking {
   lateNoticeAt: string | null
   /** The sale a finished visit is rated against. */
   feedbackSaleId: string | null
+  /** What the customer asked for, on a quote-first service. */
+  ask: { note: string; photos: string[] } | null
+  quote: BookingQuote | null
   cancelReason: ShopCancelReason | null
   /** The customer cancelled too late, so the shop keeps the deposit. */
   depositKept: boolean
@@ -227,6 +250,14 @@ export interface BlockTimeInput {
   wholeDay?: boolean
 }
 
+export interface AskQuoteInput {
+  merchantId: string
+  serviceId: string
+  startsAt: string
+  note: string
+  photos?: string[]
+}
+
 export interface CreateShopBookingInput {
   /** The shop's customer record. */
   customerId: string
@@ -280,11 +311,36 @@ export const BookingsApi = {
     serviceIds: string[],
     date: string,
     staff?: string,
+    quote = false,
   ) =>
     (
       await publicApiClient.get<BookingSlots>(
         `/public/bookings/${merchantId}/slots`,
-        { params: { serviceIds: ids(serviceIds), date, staff } },
+        {
+          params: {
+            serviceIds: ids(serviceIds),
+            date,
+            staff,
+            ...(quote ? { quote: 'true' } : {}),
+          },
+        },
+      )
+    ).data,
+  /** Quotes / Ask: a reference photo, uploaded before the request. */
+  uploadQuotePhoto: async (photo: File) => {
+    const form = new FormData()
+    form.append('photo', photo)
+    return (
+      await apiClient.post<{ url: string }>('/bookings/quotes/photos', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    ).data
+  },
+  askQuote: async (input: AskQuoteInput) =>
+    (
+      await apiClient.post<{ id: string; number: string | null }>(
+        '/bookings/quotes',
+        input,
       )
     ).data,
   create: async (input: {
@@ -424,6 +480,12 @@ export const ShopBookingsApi = {
     ).data,
   blockTime: async (input: BlockTimeInput) =>
     (await apiClient.post('/shop/bookings/calendar/blocks', input)).data,
+  sendQuote: async (id: string, lines: QuoteLine[]) =>
+    (
+      await apiClient.post<ShopBooking>(`/shop/bookings/${id}/quote`, {
+        lines,
+      })
+    ).data,
   create: async (input: CreateShopBookingInput) =>
     (await apiClient.post<CreatedShopBooking>('/shop/bookings', input)).data,
 }

@@ -6,7 +6,11 @@ import {
   BookingCounter,
   BookingCounterDocument,
 } from "../schemas/booking-counter.schema";
-import { Booking, BookingDocument } from "../schemas/booking.schema";
+import {
+  Booking,
+  BookingDocument,
+  type BookingState,
+} from "../schemas/booking.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import type { PaystackPaymentData } from "../orders/order-payment.service";
 import { BookingMoneyService } from "./booking-money.service";
@@ -19,6 +23,9 @@ import {
   serviceSummary,
   shopTimeZone,
 } from "./booking-view";
+
+/** States a deposit can be paid in: a hold, even a lapsed one, or a quote. */
+const PAYABLE: BookingState[] = ["held", "expired", "quoted"];
 
 /** The Paystack reference prefix for booking deposits. */
 export const BOOKING_REFERENCE_PREFIX = "BKG-";
@@ -76,7 +83,7 @@ export class BookingPaymentService {
         {
           _id: booking._id,
           depositPaidAt: null,
-          status: { $in: ["held", "expired"] },
+          status: { $in: PAYABLE },
         },
         {
           $set: {
@@ -109,17 +116,20 @@ export class BookingPaymentService {
       .select("activeHoursSetup businessName")
       .lean<Pick<UserDocument, "activeHoursSetup">>()
       .exec();
-    // A booking the shop made itself needs no answer from the shop.
+    // A booking the shop made, or priced itself, needs no answer from it.
     const instant =
       Boolean(booking.bookedByShop) ||
+      Boolean(booking.quote) ||
       Boolean(
         merchant?.activeHoursSetup?.appointmentAndReservation
           ?.instantConfirmation,
       );
-    const sequence = await this.nextSequence(booking.merchantId);
+    // A quote has had its number since it was asked for.
+    const sequence =
+      booking.sequence ?? (await this.nextSequence(booking.merchantId));
     const sent = await this.bookingModel
       .findOneAndUpdate(
-        { _id: booking._id, sequence: null },
+        { _id: booking._id, status: { $in: PAYABLE } },
         {
           $set: {
             sequence,
@@ -129,7 +139,7 @@ export class BookingPaymentService {
               ? { confirmedAt: at }
               : { respondBy: respondByFor(at, booking.startsAt) }),
           },
-          $unset: { holdExpiresAt: 1 },
+          $unset: { holdExpiresAt: 1, answerBy: 1 },
         },
         { returnDocument: "after" },
       )
@@ -177,7 +187,11 @@ export class BookingPaymentService {
   async failPayment(reference: string, reason: string): Promise<void> {
     const failed = await this.bookingModel
       .findOneAndUpdate(
-        { paystackReference: reference, status: "held", depositPaidAt: null },
+        {
+          paystackReference: reference,
+          status: { $in: ["held", "quoted"] },
+          depositPaidAt: null,
+        },
         {
           $set: { failureReason: reason },
           // At least ten more minutes, without cutting a longer hold short.
@@ -195,7 +209,7 @@ export class BookingPaymentService {
     return this.money.releaseHold(booking);
   }
 
-  private async nextSequence(merchantId: Types.ObjectId): Promise<number> {
+  async nextSequence(merchantId: Types.ObjectId): Promise<number> {
     const counter = await this.counterModel.findOneAndUpdate(
       { merchantId },
       { $inc: { seq: 1 } },

@@ -69,7 +69,11 @@ function setup(
     }),
   };
   const shop = {
-    merchant: { _id: merchantId, businessName: "Aliyah Bada Stores" },
+    merchant: {
+      _id: merchantId,
+      businessName: "Aliyah Bada Stores",
+      paystackSubaccountCode: "ACCT_test",
+    },
     setup: {
       deposit: opts.deposit ?? { amount: 25, depositType: "PERCENTAGE" },
     },
@@ -401,5 +405,59 @@ describe("BookingsService paying the balance", () => {
       undefined,
     );
     expect(result.authorizationUrl).toBe("https://pay");
+  });
+});
+
+describe("BookingsService paying a quote", () => {
+  const quoted = (extra: Record<string, unknown> = {}) => ({
+    _id: new Types.ObjectId(),
+    merchantId,
+    customerUserId: customerId,
+    status: "quoted",
+    deposit: 23_750,
+    startsAt: new Date(Date.now() + 48 * 60 * 60_000),
+    answerBy: new Date(Date.now() + 60 * 60_000),
+    services: [
+      {
+        productId: serviceId,
+        name: "Bridal hair",
+        price: 0,
+        durationMinutes: 300,
+        gapMinutes: 0,
+      },
+    ],
+    quote: { total: 95_000 },
+    ...extra,
+  });
+
+  const withBooking = (booking: any) => {
+    const made = setup();
+    (made.bookingModel as any).findOne = () => exec(booking);
+    return made;
+  };
+
+  it("won't take a deposit on a quote that ran out", async () => {
+    const { service } = withBooking(
+      quoted({ answerBy: new Date(Date.now() - 1000) }),
+    );
+    await expect(
+      service.pay(String(customerId), String(new Types.ObjectId()), {}),
+    ).rejects.toThrow("This quote has expired");
+  });
+
+  it("checks the time is still free, using the quoted services", async () => {
+    const booking = quoted();
+    const { service, assertOpen } = withBooking(booking);
+    assertOpen.mockImplementationOnce(() =>
+      Promise.reject(new ConflictException("That time was just taken")),
+    );
+    await expect(
+      service.pay(String(customerId), String(booking._id), {}),
+    ).rejects.toThrow("That time was just taken");
+    const [, services, at, person, options] = assertOpen.mock.calls[0] as any;
+    expect(services[0]).toMatchObject({ _id: serviceId, durationMinutes: 300 });
+    expect(at).toEqual(booking.startsAt);
+    expect(person).toBeNull();
+    expect(options).toEqual({ exceptBookingId: booking._id });
   });
 });

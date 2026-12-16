@@ -72,6 +72,8 @@ function footLine(booking: ShopBooking): string {
       ? ` · Deposit ${money(back?.amount ?? booking.deposit)} ${back ? 'refunded' : kept ? 'kept' : 'paid'}`
       : ''
   if (booking.status === 'suggested') return `${base} · New time sent`
+  if (booking.status === 'asked') return `${base} · Quote needed`
+  if (booking.status === 'quoted') return `${base} · Quote sent`
   return `${base}${deposit}`
 }
 
@@ -84,7 +86,7 @@ export function ShopBookingCard({ booking }: { booking: ShopBooking }) {
         <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="truncate text-[14px] leading-4.5 font-bold text-[#111827]">
-              Booking #{booking.number}
+              {booking.ask ? 'Request' : 'Booking'} #{booking.number}
             </p>
             <p className="truncate text-[12px] leading-4 font-medium text-[#6B7280]">
               {servicesLabel(booking)} · In studio
@@ -92,7 +94,7 @@ export function ShopBookingCard({ booking }: { booking: ShopBooking }) {
           </div>
           <div className="flex shrink-0 flex-col items-end gap-0.5 pt-0.75">
             <p className="font-sofia-pro text-[15px] leading-3.75 font-medium tracking-[-0.6px] text-black">
-              {nairaShort(booking.total)}
+              {booking.status === 'asked' ? 'Quote' : nairaShort(booking.total)}
             </p>
             <p className="text-[12px] leading-4 font-medium text-[#6B7280]">
               {placedLabel(booking.requestedAt)}

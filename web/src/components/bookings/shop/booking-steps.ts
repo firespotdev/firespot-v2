@@ -34,7 +34,7 @@ export function bookingSteps(
   const paid = Boolean(booking.depositPaidAt) && booking.deposit > 0
   const steps: TimelineStep[] = [
     {
-      title: 'Booking requested',
+      title: booking.ask ? 'Quote requested' : 'Booking requested',
       detail: stamp(booking.requestedAt),
       aside: serviceCount(booking.services.length),
       done: true,
@@ -149,6 +149,32 @@ function confirmedStep(booking: Booking, shop: boolean, who: string): TimelineSt
 /** Where the answer stands: waiting, accepted, declined or expired. */
 function answerSteps(booking: Booking, shop: boolean, who: string): TimelineStep[] {
   switch (booking.status) {
+    case 'asked':
+      return [
+        {
+          title: shop ? 'Deposit due when they accept' : 'Deposit due when you accept',
+          detail: stamp(booking.requestedAt),
+          done: false,
+        },
+        {
+          title: shop ? 'Send quote' : 'Shop sends a price',
+          detail: `Due ${deadlineLabel(booking.respondBy)}`,
+          done: false,
+        },
+      ]
+    case 'quoted':
+      return [
+        {
+          title: shop ? 'Quote sent' : 'Quote received',
+          detail: `${money(booking.quote?.total ?? booking.total)} · ${shortStamp(booking.quote?.sentAt)}`,
+          done: true,
+        },
+        {
+          title: shop ? `${who} pays the deposit` : 'You pay the deposit',
+          detail: `By ${deadlineLabel(booking.answerBy)}`,
+          done: false,
+        },
+      ]
     case 'requested':
       return [
         shop

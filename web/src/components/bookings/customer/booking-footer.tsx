@@ -48,15 +48,28 @@ export function BookingFooter({ booking }: { booking: Booking }) {
     return (
       <div className={BAR}>
         {messageButton}
-        <Button type="button" variant="ghost" onClick={otherTimes} className={GREY}>
-          Other times
-        </Button>
+        {!booking.ask && (
+          <Button type="button" variant="ghost" onClick={otherTimes} className={GREY}>
+            Other times
+          </Button>
+        )}
         <Link
           href={`/business?businessId=${encodeURIComponent(shopId)}&tab=services`}
           // Cancelled by the shop draws Book again in green.
           className={booking.closedBy === 'shop' && booking.status === 'cancelled' ? GREEN : BLACK}
         >
           Book again
+        </Link>
+      </div>
+    )
+  }
+
+  if (booking.status === 'quoted') {
+    return (
+      <div className={BAR}>
+        {messageButton}
+        <Link href={`/book/${encodeURIComponent(booking.id)}`} className={BLACK}>
+          See the quote
         </Link>
       </div>
     )

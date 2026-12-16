@@ -96,6 +96,7 @@ function setup(
     changes as any,
     refundModel as any,
     customerModel as any,
+    {} as any,
   );
   return {
     service,
@@ -113,7 +114,10 @@ function setup(
 
 describe("ShopBookingsService.list", () => {
   it.each([
-    ["requests", { status: { $in: ["requested", "suggested"] } }],
+    [
+      "requests",
+      { status: { $in: ["requested", "suggested", "asked", "quoted"] } },
+    ],
     [
       "upcoming",
       {

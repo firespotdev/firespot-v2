@@ -10,6 +10,7 @@ import {
   type Booking,
   type CheckInProof,
   type DeclineReason,
+  type QuoteLine,
   type ShopBooking,
   type ShopCancelReason,
   type ShopBookingTab,
@@ -48,10 +49,12 @@ export const useBookingSlots = (
   serviceIds: string[],
   date: string,
   staff?: string,
+  quote = false,
 ) =>
   useQuery({
-    queryKey: ['booking-slots', merchantId, serviceIds, date, staff],
-    queryFn: () => BookingsApi.slots(merchantId, serviceIds, date, staff),
+    queryKey: ['booking-slots', merchantId, serviceIds, date, staff, quote],
+    queryFn: () =>
+      BookingsApi.slots(merchantId, serviceIds, date, staff, quote),
     enabled: Boolean(merchantId) && serviceIds.length > 0 && Boolean(date),
   })
 
@@ -173,6 +176,23 @@ export const useSuggestBookingTime = () => {
     onSuccess: settled(client),
   })
 }
+
+/** Quotes / Send quote: the shop prices a quote request. */
+export const useSendQuote = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { id: string; lines: QuoteLine[] }) =>
+      ShopBookingsApi.sendQuote(input.id, input.lines),
+    onSuccess: settled(client),
+  })
+}
+
+/** Quotes / Ask: the customer asks a shop for a price. */
+export const useAskQuote = () =>
+  useMutation({ mutationFn: BookingsApi.askQuote })
+
+export const useUploadQuotePhoto = () =>
+  useMutation({ mutationFn: BookingsApi.uploadQuotePhoto })
 
 /** The shop's actions on the day: check in, +30 min, no-show, collect. */
 export const useShopBookingDay = () => {

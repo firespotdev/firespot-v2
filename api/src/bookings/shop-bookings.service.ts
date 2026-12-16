@@ -1,3 +1,5 @@
+import { BookingQuotesService } from "./booking-quotes.service";
+import type { SendQuoteDto } from "./dto/booking-quote.dto";
 import {
   BadRequestException,
   Injectable,
@@ -65,7 +67,9 @@ function tabQuery(
   switch (tab) {
     case "requests":
       return {
-        filter: { status: { $in: ["requested", "suggested"] } },
+        filter: {
+          status: { $in: ["requested", "suggested", "asked", "quoted"] },
+        },
         sort: { requestedAt: -1 },
       };
     case "upcoming":
@@ -122,6 +126,7 @@ export class ShopBookingsService {
     private readonly refundModel: Model<RefundDocument>,
     @InjectModel(MerchantCustomer.name)
     private readonly customerModel: Model<MerchantCustomerDocument>,
+    private readonly quotes: BookingQuotesService,
   ) {}
 
   async list(merchantId: string, tab: ShopBookingTab, now = new Date()) {
@@ -354,6 +359,12 @@ export class ShopBookingsService {
         blockEndsAt: { $gt: booking.startsAt },
       })
       .exec();
+  }
+
+  /** Quotes / Send quote: the price for a quote-first request. */
+  async quote(merchantId: string, id: string, dto: SendQuoteDto) {
+    await this.quotes.send(merchantId, id, dto);
+    return this.get(merchantId, id);
   }
 
   async accept(merchantId: string, id: string) {

@@ -83,6 +83,7 @@ import { ShopOrderOptionsDrawer } from '@/components/orders/shop/drawers/shop-or
 import { MyOrderOptionsDrawer } from '@/components/orders/customer/drawers/my-order-options-drawer'
 import { MyOrderCancelDrawer } from '@/components/orders/customer/drawers/my-order-cancel-drawer'
 import { DeclineBookingDrawer } from '@/components/bookings/shop/decline-booking-drawer'
+import { SendQuoteDrawer } from '@/components/bookings/shop/send-quote-drawer'
 import { SuggestTimeDrawer } from '@/components/bookings/shop/suggest-time-drawer'
 import { BookingFeesDrawer } from '@/components/bookings/shop/booking-fees-drawer'
 import { AttendeeDrawer } from '@/components/bookings/shop/check-in/attendee-drawer'
@@ -538,6 +539,13 @@ const DRAWER_CONFIG: Record<
     direction: 'bottom',
     dismissible: true,
     contentClassName: 'bg-[#F4F6F8]',
+  },
+  'booking-send-quote': {
+    title: 'Send quote',
+    Content: SendQuoteDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
   },
   'booking-suggest-time': {
     title: 'Suggest another time',

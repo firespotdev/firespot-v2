@@ -5,10 +5,40 @@ import { Share, X } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { PaymentCheckoutFooter } from '@/components/pay/payment-checkout-footer'
 import { formatAmount } from '@/components/pay/utils'
-import { formatSlotDay, type Booking } from '@/services/bookings'
-import { dayAt, money } from '../booking-format'
+import { formatSlotDay, formatSlotTime, type Booking } from '@/services/bookings'
+import { dayAt, money, relativeDay } from '../booking-format'
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** "25% deposit" when it's a clean share of the quote, else "₦10,000 deposit". */
+function quoteDepositLabel(deposit: number, total: number) {
+  const percent = total > 0 ? (deposit / total) * 100 : 0
+  return Number.isInteger(percent) && percent > 0
+    ? `${percent}% deposit`
+    : `${money(deposit)} deposit`
+}
+
+/** Quotes / From the shop: what the deposit is part of, and until when. */
+function QuoteLines({ booking }: { booking: Booking }) {
+  const quote = booking.quote
+  if (!quote) return null
+  const what = booking.services.map((service) => service.name).join(', ')
+  return (
+    <>
+      <p className="mt-5 text-sm font-medium text-[#00000080]">
+        For{' '}
+        <span className="text-black underline underline-offset-2">
+          {quoteDepositLabel(booking.deposit, quote.total)}
+        </span>{' '}
+        of {money(quote.total)} for {what.toLowerCase()}
+      </p>
+      <p className="mt-2 text-sm font-medium text-[#00000066]">
+        Valid until {relativeDay(quote.validUntil)},{' '}
+        {formatSlotTime(quote.validUntil)}
+      </p>
+    </>
+  )
+}
 
 interface DepositPayScreenProps {
   booking: Booking
@@ -80,12 +110,16 @@ export function DepositPayScreen({
             {merchant.name}
           </h2>
           <p className="mt-1 text-sm font-medium text-[#00000080]">
-            {balance ? 'Balance' : 'Deposit'} for {services}
+            {booking.quote && !balance
+              ? `Quote from ${merchant.slug ? `@${merchant.slug}` : merchant.name}`
+              : `${balance ? 'Balance' : 'Deposit'} for ${services}`}
           </p>
           <p className="mt-5 font-sofia-pro text-[52px] leading-none font-medium -tracking-[3px] text-black">
             ₦{formatAmount(balance ? balance.amount : booking.deposit)}
           </p>
-          {balance ? (
+          {booking.quote && !balance ? (
+            <QuoteLines booking={booking} />
+          ) : balance ? (
             depositPaid && (
               <p className="mt-5 text-sm font-medium text-[#00000080]">
                 For{' '}
@@ -103,9 +137,13 @@ export function DepositPayScreen({
               </span>
             </p>
           )}
-          <p className="mt-2 text-sm font-medium text-[#00000066]">
-            {balance ? capitalize(dayAt(balance.requestedAt)) : formatSlotDay(booking.startsAt)}
-          </p>
+          {!(booking.quote && !balance) && (
+            <p className="mt-2 text-sm font-medium text-[#00000066]">
+              {balance
+                ? capitalize(dayAt(balance.requestedAt))
+                : formatSlotDay(booking.startsAt)}
+            </p>
+          )}
         </div>
 
         <PaymentCheckoutFooter

@@ -55,6 +55,52 @@ function withinLabel(booking: ShopBooking): string {
 }
 
 /** The chip and note for the shop, worded as the Figma booking details. */
+/** "Bridal hair for 3." from what the customer typed. */
+const sentence = (text: string) => {
+  const trimmed = text.trim().replace(/[.!?]+$/, '')
+  return trimmed.charAt(0).toLowerCase() + trimmed.slice(1)
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** Quotes / Request, and what follows, for a quote-first request. */
+function quoteCopy(
+  booking: ShopBooking,
+  who: string,
+  now: Date,
+): { chip: string; body: string } | null {
+  switch (booking.status) {
+    case 'asked': {
+      const due = booking.respondBy
+      return {
+        chip: due
+          ? `Quote due ${relativeDay(due, now)} ${formatSlotTime(due)}`
+          : 'Quote due',
+        body: `${who} wants a price before booking: ${sentence(booking.ask?.note ?? '')}. ${capital(dayAt(booking.startsAt, now))}. ${who} pays the deposit when they accept your quote.`,
+      }
+    }
+    case 'quoted':
+      return {
+        chip: `Waiting for ${who}`,
+        body: `You quoted ${money(booking.quote?.total ?? booking.total)}. ${who} has until ${deadlineLabel(booking.answerBy, now)} to pay the ${money(booking.deposit)} deposit. The booking is confirmed when they do.`,
+      }
+    case 'declined':
+      return { chip: 'Declined', body: 'You declined this quote request.' }
+    case 'unanswered':
+      return booking.closedBy === 'customer'
+        ? {
+            chip: 'Expired',
+            body: `${who} didn’t pay the deposit in time, so the quote closed.`,
+          }
+        : {
+            chip: 'Expired',
+            body: 'You didn’t send a price in time, so the request expired.',
+          }
+    default:
+      return null
+  }
+}
+
 export function shopStatusCopy(
   booking: ShopBooking,
   now = new Date(),
@@ -63,6 +109,10 @@ export function shopStatusCopy(
   const what = serviceCount(booking.services.length)
   const deposit = money(booking.deposit)
   const paid = Boolean(booking.depositPaidAt) && booking.deposit > 0
+  if (booking.ask && !paid) {
+    const quote = quoteCopy(booking, who, now)
+    if (quote) return quote
+  }
   switch (booking.status) {
     case 'requested': {
       const left = timeLeft(booking.respondBy, now)

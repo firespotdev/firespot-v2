@@ -202,6 +202,14 @@ export function bookingDeposit(
   return Math.min(total, Math.round(own + shop));
 }
 
+/** The deposit on a price the shop quoted, by the shop's deposit rule. */
+export function quoteDeposit(total: number, rule: DepositRule | undefined) {
+  if (!rule || rule.amount <= 0) return 0;
+  const deposit =
+    rule.depositType === "FIXED" ? rule.amount : (total * rule.amount) / 100;
+  return Math.min(total, Math.round(deposit));
+}
+
 /** A public id for a staff member that doesn't give away their number. */
 export function staffKey(phoneNumber: string): string {
   return createHash("sha256").update(phoneNumber).digest("hex").slice(0, 12);

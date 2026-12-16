@@ -74,7 +74,7 @@ export function PickDateDrawer({ view, closeDrawer }: Props) {
         </div>
         <div className="grid grid-cols-7 gap-y-1 text-center">
           {HEADERS.map((header) => (
-            <span key={header} className="pb-2 text-[11px] leading-4 font-medium tracking-[0.6px] text-[#9CA3AF]">
+            <span key={header} className="pb-2 text-[10px] leading-4 font-medium tracking-[1px] text-[#9CA3AF]">
               {header}
             </span>
           ))}

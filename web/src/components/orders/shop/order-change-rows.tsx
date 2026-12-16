@@ -18,8 +18,8 @@ interface ChangeLineRowProps {
   /** Present on the shop's sheet; the customer only reads the change. */
   onQuantity?: (quantity: number) => void
   max: number
-  /** The amount on the right: a price, or "Removed". */
-  trailing: string
+  /** The amount on the right: a price, "Removed", or a price field. */
+  trailing: React.ReactNode
 }
 
 /** One order line with its picture, stepper and amount. */
@@ -85,7 +85,11 @@ export function ChangeLineRow({
             ×{quantity}
           </span>
         )}
-        <p className="ml-auto text-[14px] leading-4.5 font-bold text-[#111827]">{trailing}</p>
+        {typeof trailing === 'string' ? (
+          <p className="ml-auto text-[14px] leading-4.5 font-bold text-[#111827]">{trailing}</p>
+        ) : (
+          <div className="ml-auto">{trailing}</div>
+        )}
       </div>
     </article>
   )

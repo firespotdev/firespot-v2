@@ -78,6 +78,16 @@ function statusCopy(booking: Booking, now = new Date()): { chip: string; body: s
   const what =
     booking.services.length === 1 ? 'Your booking is' : `Your ${serviceCount(booking.services.length)} are`
   switch (booking.status) {
+    case 'asked':
+      return {
+        chip: 'Waiting for a price',
+        body: `${shop} will send you a price by ${deadlineLabel(booking.respondBy, now)}. You only pay a deposit if you accept it.`,
+      }
+    case 'quoted':
+      return {
+        chip: 'Quote ready',
+        body: `${shop} quoted ${money(booking.quote?.total ?? booking.total)}. Pay the ${deposit} deposit by ${deadlineLabel(booking.answerBy, now)} to book it.`,
+      }
     case 'confirmed':
       return {
         chip: 'Confirmed',
@@ -114,6 +124,12 @@ function statusCopy(booking: Booking, now = new Date()): { chip: string; body: s
         body: `${shop} can’t do ${booking.requestedStartsAt ? dayAt(booking.requestedStartsAt, now) : 'the time you asked for'} and suggested ${dayAt(booking.startsAt, now)}. Answer by ${deadlineLabel(booking.answerBy, now)}, or the booking closes${paid ? ' and your deposit comes back' : ''}.`,
       }
     case 'declined':
+      if (booking.ask && !paid) {
+        return {
+          chip: 'Declined',
+          body: `${shop} couldn’t take your request${booking.declineReason ? BECAUSE[booking.declineReason] : ''}.`,
+        }
+      }
       return booking.closedBy === 'customer'
         ? { chip: 'Closed', body: `You turned down the new time.${back}` }
         : {
@@ -121,6 +137,17 @@ function statusCopy(booking: Booking, now = new Date()): { chip: string; body: s
             body: `${shop} couldn’t take your booking${booking.declineReason ? BECAUSE[booking.declineReason] : ''}.${back}`,
           }
     case 'unanswered':
+      if (booking.ask && !paid) {
+        return booking.closedBy === 'customer'
+          ? {
+              chip: 'Closed',
+              body: 'You didn’t pay the deposit in time, so the quote closed.',
+            }
+          : {
+              chip: 'Expired',
+              body: `${shop} didn’t send a price in time, so your request expired.`,
+            }
+      }
       return booking.closedBy === 'customer'
         ? {
             chip: 'Closed',

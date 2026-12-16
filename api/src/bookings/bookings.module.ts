@@ -37,6 +37,8 @@ import { BookingBalanceService } from "./booking-balance.service";
 import { BookingDayService } from "./booking-day.service";
 import { BookingCalendarService } from "./booking-calendar.service";
 import { BookingCreateService } from "./booking-create.service";
+import { BookingQuotesService } from "./booking-quotes.service";
+import { CloudinaryService } from "../users/services/cloudinary.service";
 import { BookingRemindersService } from "./booking-reminders.service";
 import { BookingPlacesService } from "./booking-places.service";
 import { BookingShopService } from "./booking-shop.service";
@@ -85,6 +87,8 @@ import { ShopBookingsService } from "./shop-bookings.service";
     ShopBookingsService,
     BookingCalendarService,
     BookingCreateService,
+    BookingQuotesService,
+    CloudinaryService,
     BookingTimersService,
     BookingPlacesService,
     BookingDayService,

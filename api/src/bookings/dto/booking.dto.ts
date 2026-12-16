@@ -48,6 +48,11 @@ export class BookingSlotsQuery extends BookingServicesQuery {
   @IsOptional()
   @Length(12, 12)
   staff?: string;
+
+  @ApiPropertyOptional({ description: "true for a quote-first service" })
+  @IsOptional()
+  @IsIn(["true", "false"])
+  quote?: string;
 }
 
 export class CreateBookingDto {

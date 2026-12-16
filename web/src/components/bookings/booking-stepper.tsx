@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils'
 import type { BookingStatus } from '@/services/bookings'
 
 const STEPS = ['Request', 'Confirmed', 'In progress', 'Done'] as const
+/** Quotes / Request draws the first two steps as Quote and Accepted. */
+const QUOTE_STEPS = ['Quote', 'Accepted', 'In progress', 'Done'] as const
 
 /** Where each state sits; Done ticks every step. A no-show stays at Confirmed. */
 const STEP_OF: Partial<Record<BookingStatus, number>> = {
@@ -17,8 +19,11 @@ const STEP_OF: Partial<Record<BookingStatus, number>> = {
 export function BookingStepper({
   status,
   step,
+  quote = false,
 }: {
   status: BookingStatus
+  /** A quote-first booking, from its request onwards. */
+  quote?: boolean
   /** Overrides where the state sits, for frames that draw it elsewhere. */
   step?: number
 }) {
@@ -29,7 +34,7 @@ export function BookingStepper({
         aria-hidden
         className="absolute top-2.5 right-6 left-6 border-t border-dashed border-[#D1D5DB]"
       />
-      {STEPS.map((label, index) => (
+      {(quote ? QUOTE_STEPS : STEPS).map((label, index) => (
         <li key={label} className="relative flex w-16 flex-col items-center gap-2">
           <span className="flex size-5 items-center justify-center bg-white">
             <StepDot state={index < current ? 'done' : index === current ? 'active' : 'todo'} />

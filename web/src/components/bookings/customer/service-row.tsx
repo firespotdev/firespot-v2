@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { Check, Plus } from 'lucide-react'
+import { Check, ChevronRight, Plus } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import {
@@ -10,6 +10,10 @@ import {
   naira,
   type BookableService,
 } from '@/services/bookings'
+
+/** Quotes / Ask for one quote-first service. */
+export const quoteHref = (businessId: string, serviceId: string) =>
+  `/book/quote?businessId=${encodeURIComponent(businessId)}&serviceId=${encodeURIComponent(serviceId)}`
 
 export const serviceDetailsHref = (businessId: string, serviceId: string) =>
   `/business/service?businessId=${encodeURIComponent(businessId)}&serviceId=${encodeURIComponent(serviceId)}`
@@ -49,14 +53,35 @@ export function ServiceRow({
           <p className="truncate text-[15px] font-bold text-black">
             {service.name}
           </p>
-          <p className="mt-0.5 text-[14px] font-bold text-black">
-            {naira(service.price)}
-          </p>
+          {service.quoteFirst ? (
+            <p className="mt-0.5 text-[14px] font-bold text-[#D9741F]">
+              Quote first
+            </p>
+          ) : (
+            <p className="mt-0.5 text-[14px] font-bold text-black">
+              {naira(service.price)}
+            </p>
+          )}
           <p className="mt-0.5 text-[13px] font-medium text-[#6B7280]">
             {formatDuration(service.durationMinutes)}
           </p>
         </div>
       </Link>
+      {service.quoteFirst ? (
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="size-9 shrink-0 rounded-full bg-[#F1F3F5] text-black hover:text-black"
+        >
+          <Link
+            href={quoteHref(businessId, service.id)}
+            aria-label={`Ask ${service.name} for a quote`}
+          >
+            <ChevronRight className="size-4" />
+          </Link>
+        </Button>
+      ) : (
       <Button
         type="button"
         variant="ghost"
@@ -73,6 +98,7 @@ export function ServiceRow({
       >
         {picked ? <Check className="size-4" /> : <Plus className="size-4" />}
       </Button>
+      )}
     </div>
   )
 }

@@ -79,7 +79,7 @@ export class BookingDecisionsService {
   ) {
     const declined = await this.move(
       booking,
-      { status: "requested" },
+      { status: { $in: ["requested", "asked"] } },
       {
         $set: {
           status: "declined",
@@ -95,7 +95,7 @@ export class BookingDecisionsService {
     const shop = await this.shopName(declined);
     await this.notifier.bookingChanged(declined, {
       customer: [
-        `Booking ${number(declined)} declined`,
+        `${booking.status === "asked" ? "Quote request" : "Booking"} ${number(declined)} declined`,
         `${shop.name} can't take this booking: ${DECLINE_REASON_TEXT[reason]}.${refundLine(declined)}`,
       ],
     });
@@ -220,6 +220,8 @@ export class BookingDecisionsService {
         $or: [
           { status: "requested", respondBy: { $lte: now } },
           { status: "suggested", answerBy: { $lte: now } },
+          { status: "asked", respondBy: { $lte: now } },
+          { status: "quoted", answerBy: { $lte: now } },
         ],
       })
       .limit(BATCH)
@@ -228,12 +230,11 @@ export class BookingDecisionsService {
   }
 
   private async closeOne(booking: BookingDocument, now: Date) {
-    const fromShop = booking.status === "requested";
+    const fromShop = SHOP_ANSWERS.includes(booking.status);
+    const due = fromShop ? "respondBy" : "answerBy";
     const closed = await this.bookingModel
       .findOneAndUpdate(
-        fromShop
-          ? { _id: booking._id, status: "requested", respondBy: { $lte: now } }
-          : { _id: booking._id, status: "suggested", answerBy: { $lte: now } },
+        { _id: booking._id, status: booking.status, [due]: { $lte: now } },
         {
           $set: {
             status: "unanswered",
@@ -247,29 +248,10 @@ export class BookingDecisionsService {
     if (!closed) return;
     await this.money.giveBack(closed);
     const shop = await this.shopName(closed);
-    const messages: { customer: BookingMessage; shop: BookingMessage } =
-      fromShop
-        ? {
-            customer: [
-              `Booking ${number(closed)} expired`,
-              `${shop.name} didn't answer in time.${refundLine(closed)}`,
-            ],
-            shop: [
-              `Request ${number(closed)} expired`,
-              "It wasn't answered within 4 hours, so the deposit went back.",
-            ],
-          }
-        : {
-            customer: [
-              `Booking ${number(closed)} closed`,
-              `You didn't answer the new time.${refundLine(closed)}`,
-            ],
-            shop: [
-              `Booking ${number(closed)} closed`,
-              "The customer didn't answer your new time, so the deposit went back.",
-            ],
-          };
-    await this.notifier.bookingChanged(closed, messages);
+    await this.notifier.bookingChanged(
+      closed,
+      closedMessages(booking.status, closed, shop.name),
+    );
   }
 
   private async move(
@@ -306,6 +288,59 @@ const staffOf = (booking: BookingDocument) =>
   booking.staffKey
     ? { key: booking.staffKey, name: booking.staffName ?? "" }
     : null;
+
+/** States in which the shop owes the next answer. */
+const SHOP_ANSWERS: string[] = ["requested", "asked"];
+
+/** What each side is told when a booking closes for want of an answer. */
+function closedMessages(
+  was: string,
+  closed: BookingDocument,
+  shop: string,
+): { customer: BookingMessage; shop: BookingMessage } {
+  const n = number(closed);
+  const who = closed.customerName || "The customer";
+  switch (was) {
+    case "requested":
+      return {
+        customer: [
+          `Booking ${n} expired`,
+          `${shop} didn't answer in time.${refundLine(closed)}`,
+        ],
+        shop: [
+          `Request ${n} expired`,
+          "It wasn't answered within 4 hours, so the deposit went back.",
+        ],
+      };
+    case "asked":
+      return {
+        customer: [
+          `Quote request ${n} expired`,
+          `${shop} didn't send a price in time.`,
+        ],
+        shop: [
+          `Quote request ${n} expired`,
+          "It wasn't priced within 24 hours.",
+        ],
+      };
+    case "quoted":
+      return {
+        customer: [`Quote ${n} expired`, "You didn't pay the deposit in time."],
+        shop: [`Quote ${n} expired`, `${who} didn't pay the deposit in time.`],
+      };
+    default:
+      return {
+        customer: [
+          `Booking ${n} closed`,
+          `You didn't answer the new time.${refundLine(closed)}`,
+        ],
+        shop: [
+          `Booking ${n} closed`,
+          "The customer didn't answer your new time, so the deposit went back.",
+        ],
+      };
+  }
+}
 
 function refundLine(booking: BookingDocument): string {
   return booking.depositPaidAt && booking.deposit > 0

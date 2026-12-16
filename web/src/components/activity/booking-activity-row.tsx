@@ -19,6 +19,8 @@ const STATUS: Partial<
 > = {
   requested: { label: 'Waiting for the shop', className: AMBER },
   suggested: { label: 'New time suggested', className: AMBER },
+  asked: { label: 'Waiting for a price', className: AMBER },
+  quoted: { label: 'Quote ready', className: AMBER },
   confirmed: { label: 'Confirmed', className: GREEN },
   declined: { label: 'Declined', className: GREY },
   unanswered: { label: 'Expired', className: GREY },

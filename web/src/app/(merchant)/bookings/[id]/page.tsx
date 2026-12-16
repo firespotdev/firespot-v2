@@ -10,6 +10,7 @@ import {
   ShopBookingCustomerSection,
   ShopBookingFooter,
   ShopBookingMoneySection,
+  ShopBookingPhotosSection,
   ShopBookingRefundSection,
   ShopBookingStatusCard,
   ShopBookingTimeChangeSection,
@@ -63,14 +64,18 @@ export default function ShopBookingPage() {
         />
         <main className="flex flex-col gap-6 px-4 pt-4">
           <h1 className="text-[32px] leading-9 font-bold tracking-[-0.4px] text-black">
-            Booking #{booking.number}
+            {booking.status === 'asked' || booking.status === 'quoted'
+              ? 'Request'
+              : 'Booking'}{' '}
+            #{booking.number}
           </h1>
-          <BookingStepper status={booking.status} />
+          <BookingStepper status={booking.status} quote={Boolean(booking.ask)} />
           <ShopBookingStatusCard booking={booking} />
           <ShopBookingCalendarSection booking={booking} />
           <ShopBookingTimeChangeSection booking={booking} />
           <ShopBookingCheckInSection booking={booking} />
           <ShopBookingRefundSection booking={booking} />
+          <ShopBookingPhotosSection booking={booking} />
           <ShopBookingMoneySection booking={booking} />
           <ShopBookingCustomerSection booking={booking} />
           <ShopBookingAppointmentSection booking={booking} />

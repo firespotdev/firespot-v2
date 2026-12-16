@@ -259,6 +259,22 @@ export function bookingView(
           requestedAt: booking.timeChange.requestedAt,
         }
       : null,
+    /** What the customer asked for, on a quote-first service. */
+    ask: booking.askNote
+      ? { note: booking.askNote, photos: booking.askPhotos ?? [] }
+      : null,
+    quote: booking.quote
+      ? {
+          lines: booking.quote.lines.map(({ name, quantity, price }) => ({
+            name,
+            quantity,
+            price,
+          })),
+          total: booking.quote.total,
+          sentAt: booking.quote.sentAt,
+          validUntil: booking.quote.validUntil,
+        }
+      : null,
     createdAt: booking.createdAt,
   };
 }

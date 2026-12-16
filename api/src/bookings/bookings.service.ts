@@ -246,6 +246,7 @@ export class BookingsService {
         "This shop can't take deposits right now",
       );
     }
+    if (found.status === "quoted") await this.checkQuote(shop, found);
     const lapsed = bookingState(found) === "expired";
     const booking = lapsed ? await this.rehold(shop, found) : found;
     if (!lapsed && !dto.channel && booking.authorizationUrl) {
@@ -262,7 +263,11 @@ export class BookingsService {
     const previous = booking.paystackReference;
     const claimed = await this.bookingModel
       .findOneAndUpdate(
-        { _id: booking._id, status: "held", depositPaidAt: null },
+        {
+          _id: booking._id,
+          status: { $in: ["held", "quoted"] },
+          depositPaidAt: null,
+        },
         {
           $set: {
             paystackReference: reference,
@@ -296,6 +301,23 @@ export class BookingsService {
   }
 
   // ---- helpers --------------------------------------------------------
+
+  /** A quote can be paid while it's valid and its time is still free. */
+  private async checkQuote(shop: BookingShop, booking: BookingDocument) {
+    if (!booking.answerBy || booking.answerBy <= new Date()) {
+      throw new ConflictException("This quote has expired");
+    }
+    const services = booking.services.map((service) => ({
+      _id: service.productId,
+      name: service.name,
+      price: service.price,
+      durationMinutes: service.durationMinutes,
+      gapMinutes: service.gapMinutes,
+    }));
+    await this.shops.assertOpen(shop, services, booking.startsAt, null, {
+      exceptBookingId: booking._id,
+    });
+  }
 
   /** A lapsed hold can be paid if the time is still free. */
   private async rehold(

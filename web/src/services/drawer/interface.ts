@@ -99,6 +99,7 @@ export type DrawerContentType =
   | 'my-order-change'
   | 'expense-repayment'
   | 'booking-decline'
+  | 'booking-send-quote'
   | 'booking-suggest-time'
   | 'booking-fees'
   | 'booking-answer-time'

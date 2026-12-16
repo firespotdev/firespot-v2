@@ -75,7 +75,7 @@ function setup(
     money as any,
     notifier as any,
   );
-  return { service, booking, updates, money, notifier, shops };
+  return { service, booking, updates, money, notifier, shops, bookingModel };
 }
 
 describe("BookingDecisionsService.accept", () => {
@@ -279,5 +279,69 @@ describe("BookingDecisionsService.closeUnanswered", () => {
         customer: expect.any(Array),
       }),
     );
+  });
+});
+
+describe("BookingDecisionsService with quotes", () => {
+  const asked = { status: "asked", deposit: 0, depositPaidAt: undefined };
+
+  it("declines a quote request without a refund line", async () => {
+    const { service, booking, updates, notifier } = setup({ booking: asked });
+    await service.decline(booking, "unclear", undefined, now);
+    expect(updates[0].filter.status).toEqual({ $in: ["requested", "asked"] });
+    const [, messages] = notifier.bookingChanged.mock.calls[0] as any;
+    expect(messages.customer[0]).toBe("Quote request BK01 declined");
+    expect(messages.customer[1]).not.toContain("deposit");
+  });
+
+  it("looks for quotes nobody priced or paid in time", async () => {
+    const { service, bookingModel } = setup();
+    await service.closeUnanswered(now);
+    const [filter] = bookingModel.find.mock.calls[0] as any;
+    expect(filter.$or).toEqual(
+      expect.arrayContaining([
+        { status: "asked", respondBy: { $lte: now } },
+        { status: "quoted", answerBy: { $lte: now } },
+      ]),
+    );
+  });
+
+  it("closes a quote request the shop never priced", async () => {
+    const ctx = setup({ booking: { ...asked, respondBy: now } });
+    const { service, updates, notifier } = setup({
+      booking: asked,
+      due: [ctx.booking],
+    });
+    await service.closeUnanswered(now);
+    expect(updates[0].filter).toMatchObject({ status: "asked" });
+    expect(updates[0].update.$set).toMatchObject({
+      status: "unanswered",
+      closedBy: "shop",
+    });
+    const [, messages] = notifier.bookingChanged.mock.calls[0] as any;
+    expect(messages.customer[0]).toBe("Quote request BK01 expired");
+    expect(messages.shop[0]).toBe("Quote request BK01 expired");
+  });
+
+  it("closes a quote the customer never paid", async () => {
+    const quoted = {
+      status: "quoted",
+      deposit: 23_750,
+      depositPaidAt: undefined,
+    };
+    const ctx = setup({ booking: { ...quoted, answerBy: now } });
+    const { service, updates, notifier } = setup({
+      booking: quoted,
+      due: [ctx.booking],
+    });
+    await service.closeUnanswered(now);
+    expect(updates[0].filter).toMatchObject({ status: "quoted" });
+    expect(updates[0].update.$set).toMatchObject({
+      status: "unanswered",
+      closedBy: "customer",
+    });
+    const [, messages] = notifier.bookingChanged.mock.calls[0] as any;
+    expect(messages.customer[0]).toBe("Quote BK01 expired");
+    expect(messages.shop[1]).toContain("didn't pay the deposit in time");
   });
 });

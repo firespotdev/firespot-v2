@@ -43,6 +43,7 @@ import {
   timeRange,
 } from '../booking-format'
 import { bookingSteps } from './booking-steps'
+import { QuoteCharges, isOpenQuote } from './quote-sections'
 import { firstName, refundLine, shopStatusCopy, totalMinutes } from './booking-copy'
 
 export function ShopBookingStatusCard({ booking }: { booking: ShopBooking }) {
@@ -207,6 +208,15 @@ export function BookingServicesRow({ booking }: { booking: Booking }) {
 
 /** Total, deposit and balance: the top of both money cards. */
 export function BookingCharges({ booking }: { booking: Booking }) {
+  if (booking.status === 'asked') {
+    return (
+      <>
+        <DetailRow label="Price">Quote needed</DetailRow>
+        <DetailRow label="Deposit">—</DetailRow>
+        <DetailRow label="Balance at appointment">—</DetailRow>
+      </>
+    )
+  }
   return (
     <>
       <DetailRow label="Total">{money(booking.total)}</DetailRow>
@@ -229,7 +239,11 @@ export function ShopBookingMoneySection({ booking }: { booking: ShopBooking }) {
     <OrderSection title="Booking details">
       <BookingServicesRow booking={booking} />
       <div className="flex flex-col gap-3 px-3 pt-3 pb-5">
-        <BookingCharges booking={booking} />
+        {isOpenQuote(booking) ? (
+          <QuoteCharges booking={booking} />
+        ) : (
+          <BookingCharges booking={booking} />
+        )}
         <div className="h-px bg-[#F1F1F1]" />
         <div className="flex flex-col gap-2">
           {paidRow && (
@@ -248,7 +262,13 @@ export function ShopBookingMoneySection({ booking }: { booking: ShopBooking }) {
           )}
           <div className="flex h-6 items-center justify-between text-[14px] leading-4.5 font-bold text-[#24C166]">
             <span>You’ll get</span>
-            <span>{booking.payout > 0 ? `+ ${money(booking.payout)}` : money(0)}</span>
+            <span>
+              {booking.status === 'asked'
+                ? '—'
+                : booking.payout > 0
+                  ? `+ ${money(booking.payout)}`
+                  : money(0)}
+            </span>
           </div>
         </div>
         <div className="h-px bg-[#F1F1F1]" />

@@ -33,7 +33,7 @@ import {
 } from './calendar-format'
 
 const CHIP =
-  'flex h-11 w-auto shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-bold tracking-[0.8px] uppercase'
+  'flex h-9 w-auto shrink-0 items-center gap-1.5 rounded-full px-4 text-[10px] font-bold tracking-[1px] uppercase'
 const GREY_CHIP = cn(CHIP, 'bg-[#EEF0F2] text-black hover:bg-[#E5E7EB] hover:text-black')
 const BLACK_CHIP = cn(CHIP, 'bg-black text-white hover:bg-black/90 hover:text-white')
 const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']

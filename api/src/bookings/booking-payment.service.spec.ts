@@ -39,7 +39,7 @@ function setup(
           opts.claimed === false ? null : { ...booking, ...update.$set },
         );
       }
-      if (filter.sequence === null) {
+      if (filter.status?.$in?.includes("quoted") && !filter.depositPaidAt) {
         return exec({ ...booking, ...update.$set });
       }
       return exec(filter.capReservationStatus ? null : booking);
@@ -106,6 +106,26 @@ describe("BookingPaymentService.confirmPayment", () => {
     expect(money.keep).toHaveBeenCalledWith(sent);
   });
 
+  it("keeps a quote's number and confirms it at once", async () => {
+    const { service, counterModel } = setup({
+      booking: {
+        status: "quoted",
+        sequence: 40,
+        quote: { total: 95_000 },
+        answerBy: new Date(),
+      },
+    });
+    const sent = await service.confirmPayment("BKG-1", paid());
+    expect(sent).toMatchObject({ status: "confirmed", sequence: 40 });
+    expect(counterModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it("takes payment on a quote", async () => {
+    const { service, updates } = setup({ booking: { status: "quoted" } });
+    await service.confirmPayment("BKG-1", paid());
+    expect(updates[0].filter.status.$in).toContain("quoted");
+  });
+
   it("confirms at once a booking the shop made itself", async () => {
     const { service } = setup({ booking: { bookedByShop: true } });
     const sent = await service.confirmPayment("BKG-1", paid());
@@ -145,7 +165,7 @@ describe("BookingPaymentService.confirmPayment", () => {
   it("still sends a booking whose hold ran out before the money came", async () => {
     const { service, updates } = setup({ booking: { status: "expired" } });
     await service.confirmPayment("BKG-1", paid());
-    expect(updates[0].filter.status).toEqual({ $in: ["held", "expired"] });
+    expect(updates[0].filter.status.$in).toContain("expired");
   });
 
   it("ignores a payment for the wrong amount", async () => {

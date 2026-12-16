@@ -3,7 +3,11 @@
 import { Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { BackButton, Button, LoaderCircle } from '@/components/ui'
-import { ServiceDetails, bookHref } from '@/components/bookings/customer'
+import {
+  ServiceDetails,
+  bookHref,
+  quoteHref,
+} from '@/components/bookings/customer'
 import { useSafeBack } from '@/hooks/use-safe-back'
 import {
   useBookableService,
@@ -70,6 +74,7 @@ function ServicePageContent() {
             toggle(businessId, serviceId)
             if (!isPicked) router.push(shopHref)
           }}
+          onAsk={() => router.push(quoteHref(businessId, serviceId))}
         />
       )}
     </div>

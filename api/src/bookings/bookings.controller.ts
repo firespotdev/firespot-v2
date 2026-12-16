@@ -1,15 +1,28 @@
+import { FileInterceptor } from "@nestjs/platform-express";
+import { BookingQuotesService } from "./booking-quotes.service";
+import { AskQuoteDto, SendQuoteDto } from "./dto/booking-quote.dto";
 import {
   Body,
   Controller,
+  FileTypeValidator,
   Get,
   HttpCode,
+  MaxFileSizeValidator,
   Param,
+  ParseFilePipe,
   Post,
   Query,
   Request,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import {
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { BookingShopService } from "./booking-shop.service";
@@ -84,7 +97,9 @@ export class PublicBookingsController {
     @Query() query: BookingSlotsQuery,
   ) {
     const shop = await this.shops.load(merchantId);
-    const services = await this.shops.pick(merchantId, query.serviceIds);
+    const services = await this.shops.pick(merchantId, query.serviceIds, {
+      quote: query.quote === "true",
+    });
     const person = this.shops.person(shop, query.staff);
     const slots = await this.shops.slots(shop, services, query.date, person);
     return { date: query.date, timeZone: shop.timeZone, slots };
@@ -96,7 +111,36 @@ export class PublicBookingsController {
 @Controller("bookings")
 @UseGuards(JwtAuthGuard)
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(
+    private readonly bookings: BookingsService,
+    private readonly quotes: BookingQuotesService,
+  ) {}
+
+  @Post("quotes/photos")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor("photo"))
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "Quotes / Ask: upload a reference photo" })
+  uploadQuotePhoto(
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /(jpg|jpeg|png|webp|heic)$/ }),
+        ],
+      }),
+    )
+    photo: Express.Multer.File,
+  ) {
+    return this.quotes.uploadPhoto(photo.buffer);
+  }
+
+  @Post("quotes")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: "Quotes / Ask: ask a shop for a price" })
+  ask(@Request() req: AuthedRequest, @Body() dto: AskQuoteDto) {
+    return this.quotes.ask(req.user.userId, dto);
+  }
 
   @Post()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
@@ -258,6 +302,17 @@ export class ShopBookingsController {
     @Query() query: ShopBookingSlotsQuery,
   ) {
     return this.bookings.slots(req.user.userId, id, query.date);
+  }
+
+  @Post(":id/quote")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Quotes / Send quote: price a quote request" })
+  sendQuote(
+    @Request() req: AuthedRequest,
+    @Param("id") id: string,
+    @Body() dto: SendQuoteDto,
+  ) {
+    return this.bookings.quote(req.user.userId, id, dto);
   }
 
   @Post(":id/accept")

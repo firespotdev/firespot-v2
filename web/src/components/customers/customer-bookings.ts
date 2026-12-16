@@ -18,9 +18,18 @@ export const CUSTOMER_STATUS: Record<BookingStatus, { label: string; className: 
   cancelled: { label: 'Cancelled', className: RED },
   declined: { label: 'Declined', className: GREY },
   unanswered: { label: 'Expired', className: GREY },
+  asked: { label: 'Quote request', className: AMBER },
+  quoted: { label: 'Quote sent', className: AMBER },
 }
 
-const OPEN: BookingStatus[] = ['requested', 'suggested', 'confirmed', 'in_progress']
+const OPEN: BookingStatus[] = [
+  'requested',
+  'suggested',
+  'asked',
+  'quoted',
+  'confirmed',
+  'in_progress',
+]
 /** Bookings that went ahead or were due to: what "booked so far" counts. */
 const BOOKED: BookingStatus[] = ['confirmed', 'in_progress', 'done', 'no_show']
 

@@ -98,6 +98,7 @@ export function DeclineBookingDrawer({ booking, closeDrawer }: Props) {
         >
           {decline.isPending ? <Spinner /> : 'Decline request'}
         </Button>
+        {booking.status === 'requested' && (
         <p className="text-[14px] leading-5 font-bold text-black/50">
           Another time works?{' '}
           <Button
@@ -111,6 +112,7 @@ export function DeclineBookingDrawer({ booking, closeDrawer }: Props) {
             Suggest a time
           </Button>
         </p>
+        )}
       </div>
     </div>
   )

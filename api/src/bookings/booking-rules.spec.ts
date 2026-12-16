@@ -2,6 +2,7 @@ import {
   freeCancelHours,
   insideWindow,
   bookingDeposit,
+  quoteDeposit,
   bookingLength,
   nextOpenSlot,
   openSlots,
@@ -261,5 +262,26 @@ describe("cancellation window", () => {
     expect(insideWindow(startsAt, hoursBefore(25), 24)).toBe(false);
     expect(insideWindow(startsAt, hoursBefore(23), 24)).toBe(true);
     expect(insideWindow(startsAt, hoursBefore(100), null)).toBe(true);
+  });
+});
+
+describe("quoteDeposit", () => {
+  it("takes the shop's percentage of the quoted total", () => {
+    expect(
+      quoteDeposit(95_000, { depositType: "PERCENTAGE", amount: 25 }),
+    ).toBe(23_750);
+  });
+
+  it("takes a fixed deposit, never more than the total", () => {
+    expect(quoteDeposit(95_000, { depositType: "FIXED", amount: 10_000 })).toBe(
+      10_000,
+    );
+    expect(quoteDeposit(5_000, { depositType: "FIXED", amount: 10_000 })).toBe(
+      5_000,
+    );
+  });
+
+  it("is nothing when the shop has no deposit rule", () => {
+    expect(quoteDeposit(95_000, undefined)).toBe(0);
   });
 });

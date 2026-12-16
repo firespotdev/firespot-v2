@@ -26,10 +26,18 @@ export function DepositPayment({ id }: { id: string }) {
   const [failure, setFailure] = useState<string | null>(null)
   const [taken, setTaken] = useState(false)
   const sent = booking?.status === 'requested' || booking?.status === 'confirmed'
+  // Nothing to pay yet, or any more: the booking's own page says why.
+  const elsewhere =
+    booking !== undefined &&
+    !sent &&
+    !['held', 'expired', 'quoted'].includes(booking.status)
 
   useEffect(() => {
     if (sent) router.replace(statusHref(id))
-  }, [sent, id, router])
+    else if (elsewhere) {
+      router.replace(`/activity/bookings/${encodeURIComponent(id)}`)
+    }
+  }, [sent, elsewhere, id, router])
 
   if (isRedirectingToPaystack) return <PaystackRedirectingScreen />
 
@@ -57,7 +65,7 @@ export function DepositPayment({ id }: { id: string }) {
     )
   }
 
-  if (isLoading || !booking || sent) {
+  if (isLoading || !booking || sent || elsewhere) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[#F4F6F8]">
         <LoaderCircle innerBg="#F4F6F8" />

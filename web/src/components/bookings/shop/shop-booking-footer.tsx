@@ -12,6 +12,7 @@ import {
 } from '@/services/bookings'
 import { firstName } from './booking-copy'
 import { dayButtons } from './shop-booking-day-footer'
+import { QuoteAnswerButtons } from './quote-sections'
 
 const PILL = 'h-10 flex-1 rounded-[40px] text-[14px] leading-5 font-bold'
 
@@ -128,6 +129,13 @@ export function ShopBookingFooter({ booking }: { booking: ShopBooking }) {
     return (
       <div className={BAR}>
         <BookingAnswerButtons booking={booking} />
+      </div>
+    )
+  }
+  if (booking.status === 'asked') {
+    return (
+      <div className={BAR}>
+        <QuoteAnswerButtons booking={booking} />
       </div>
     )
   }

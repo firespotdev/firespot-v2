@@ -29,7 +29,7 @@ export function CalendarRow({ booking, timeZone, showStaff, assigning, onAssign 
         <span className={TIME}>{formatSlotTime(booking.startsAt, timeZone)}</span>
         <ServiceImage src={booking.imageUrl} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={cn('text-[11px] leading-4 font-bold tracking-[0.8px] uppercase', tag.className)}>
+          <span className={cn('text-[10px] leading-4 font-bold tracking-[1px] uppercase', tag.className)}>
             {tag.label}
           </span>
           <span className="truncate text-[17px] leading-6 font-medium text-black">{title}</span>
@@ -49,7 +49,7 @@ export function CalendarRow({ booking, timeZone, showStaff, assigning, onAssign 
           variant="ghost"
           disabled={assigning}
           onClick={() => onAssign(booking)}
-          className="h-9 shrink-0 rounded-full bg-[#F1F1F1] px-4 text-[12px] font-bold tracking-[0.8px] text-black hover:bg-[#E9EBED] hover:text-black"
+          className="h-9 shrink-0 rounded-full bg-[#F1F1F1] px-4 text-[10px] font-bold tracking-[1px] text-black hover:bg-[#E9EBED] hover:text-black"
         >
           {assigning ? <Spinner /> : 'ASSIGN'}
         </Button>
