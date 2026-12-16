@@ -1,6 +1,6 @@
 'use client'
 
-import { BoxAdd, Call, Messages2, Moneys, ReceiveSquare2 } from 'iconsax-reactjs'
+import { BoxAdd, CalendarAdd, Call, Messages2, Moneys, ReceiveSquare2 } from 'iconsax-reactjs'
 import { ActionList, ActionListItem, CircularIconButton, TagFooter } from '../ui'
 
 interface CustomerOptionsDrawerProps {
@@ -10,6 +10,8 @@ interface CustomerOptionsDrawerProps {
   onRecordSale: () => void
   onRecordOutstanding: () => void
   onCreateOrder?: () => void
+  /** Only for shops that take bookings. */
+  onCreateBooking?: () => void
 }
 
 const ICON = { size: 24, color: '#111827' } as const
@@ -22,6 +24,7 @@ export function CustomerOptionsDrawer({
   onRecordSale,
   onRecordOutstanding,
   onCreateOrder,
+  onCreateBooking,
 }: CustomerOptionsDrawerProps) {
   const run = (action: () => void) => () => {
     closeDrawer()
@@ -63,6 +66,13 @@ export function CustomerOptionsDrawer({
             title="Record outstanding"
             onClick={run(onRecordOutstanding)}
           />
+          {onCreateBooking && (
+            <ActionListItem
+              icon={<CalendarAdd {...ICON} />}
+              title="Create booking"
+              onClick={onCreateBooking}
+            />
+          )}
           {onCreateOrder && (
             <ActionListItem
               icon={<BoxAdd {...ICON} />}

@@ -91,6 +91,13 @@ import { BookingOptionsDrawer } from '@/components/bookings/shop/booking-options
 import { CancelBookingDrawer } from '@/components/bookings/shop/cancel-booking-drawer'
 import { RefundDepositDrawer } from '@/components/bookings/shop/refund-deposit-drawer'
 import { AssignDrawer } from '@/components/bookings/shop/assign-drawer'
+import {
+  CalendarStatusDrawer,
+  CalendarTeamDrawer,
+} from '@/components/bookings/calendar/calendar-filter-drawers'
+import { PickDateDrawer } from '@/components/bookings/calendar/pick-date-drawer'
+import { CreateBookingDrawer } from '@/components/bookings/create/create-booking-drawer'
+import { BlockTimeDrawer } from '@/components/bookings/calendar/block-time-drawer'
 import { MyBookingOptionsDrawer } from '@/components/bookings/customer/my-booking-options-drawer'
 import { ChangeTimeDrawer } from '@/components/bookings/customer/change-time-drawer'
 import { CancelMyBookingDrawer } from '@/components/bookings/customer/cancel-my-booking-drawer'
@@ -579,6 +586,38 @@ const DRAWER_CONFIG: Record<
     dismissible: true,
     contentClassName: 'bg-[#F4F6F8]',
   },
+  'calendar-team': {
+    title: 'Team',
+    Content: CalendarTeamDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'calendar-status': {
+    title: 'Status',
+    Content: CalendarStatusDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'calendar-pick-date': {
+    title: 'Pick a date',
+    Content: PickDateDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
+  'calendar-block-time': {
+    title: 'Block time',
+    Content: BlockTimeDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'bg-[#F4F6F8]',
+  },
   'booking-assign': {
     title: 'Who’s doing this?',
     Content: AssignDrawer,
@@ -862,6 +901,14 @@ const DRAWER_CONFIG: Record<
   'order-summary': {
     title: 'Your order',
     Content: OrderSummaryDrawer,
+    noHeader: true,
+    direction: 'bottom',
+    dismissible: true,
+    contentClassName: 'overflow-hidden bg-white',
+  },
+  'create-booking': {
+    title: 'Create booking',
+    Content: CreateBookingDrawer,
     noHeader: true,
     direction: 'bottom',
     dismissible: true,

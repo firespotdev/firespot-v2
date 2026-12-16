@@ -189,6 +189,61 @@ export interface ShopBooking extends Booking {
 
 export type ShopBookingTab = 'requests' | 'upcoming' | 'completed' | 'cancelled'
 
+/** One row on Calendar / Day. */
+export interface CalendarBooking {
+  id: string
+  sequence: number | null
+  status: BookingStatus
+  startsAt: string
+  endsAt: string
+  title: string
+  serviceCount: number
+  imageUrl: string | null
+  minutes: number
+  /** "Ngozi U." */
+  customer: string
+  staffKey: string | null
+  staffName: string | null
+  needsSomeone: boolean
+}
+
+export interface CalendarDay {
+  date: string
+  timeZone: string
+  staff: Array<{ key: string; name: string }>
+  bookings: CalendarBooking[]
+  blocks: Array<{ id: string; startsAt: string; endsAt: string; wholeDay: boolean }>
+}
+
+export interface CalendarMonth {
+  month: string
+  days: Record<string, { count: number; needsSomeone: boolean }>
+}
+
+export interface BlockTimeInput {
+  date: string
+  from?: string
+  to?: string
+  wholeDay?: boolean
+}
+
+export interface CreateShopBookingInput {
+  /** The shop's customer record. */
+  customerId: string
+  serviceIds: string[]
+  startsAt: string
+}
+
+export interface CreatedShopBooking {
+  id: string
+  number: string | null
+  status: BookingStatus
+  deposit: number
+  holdExpiresAt?: string
+  /** False when the text to the customer didn't go. */
+  texted: boolean
+}
+
 export interface ShopBookingList {
   bookings: ShopBooking[]
   counts: Record<ShopBookingTab, number>
@@ -284,6 +339,12 @@ export const ShopBookingsApi = {
     ).data,
   get: async (id: string) =>
     (await apiClient.get<ShopBooking>(`/shop/bookings/${id}`)).data,
+  forCustomer: async (recordId: string) =>
+    (
+      await apiClient.get<{ bookings: ShopBooking[] }>(
+        `/shop/bookings/customer/${recordId}`,
+      )
+    ).data,
   slots: async (id: string, date: string) =>
     (
       await apiClient.get<BookingSlots>(`/shop/bookings/${id}/slots`, {
@@ -349,4 +410,20 @@ export const ShopBookingsApi = {
         attendeeKey,
       })
     ).data,
+  calendarDay: async (date: string) =>
+    (
+      await apiClient.get<CalendarDay>('/shop/bookings/calendar/day', {
+        params: { date },
+      })
+    ).data,
+  calendarMonth: async (month: string) =>
+    (
+      await apiClient.get<CalendarMonth>('/shop/bookings/calendar/month', {
+        params: { month },
+      })
+    ).data,
+  blockTime: async (input: BlockTimeInput) =>
+    (await apiClient.post('/shop/bookings/calendar/blocks', input)).data,
+  create: async (input: CreateShopBookingInput) =>
+    (await apiClient.post<CreatedShopBooking>('/shop/bookings', input)).data,
 }

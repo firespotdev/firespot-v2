@@ -11,7 +11,7 @@ import { useMessageShop } from './use-message-shop'
 import { useOpenReceipt } from './use-open-receipt'
 
 const BAR =
-  'sticky bottom-0 mt-auto flex gap-2 bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]'
+  'sticky bottom-0 z-10 mt-auto flex gap-2 bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]'
 const PILL =
   'flex h-10 flex-1 items-center justify-center rounded-[40px] text-[14px] leading-5 font-bold'
 const GREY = cn(PILL, 'bg-[#F1F1F1] text-black hover:bg-[#E9EBED]')

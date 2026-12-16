@@ -111,6 +111,11 @@ export type DrawerContentType =
   | 'booking-my-options'
   | 'booking-change-time'
   | 'booking-my-cancel'
+  | 'calendar-team'
+  | 'calendar-status'
+  | 'calendar-pick-date'
+  | 'calendar-block-time'
+  | 'create-booking'
 
 export type DrawerDirection = 'left' | 'right' | 'top' | 'bottom'
 

@@ -10,6 +10,8 @@ import { splitBreakdown } from "../payments/fees";
 export const RESPOND_WITHIN_MS = 4 * 60 * 60_000;
 /** How long a slot is held while the customer pays. */
 export const HOLD_MS = 10 * 60_000;
+/** How long a time the shop booked is held while the customer pays the link. */
+export const LINK_HOLD_MS = 4 * 60 * 60_000;
 /** How long a customer has to answer a time the shop suggests. */
 export const ANSWER_WITHIN_MS = 24 * 60 * 60_000;
 export const DEFAULT_TIME_ZONE = "Africa/Lagos";

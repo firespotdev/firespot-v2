@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useRouter } from '@bprogress/next/app'
 import {
   Button,
   EmptyState,
@@ -68,6 +69,7 @@ export default function BookingsPage() {
 
 function BookingsScreen() {
   const close = useSafeBack('/profile')
+  const router = useRouter()
   const asked = useSearchParams().get('tab')
   const [tab, setTab] = useState<ShopBookingTab>(isTab(asked) ? asked : 'requests')
   const { data, isPending, isError, refetch } = useShopBookings(tab)
@@ -121,7 +123,7 @@ function BookingsScreen() {
 
           <CalendarCard
             upcoming={data?.counts.upcoming}
-            onOpen={() => setTab('upcoming')}
+            onOpen={() => router.push('/bookings/calendar')}
           />
 
           {isPending ? (

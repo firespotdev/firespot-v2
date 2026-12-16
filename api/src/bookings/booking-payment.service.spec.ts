@@ -106,6 +106,12 @@ describe("BookingPaymentService.confirmPayment", () => {
     expect(money.keep).toHaveBeenCalledWith(sent);
   });
 
+  it("confirms at once a booking the shop made itself", async () => {
+    const { service } = setup({ booking: { bookedByShop: true } });
+    const sent = await service.confirmPayment("BKG-1", paid());
+    expect(sent).toMatchObject({ status: "confirmed" });
+  });
+
   it("keeps the deposit's limit hold and tells the shop about the request", async () => {
     const { service, money, notifier, updates } = setup();
     const sent = await service.confirmPayment("BKG-1", {
@@ -173,11 +179,17 @@ describe("BookingPaymentService.failPayment", () => {
     const { service, updates } = setup();
     const before = Date.now();
     await service.failPayment("BKG-1", "Card declined");
-    const set = updates[0].update.$set;
-    expect(set.failureReason).toBe("Card declined");
-    expect(set.holdExpiresAt.getTime()).toBeGreaterThanOrEqual(
+    const { $set, $max } = updates[0].update;
+    expect($set.failureReason).toBe("Card declined");
+    expect($max.holdExpiresAt.getTime()).toBeGreaterThanOrEqual(
       before + 10 * 60_000,
     );
+  });
+
+  it("never shortens a longer hold, such as a shop's deposit link", async () => {
+    const { service, updates } = setup();
+    await service.failPayment("BKG-1", "Card declined");
+    expect(updates[0].update.$set.holdExpiresAt).toBeUndefined();
   });
 
   it("gives back the failed attempt's share of the daily limit", async () => {

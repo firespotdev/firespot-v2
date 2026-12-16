@@ -17,6 +17,10 @@ import {
 } from "../schemas/booking-counter.schema";
 import { Booking, BookingSchema } from "../schemas/booking.schema";
 import {
+  BookingBlock,
+  BookingBlockSchema,
+} from "../schemas/booking-block.schema";
+import {
   ProductCategory,
   ProductCategorySchema,
 } from "../schemas/product-category.schema";
@@ -31,6 +35,8 @@ import { BookingRefunder } from "./booking-refunder";
 import { Spot, SpotSchema } from "../schemas/spot.schema";
 import { BookingBalanceService } from "./booking-balance.service";
 import { BookingDayService } from "./booking-day.service";
+import { BookingCalendarService } from "./booking-calendar.service";
+import { BookingCreateService } from "./booking-create.service";
 import { BookingRemindersService } from "./booking-reminders.service";
 import { BookingPlacesService } from "./booking-places.service";
 import { BookingShopService } from "./booking-shop.service";
@@ -48,6 +54,7 @@ import { ShopBookingsService } from "./shop-bookings.service";
     MongooseModule.forFeature([
       { name: Booking.name, schema: BookingSchema },
       { name: BookingCounter.name, schema: BookingCounterSchema },
+      { name: BookingBlock.name, schema: BookingBlockSchema },
       { name: Product.name, schema: ProductSchema },
       { name: ProductCategory.name, schema: ProductCategorySchema },
       { name: User.name, schema: UserSchema },
@@ -76,6 +83,8 @@ import { ShopBookingsService } from "./shop-bookings.service";
     BookingMoneyService,
     BookingDecisionsService,
     ShopBookingsService,
+    BookingCalendarService,
+    BookingCreateService,
     BookingTimersService,
     BookingPlacesService,
     BookingDayService,

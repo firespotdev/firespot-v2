@@ -207,7 +207,7 @@ export function RiderLinkView({ view, token }: { view: RiderView; token: string 
         </main>
         <TagFooter className="pt-6 pb-8" />
         {delivering && (
-          <div className="sticky bottom-0 mt-auto bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]">
+          <div className="sticky bottom-0 z-10 mt-auto bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]">
             <Link
               href={`/rider/${token}/scan`}
               className="flex h-12 items-center justify-center rounded-full bg-[#24C166] text-[16px] font-bold text-white hover:bg-[#24C166]/90"

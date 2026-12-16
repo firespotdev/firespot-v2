@@ -153,7 +153,7 @@ function DeliveryAreaForm({
         </div>
       </div>
 
-      <footer className="sticky bottom-0 flex justify-end gap-3 border-t border-[#F1F1F1] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <footer className="sticky bottom-0 z-10 flex justify-end gap-3 border-t border-[#F1F1F1] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <Button
           variant="ghost"
           onClick={onDone}

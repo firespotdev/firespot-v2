@@ -16,18 +16,23 @@ import {
 } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { useStartOrder } from '@/components/orders/create/use-start-order'
+import { useStartBooking } from '@/components/bookings/create/use-start-booking'
+import { useServiceCatalogue } from '@/services/bookings'
+import { useUserProfile } from '@/services/users'
 import { CustomerProfileHeader } from '@/components/customers/customer-profile-header'
 import { CustomerActivityTab } from '@/components/customers/customer-activity-tab'
+import { CustomerBookingsTab } from '@/components/customers/customer-bookings-tab'
 import { CustomerFeedbackTab } from '@/components/customers/customer-feedback-tab'
 import {
   customerStats,
   lastVisitedLabel,
 } from '@/components/customers/customer-stats'
 
-type CustomerTab = 'activity' | 'feedback'
+type CustomerTab = 'activity' | 'bookings' | 'feedback'
 
 const TABS: Array<{ value: CustomerTab; label: string }> = [
   { value: 'activity', label: 'Activity' },
+  { value: 'bookings', label: 'Bookings' },
   { value: 'feedback', label: 'Feedback' },
 ]
 
@@ -41,6 +46,11 @@ export default function CustomerDetailPage({
   const setFavorite = useSetCustomerFavorite(customerId)
   const openDrawer = useDrawerStore((state) => state.openDrawer)
   const startOrder = useStartOrder()
+  const startBooking = useStartBooking()
+  const { data: profile } = useUserProfile()
+  const takesBookings = Boolean(
+    useServiceCatalogue(profile?.id).data?.takesBookings,
+  )
   const [activeTab, setActiveTab] = useState<CustomerTab>('activity')
 
   if (isLoading) {
@@ -108,6 +118,7 @@ export default function CustomerDetailPage({
         onRecordSale: () => recordSale(),
         onRecordOutstanding: () => recordSale(true),
         onCreateOrder: () => startOrder.forCustomer(customer),
+        onCreateBooking: takesBookings ? startBooking.pickCustomer : undefined,
       },
     })
 
@@ -193,6 +204,8 @@ export default function CustomerDetailPage({
 
         {activeTab === 'activity' ? (
           <CustomerActivityTab customer={customer} sales={sales} stats={stats} />
+        ) : activeTab === 'bookings' ? (
+          <CustomerBookingsTab customer={customer} />
         ) : (
           <CustomerFeedbackTab customer={customer} feedback={feedback} />
         )}

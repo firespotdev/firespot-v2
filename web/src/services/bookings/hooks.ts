@@ -117,6 +117,14 @@ export const useShopBookings = (tab: ShopBookingTab, enabled = true) =>
   })
 
 /** One booking for the shop. `pollMs` keeps checking while a screen waits. */
+/** Customers / Details / Bookings: one customer's bookings with the shop. */
+export const useCustomerBookings = (recordId?: string) =>
+  useQuery({
+    queryKey: ['shop-bookings', 'customer', recordId],
+    queryFn: () => ShopBookingsApi.forCustomer(recordId!),
+    enabled: Boolean(recordId),
+  })
+
 export const useShopBooking = (id?: string, pollMs?: number) =>
   useQuery({
     queryKey: shopBookingKey(id),
@@ -137,6 +145,7 @@ export const useShopBookingSlots = (id: string, date: string, enabled = true) =>
 const settled = (client: QueryClient) => (booking: ShopBooking) => {
   client.setQueryData(shopBookingKey(booking.id), booking)
   void client.invalidateQueries({ queryKey: ['shop-bookings'] })
+  void client.invalidateQueries({ queryKey: ['shop-calendar'] })
 }
 
 export const useAcceptBooking = () => {
@@ -194,6 +203,45 @@ export const usePayBookingBalance = () =>
     mutationFn: (input: { id: string; channel?: string }) =>
       BookingsApi.payBalance(input.id, input.channel),
   })
+
+/** Calendar / Day: the shop's bookings on one date. */
+export const useCalendarDay = (date: string) =>
+  useQuery({
+    queryKey: ['shop-calendar', 'day', date],
+    queryFn: () => ShopBookingsApi.calendarDay(date),
+  })
+
+/** Pick a date: how busy each day of a month is. */
+export const useCalendarMonth = (month: string) =>
+  useQuery({
+    queryKey: ['shop-calendar', 'month', month],
+    queryFn: () => ShopBookingsApi.calendarMonth(month),
+  })
+
+/** Block time, then refresh the calendar and the free times. */
+export const useBlockTime = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ShopBookingsApi.blockTime,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['shop-calendar'] })
+      void client.invalidateQueries({ queryKey: ['shop-booking-slots'] })
+    },
+  })
+}
+
+/** The shop books a customer in, then the lists and free times refresh. */
+export const useCreateShopBooking = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ShopBookingsApi.create,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['shop-bookings'] })
+      void client.invalidateQueries({ queryKey: ['shop-calendar'] })
+      void client.invalidateQueries({ queryKey: ['booking-slots'] })
+    },
+  })
+}
 
 /** The shop's changes to a booking: cancel, refund, answer a move, reassign. */
 export const useShopBookingChanges = () => {

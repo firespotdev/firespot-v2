@@ -73,7 +73,11 @@ export default function MyBookingPage() {
           <h1 className="text-[32px] leading-9 font-bold tracking-[-0.4px] text-black">
             Booking #{booking.number ?? '—'}
           </h1>
-          <BookingStepper status={booking.status} />
+          <BookingStepper
+            status={booking.status}
+            // Booking details / Cancelled by the shop draws it at Request.
+            step={booking.status === 'cancelled' && booking.closedBy === 'shop' ? 0 : undefined}
+          />
           <BookingStatusCard booking={booking} />
           <BookingRefundSection booking={booking} />
           <BookingPinSection booking={booking} />

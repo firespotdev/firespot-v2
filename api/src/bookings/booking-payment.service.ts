@@ -109,10 +109,13 @@ export class BookingPaymentService {
       .select("activeHoursSetup businessName")
       .lean<Pick<UserDocument, "activeHoursSetup">>()
       .exec();
-    const instant = Boolean(
-      merchant?.activeHoursSetup?.appointmentAndReservation
-        ?.instantConfirmation,
-    );
+    // A booking the shop made itself needs no answer from the shop.
+    const instant =
+      Boolean(booking.bookedByShop) ||
+      Boolean(
+        merchant?.activeHoursSetup?.appointmentAndReservation
+          ?.instantConfirmation,
+      );
     const sequence = await this.nextSequence(booking.merchantId);
     const sent = await this.bookingModel
       .findOneAndUpdate(
@@ -176,10 +179,9 @@ export class BookingPaymentService {
       .findOneAndUpdate(
         { paystackReference: reference, status: "held", depositPaidAt: null },
         {
-          $set: {
-            failureReason: reason,
-            holdExpiresAt: new Date(Date.now() + HOLD_MS),
-          },
+          $set: { failureReason: reason },
+          // At least ten more minutes, without cutting a longer hold short.
+          $max: { holdExpiresAt: new Date(Date.now() + HOLD_MS) },
           $unset: { authorizationUrl: 1 },
         },
         { returnDocument: "after" },

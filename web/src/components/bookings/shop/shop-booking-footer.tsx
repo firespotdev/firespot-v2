@@ -111,7 +111,7 @@ function TimeChangeButtons({ booking }: { booking: ShopBooking }) {
 }
 
 const BAR =
-  'sticky bottom-0 mt-auto bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]'
+  'sticky bottom-0 z-10 mt-auto bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]'
 
 /** The white bar at the bottom: the answers to a request, or a message once closed. */
 export function ShopBookingFooter({ booking }: { booking: ShopBooking }) {

@@ -32,15 +32,17 @@ const toDay = (value: Date) =>
 export function DateField({
   date,
   onDate,
+  label = 'Date',
 }: {
   date: string
   onDate: (date: string) => void
+  label?: string
 }) {
   const [open, setOpen] = useState(false)
   const today = todayIn()
   return (
     <div className="flex flex-col gap-2">
-      <p className={LABEL}>Date</p>
+      <p className={LABEL}>{label}</p>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button

@@ -22,11 +22,8 @@ import {
   BookingPaymentService,
 } from "./booking-payment.service";
 import { BookingDecisionsService } from "./booking-decisions.service";
-import {
-  bookingDeposit,
-  bookingLength,
-  freeCancelHours,
-} from "./booking-rules";
+import { bookingDeposit, freeCancelHours } from "./booking-rules";
+import { heldBookingFields, keepIfFirst } from "./booking-draft";
 import { generateHandoverToken, generateOrderPin } from "../orders/order-codes";
 import { BookingBalanceService } from "./booking-balance.service";
 import { BookingPlacesService } from "./booking-places.service";
@@ -48,7 +45,6 @@ import type {
 } from "./dto/booking.dto";
 import type { AnswerBookingTimeDto } from "./dto/shop-booking.dto";
 
-const MINUTE_MS = 60_000;
 const RECHECK_MS = 5_000;
 const PAYMENT_FAILED_REASON =
   "Your card couldn't be charged, so nothing was taken.";
@@ -100,33 +96,15 @@ export class BookingsService {
     }
     await this.shops.assertOpen(shop, services, startsAt, person);
 
-    const { lengthMinutes, blockMinutes } = bookingLength(services);
     const held = await this.bookingModel.create({
-      merchantId: shop.merchant._id,
+      ...heldBookingFields(shop, services, startsAt, person),
       customerUserId: customer._id,
       customerName: customer.fullName,
       customerPhone: customer.fullPhoneNumber,
-      services: services.map((service) => ({
-        productId: service._id,
-        name: service.name,
-        imageUrl: service.imageUrl,
-        price: service.price,
-        durationMinutes: service.durationMinutes,
-        gapMinutes: service.gapMinutes ?? 0,
-      })),
-      staffKey: person?.key,
-      staffName: person?.name,
-      startsAt,
-      endsAt: new Date(startsAt.getTime() + lengthMinutes * MINUTE_MS),
-      blockEndsAt: new Date(startsAt.getTime() + blockMinutes * MINUTE_MS),
-      total: services.reduce((sum, service) => sum + service.price, 0),
       deposit,
-      status: "held",
       holdExpiresAt: new Date(Date.now() + HOLD_MS),
-      pin: generateOrderPin(),
-      checkInToken: generateHandoverToken(),
     });
-    await this.keepIfFirst(shop, held);
+    await keepIfFirst(this.shops, this.bookingModel, shop, held);
 
     const booking =
       deposit === 0 ? await this.payments.send(held, new Date()) : held;
@@ -318,34 +296,6 @@ export class BookingsService {
   }
 
   // ---- helpers --------------------------------------------------------
-
-  /**
-   * Two customers can hold the same time at once. Only the earlier hold
-   * counts; the later one is given up before anyone pays.
-   */
-  private async keepIfFirst(shop: BookingShop, held: BookingDocument) {
-    const services = held.services.map((service) => ({
-      _id: service.productId,
-      name: service.name,
-      price: service.price,
-      durationMinutes: service.durationMinutes,
-      gapMinutes: service.gapMinutes,
-    }));
-    try {
-      await this.shops.assertOpen(
-        shop,
-        services,
-        held.startsAt,
-        held.staffKey
-          ? { key: held.staffKey, name: held.staffName ?? "" }
-          : null,
-        { exceptBookingId: held._id, asOf: held.createdAt },
-      );
-    } catch (error) {
-      await this.bookingModel.deleteOne({ _id: held._id }).exec();
-      throw error;
-    }
-  }
 
   /** A lapsed hold can be paid if the time is still free. */
   private async rehold(

@@ -34,7 +34,12 @@ import {
   ShopBookingListQuery,
   ShopBookingSlotsQuery,
   SuggestBookingTimeDto,
+  BlockTimeDto,
+  CalendarMonthQuery,
+  CreateShopBookingDto,
 } from "./dto/shop-booking.dto";
+import { BookingCalendarService } from "./booking-calendar.service";
+import { BookingCreateService } from "./booking-create.service";
 
 type AuthedRequest = { user: { userId: string } };
 
@@ -185,12 +190,58 @@ export class BookingsController {
 @Controller("shop/bookings")
 @UseGuards(JwtAuthGuard)
 export class ShopBookingsController {
-  constructor(private readonly bookings: ShopBookingsService) {}
+  constructor(
+    private readonly bookings: ShopBookingsService,
+    private readonly calendar: BookingCalendarService,
+    private readonly creator: BookingCreateService,
+  ) {}
+
+  @Post()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Book a customer in and text them the deposit link",
+  })
+  create(@Request() req: AuthedRequest, @Body() body: CreateShopBookingDto) {
+    return this.creator.create(req.user.userId, body);
+  }
+
+  @Get("calendar/day")
+  @ApiOperation({ summary: "Calendar: the shop's bookings on one day" })
+  calendarDay(
+    @Request() req: AuthedRequest,
+    @Query() query: ShopBookingSlotsQuery,
+  ) {
+    return this.calendar.day(req.user.userId, query.date);
+  }
+
+  @Get("calendar/month")
+  @ApiOperation({ summary: "Pick a date: how busy each day of a month is" })
+  calendarMonth(
+    @Request() req: AuthedRequest,
+    @Query() query: CalendarMonthQuery,
+  ) {
+    return this.calendar.month(req.user.userId, query.month);
+  }
+
+  @Post("calendar/blocks")
+  @ApiOperation({ summary: "Block time so nobody can book it" })
+  blockTime(@Request() req: AuthedRequest, @Body() body: BlockTimeDto) {
+    return this.calendar.block(req.user.userId, body);
+  }
 
   @Get()
   @ApiOperation({ summary: "The shop's bookings, one tab at a time" })
   list(@Request() req: AuthedRequest, @Query() query: ShopBookingListQuery) {
     return this.bookings.list(req.user.userId, query.tab ?? "requests");
+  }
+
+  @Get("customer/:recordId")
+  @ApiOperation({ summary: "Every booking one of the shop's customers made" })
+  forCustomer(
+    @Request() req: AuthedRequest,
+    @Param("recordId") recordId: string,
+  ) {
+    return this.bookings.forCustomer(req.user.userId, recordId);
   }
 
   @Get(":id")

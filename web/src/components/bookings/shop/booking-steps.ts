@@ -13,6 +13,7 @@ import {
 } from '../booking-format'
 import { arrivedLine, minutesLate, remindersSent } from '../booking-day-format'
 import { DECLINE_REASONS } from './booking-copy'
+import { CANCEL_REASON_LINE } from './cancel-reasons'
 
 /** "Mon 10:40 AM", for who answered and when. */
 const shortStamp = (at?: string | null) => (at ? format(new Date(at), 'EEE h:mm a') : '')
@@ -56,8 +57,9 @@ export function bookingSteps(
   steps.push(...answerSteps(booking, shop, who))
   if (isClosed(booking)) {
     steps.push(...depositSteps(booking, shop))
-    // The cancelled frames end with the deposit; requests that closed say so.
-    if (booking.status !== 'cancelled') {
+    // Cancelled late and Refunded end with the deposit; the customer's
+    // Cancelled by the shop ends with Closed, as closed requests do.
+    if (booking.status !== 'cancelled' || (!shop && booking.closedBy === 'shop')) {
       steps.push(
         shop
           ? { title: 'Booking closed', detail: 'Nothing more to do', done: true }
@@ -183,11 +185,20 @@ function answerSteps(booking: Booking, shop: boolean, who: string): TimelineStep
               detail: shortStamp(booking.closedAt),
               done: true,
             }
-          : {
-              title: 'Cancelled',
-              detail: `${booking.closedBy === 'customer' ? 'By you' : 'By the shop'} · ${formatSlotTime(booking.closedAt ?? booking.startsAt)}`,
-              done: true,
-            },
+          : booking.closedBy === 'customer'
+            ? {
+                title: 'Cancelled',
+                detail: `By you · ${formatSlotTime(booking.closedAt ?? booking.startsAt)}`,
+                done: true,
+              }
+            : {
+                // Booking details / Cancelled by the shop.
+                title: 'Cancelled by the shop',
+                detail:
+                  (booking.cancelReason && CANCEL_REASON_LINE[booking.cancelReason]) ||
+                  stamp(booking.closedAt),
+                done: true,
+              },
       ]
     case 'declined':
       if (booking.closedBy === 'customer') {

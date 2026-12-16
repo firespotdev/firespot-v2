@@ -31,6 +31,7 @@ import {
   isClosed,
   money,
   serviceCount,
+  shortDay,
   timeRange,
 } from '../booking-format'
 import { bookingSteps } from '../shop/booking-steps'
@@ -40,6 +41,7 @@ import {
   BookingWhereRow,
 } from '../shop/shop-booking-sections'
 import { totalMinutes } from '../shop/booking-copy'
+import { CANCEL_BECAUSE } from '../shop/cancel-reasons'
 
 /** "because they’re fully booked that day". */
 const BECAUSE: Record<DeclineReason, string> = {
@@ -47,6 +49,18 @@ const BECAUSE: Record<DeclineReason, string> = {
   staff_unavailable: ' because the stylist isn’t available',
   unclear: ' because the request was unclear',
   other: '',
+}
+
+/** Booking details / Cancelled by the shop: why, and the deposit going back. */
+function shopCancelledLine(booking: Booking, shop: string): string {
+  const because = booking.cancelReason ? CANCEL_BECAUSE[booking.cancelReason] : ''
+  const back = depositBack(booking)
+  const deposit = back
+    ? back.status === 'processed'
+      ? ` Your ${money(back.amount)} deposit is back with you in full.`
+      : ` Your ${money(back.amount)} deposit is on its way back to you in full.`
+    : ''
+  return `${shop} cancelled your ${shortDay(booking.startsAt)} booking${because}.${deposit}`
 }
 
 /** ", less than 24 hours before", from the shop's free-cancel window. */
@@ -90,8 +104,10 @@ function statusCopy(booking: Booking, now = new Date()): { chip: string; body: s
             chip: 'Cancelled',
             body: `You cancelled at ${formatSlotTime(booking.closedAt ?? booking.startsAt)}${lateLine(booking)}. ${shop} keeps your ${deposit} deposit under their policy.`,
           }
-        : // No Figma frame for a free cancel or the shop's cancel yet.
-          { chip: 'Cancelled', body: '' }
+        : booking.closedBy === 'shop'
+          ? { chip: 'Cancelled', body: shopCancelledLine(booking, shop) }
+          : // No Figma frame for the customer's free cancel yet.
+            { chip: 'Cancelled', body: '' }
     case 'suggested':
       return {
         chip: 'New time suggested',

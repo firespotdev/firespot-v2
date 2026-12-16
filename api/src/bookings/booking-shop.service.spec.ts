@@ -39,13 +39,17 @@ function shopWith(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function service(merchant: unknown) {
+function service(
+  merchant: unknown,
+  models: { bookingModel?: unknown; blockModel?: unknown } = {},
+) {
   const userModel = { findById: () => ({ select: () => exec(merchant) }) };
   return new BookingShopService(
     userModel as any,
     {} as any,
     {} as any,
-    {} as any,
+    (models.bookingModel ?? {}) as any,
+    (models.blockModel ?? {}) as any,
   );
 }
 
@@ -125,5 +129,57 @@ describe("BookingShopService.bookingSlots", () => {
       timeZone: "Africa/Lagos",
       slots: [],
     });
+  });
+});
+
+describe("BookingShopService.slots", () => {
+  it("keeps blocked time closed to everyone", async () => {
+    const found = (rows: unknown[]) => ({
+      find: jest.fn(() => ({
+        select: () => ({ lean: () => exec(rows) }),
+      })),
+    });
+    const blockModel = found([
+      {
+        startsAt: new Date("2026-11-20T08:00:00Z"),
+        endsAt: new Date("2026-11-20T17:00:00Z"),
+      },
+    ]);
+    const shops = service(
+      shopWith({
+        activeHoursSetup: {
+          openingHours: { timezone: "Africa/Lagos" },
+          appointmentAndReservation: {
+            bookingType: "APPOINTMENT",
+            attendanceMode: "SHOP_ASSIGNS",
+            bookableHours: {
+              days: ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map(
+                (day) => ({
+                  day,
+                  enabled: true,
+                  opensAt: "09:00",
+                  closesAt: "17:00",
+                }),
+              ),
+            },
+            capacity: { customersAtOnce: 3 },
+          },
+        },
+      }),
+      { bookingModel: found([]), blockModel },
+    );
+    const shop = await shops.load(String(merchantId));
+    jest.useFakeTimers({ now: new Date("2026-11-19T10:00:00Z") });
+    const slots = await shops.slots(
+      shop,
+      [{ durationMinutes: 60 } as any],
+      "2026-11-20",
+      null,
+    );
+    jest.useRealTimers();
+    expect(blockModel.find).toHaveBeenCalledWith(
+      expect.objectContaining({ merchantId }),
+    );
+    expect(slots).toEqual([]);
   });
 });

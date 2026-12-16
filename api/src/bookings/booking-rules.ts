@@ -23,6 +23,8 @@ export interface BusyBlock {
   end: Date;
   /** The person attending, when one was picked. */
   staffKey?: string | null;
+  /** Time the shop blocked off: nobody can be booked then. */
+  blocksAll?: boolean;
 }
 
 export interface SlotQuery {
@@ -130,6 +132,7 @@ const overlaps = (block: BusyBlock, start: Date, end: Date) =>
 function hasRoom(query: SlotQuery, start: Date) {
   const end = new Date(start.getTime() + query.blockMinutes * MINUTE_MS);
   const clashing = query.busy.filter((block) => overlaps(block, start, end));
+  if (clashing.some((block) => block.blocksAll)) return false;
   if (clashing.length >= Math.max(1, query.capacity)) return false;
   return (
     !query.staffKey ||

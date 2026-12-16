@@ -86,6 +86,22 @@ describe("openSlots", () => {
     expect(slots[0]).toBe("10:30");
   });
 
+  it("skips blocked time even when the shop has room for more", () => {
+    const slots = times(
+      openSlots(
+        query({
+          capacity: 3,
+          busy: [
+            { start: lagos("10:00"), end: lagos("11:00"), blocksAll: true },
+          ],
+        }),
+      ),
+    );
+    expect(slots).not.toContain("10:00");
+    expect(slots).not.toContain("10:30");
+    expect(slots).toContain("11:00");
+  });
+
   it("skips times a booking already holds", () => {
     const slots = times(
       openSlots(

@@ -103,7 +103,7 @@ export function OrderDetailFooter({ order }: { order: ShopOrder }) {
 
   if (steps.length === 0) return null
   return (
-    <div className="sticky bottom-0 mt-auto flex gap-2 bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]">
+    <div className="sticky bottom-0 z-10 mt-auto flex gap-2 bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]">
       {steps.map((step) => (
         <Button
           key={step.label}

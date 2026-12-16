@@ -15,7 +15,7 @@ import { useMerchantInsights } from '@/services/insights'
 import { useOutstandingSummary, useSalesStats } from '@/services/sales/hooks'
 
 export interface MerchantQuickAction {
-  id: 'setup' | 'report' | 'recent' | 'outstanding'
+  id: 'setup' | 'report' | 'recent' | 'outstanding' | 'upcoming-bookings'
   title: string
   subtitle: string
   /** Where the card goes; absent when it opens a drawer instead. */

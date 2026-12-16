@@ -6,6 +6,7 @@ import {
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, QueryFilter, Types } from "mongoose";
 import {
+  BOOKING_STATES,
   Booking,
   BookingDocument,
   TAKEN_STATES,
@@ -44,6 +45,11 @@ import type {
   ShopBookingTab,
   SuggestBookingTimeDto,
 } from "./dto/shop-booking.dto";
+
+/** Everything past a hold: what the customer actually booked. */
+const LISTED_STATES = BOOKING_STATES.filter(
+  (state) => state !== "held" && state !== "expired",
+);
 
 const PAGE = 50;
 
@@ -142,6 +148,37 @@ export class ShopBookingsService {
     return {
       bookings: bookings.map((booking) => shopBookingView(booking, shop)),
       counts: Object.fromEntries(TABS.map((name, i) => [name, counts[i]])),
+    };
+  }
+
+  /** Customers / Details / Bookings: every booking this customer made here. */
+  async forCustomer(merchantId: string, recordId: string) {
+    if (!Types.ObjectId.isValid(recordId)) {
+      throw new NotFoundException("Customer not found");
+    }
+    const merchant = new Types.ObjectId(merchantId);
+    const record = await this.customerModel
+      .findOne({ _id: new Types.ObjectId(recordId), merchantId: merchant })
+      .select("userId")
+      .lean<{ _id: Types.ObjectId; userId?: Types.ObjectId }>()
+      .exec();
+    if (!record) throw new NotFoundException("Customer not found");
+    // Bookings belong to a Firespot account; a contact without one has none.
+    if (!record.userId) return { bookings: [] };
+    const [shop, bookings] = await Promise.all([
+      this.summary(merchantId),
+      this.bookingModel
+        .find({
+          merchantId: merchant,
+          customerUserId: record.userId,
+          status: { $in: LISTED_STATES },
+        })
+        .sort({ startsAt: -1 })
+        .limit(PAGE)
+        .exec(),
+    ]);
+    return {
+      bookings: bookings.map((booking) => shopBookingView(booking, shop)),
     };
   }
 

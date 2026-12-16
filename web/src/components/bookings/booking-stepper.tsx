@@ -14,8 +14,15 @@ const STEP_OF: Partial<Record<BookingStatus, number>> = {
 }
 
 /** Request · Confirmed · In progress · Done: dots on a dashed line, as drawn. */
-export function BookingStepper({ status }: { status: BookingStatus }) {
-  const current = STEP_OF[status] ?? 0
+export function BookingStepper({
+  status,
+  step,
+}: {
+  status: BookingStatus
+  /** Overrides where the state sits, for frames that draw it elsewhere. */
+  step?: number
+}) {
+  const current = step ?? STEP_OF[status] ?? 0
   return (
     <ol className="relative flex items-start justify-between" aria-label="Booking progress">
       <span

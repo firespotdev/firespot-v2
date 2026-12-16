@@ -213,6 +213,10 @@ export class Booking {
   @Prop({ required: true })
   customerPhone: string;
 
+  /** The shop made it and texted the customer a deposit link. */
+  @Prop()
+  bookedByShop?: boolean;
+
   /** The shop's booking number, given once the booking is sent. */
   @Prop()
   sequence?: number;

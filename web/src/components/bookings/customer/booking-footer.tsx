@@ -11,11 +11,12 @@ import { useBookingSelectionStore, type Booking } from '@/services/bookings'
 import { isClosed } from '../booking-format'
 
 const BAR =
-  'sticky bottom-0 mt-auto flex gap-2 bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]'
+  'sticky bottom-0 z-10 mt-auto flex gap-2 bg-white p-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-1px_1px_0_#00000014]'
 const PILL =
   'flex h-10 flex-1 items-center justify-center rounded-[40px] text-[14px] leading-5 font-bold'
 const GREY = cn(PILL, 'bg-[#F1F1F1] text-black hover:bg-[#E9EBED]')
 const BLACK = cn(PILL, 'bg-black text-white hover:bg-black/90')
+const GREEN = cn(PILL, 'bg-[#24C166] text-white hover:bg-[#24C166]/90')
 
 /** The bar at the bottom of the customer's booking, as each state draws it. */
 export function BookingFooter({ booking }: { booking: Booking }) {
@@ -52,7 +53,8 @@ export function BookingFooter({ booking }: { booking: Booking }) {
         </Button>
         <Link
           href={`/business?businessId=${encodeURIComponent(shopId)}&tab=services`}
-          className={BLACK}
+          // Cancelled by the shop draws Book again in green.
+          className={booking.closedBy === 'shop' && booking.status === 'cancelled' ? GREEN : BLACK}
         >
           Book again
         </Link>

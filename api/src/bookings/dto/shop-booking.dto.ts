@@ -1,9 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsInt,
   IsIn,
   IsISO8601,
+  IsMongoId,
   IsOptional,
   IsString,
   Matches,
@@ -17,6 +21,7 @@ import {
   type DeclineReason,
   type ShopCancelReason,
 } from "../../schemas/booking.schema";
+import { MAX_BOOKED_SERVICES } from "./booking.dto";
 
 export const SHOP_BOOKING_TABS = [
   "requests",
@@ -129,4 +134,49 @@ export class ReassignBookingDto {
   @IsString()
   @MaxLength(40)
   attendeeKey: string;
+}
+
+export class CalendarMonthQuery {
+  @ApiProperty({ example: "2026-11" })
+  @Matches(/^\d{4}-\d{2}$/)
+  month: string;
+}
+
+export class BlockTimeDto {
+  @ApiProperty({ example: "2026-11-20" })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date: string;
+
+  @ApiPropertyOptional({ example: "12:00" })
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  from?: string;
+
+  @ApiPropertyOptional({ example: "14:00" })
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  to?: string;
+
+  @ApiPropertyOptional({ description: "Block the whole day" })
+  @IsOptional()
+  @IsBoolean()
+  wholeDay?: boolean;
+}
+
+/** A booking the shop makes for one of its saved customers. */
+export class CreateShopBookingDto {
+  @ApiProperty({ description: "The shop's customer record" })
+  @IsMongoId()
+  customerId: string;
+
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_BOOKED_SERVICES)
+  @IsMongoId({ each: true })
+  serviceIds: string[];
+
+  @ApiProperty({ description: "The start time, ISO 8601" })
+  @IsISO8601({ strict: true })
+  startsAt: string;
 }

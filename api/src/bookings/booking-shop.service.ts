@@ -17,6 +17,10 @@ import {
   BookingDocument,
   TAKEN_STATES,
 } from "../schemas/booking.schema";
+import {
+  BookingBlock,
+  BookingBlockDocument,
+} from "../schemas/booking-block.schema";
 import { ProductCategory } from "../schemas/product-category.schema";
 import { Product, ProductDocument } from "../schemas/product.schema";
 import { User, UserDocument } from "../schemas/user.schema";
@@ -88,6 +92,8 @@ export class BookingShopService {
     private readonly categoryModel: Model<ProductCategory>,
     @InjectModel(Booking.name)
     private readonly bookingModel: Model<BookingDocument>,
+    @InjectModel(BookingBlock.name)
+    private readonly blockModel: Model<BookingBlockDocument>,
   ) {}
 
   /** The shop's booking setup, or an error when it doesn't take bookings. */
@@ -309,9 +315,19 @@ export class BookingShopService {
     to: Date,
     options: { exceptBookingId?: Types.ObjectId; asOf?: Date },
   ): Promise<BusyBlock[]> {
+    const merchant = new Types.ObjectId(merchantId);
+    const blocked = this.blockModel
+      .find({
+        merchantId: merchant,
+        startsAt: { $lt: to },
+        endsAt: { $gt: from },
+      })
+      .select("startsAt endsAt")
+      .lean<Array<{ startsAt: Date; endsAt: Date }>>()
+      .exec();
     const rows = await this.bookingModel
       .find({
-        merchantId: new Types.ObjectId(merchantId),
+        merchantId: merchant,
         startsAt: { $lt: to },
         blockEndsAt: { $gt: from },
         $or: [
@@ -326,11 +342,17 @@ export class BookingShopService {
       .select("startsAt blockEndsAt staffKey")
       .lean<Array<{ startsAt: Date; blockEndsAt: Date; staffKey?: string }>>()
       .exec();
-    return rows.map((row) => ({
+    const booked = rows.map((row) => ({
       start: row.startsAt,
       end: row.blockEndsAt,
       staffKey: row.staffKey ?? null,
     }));
+    const blocks = (await blocked).map((block) => ({
+      start: block.startsAt,
+      end: block.endsAt,
+      blocksAll: true,
+    }));
+    return [...booked, ...blocks];
   }
 
   private bookable(merchantId: string, ids?: string[]) {

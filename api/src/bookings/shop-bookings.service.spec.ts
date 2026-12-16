@@ -100,6 +100,7 @@ function setup(
   return {
     service,
     bookingModel,
+    customerModel,
     finds,
     shops,
     places,
@@ -451,5 +452,51 @@ describe("ShopBookingsService changes to a confirmed booking", () => {
       status: "processed",
     });
     expect(view.customer.recordId).toBe(String(recordId));
+  });
+});
+
+describe("ShopBookingsService.forCustomer", () => {
+  const userId = new Types.ObjectId();
+  const withRecord = (record: any) => {
+    const ctx = setup();
+    (ctx.customerModel as any).findOne = jest.fn(() => ({
+      select: () => ({ lean: () => exec(record) }),
+    }));
+    return ctx;
+  };
+
+  it("lists the bookings of the shop's customer who has a Firespot account", async () => {
+    const { service, finds, customerModel } = withRecord({
+      _id: recordId,
+      userId,
+    });
+    const result = await service.forCustomer(
+      String(merchantId),
+      String(recordId),
+    );
+    expect(customerModel.findOne).toHaveBeenCalledWith({
+      _id: recordId,
+      merchantId,
+    });
+    expect(finds[0]).toMatchObject({ merchantId, customerUserId: userId });
+    expect(finds[0].status.$in).not.toContain("pending_deposit");
+    expect(result).toEqual({ bookings: [] });
+  });
+
+  it("has nothing to list for a customer without a Firespot account", async () => {
+    const { service, finds } = withRecord({ _id: recordId });
+    expect(
+      await service.forCustomer(String(merchantId), String(recordId)),
+    ).toEqual({
+      bookings: [],
+    });
+    expect(finds).toHaveLength(0);
+  });
+
+  it("won't show another shop's customer", async () => {
+    const { service } = withRecord(null);
+    await expect(
+      service.forCustomer(String(merchantId), String(recordId)),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

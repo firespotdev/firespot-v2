@@ -59,6 +59,10 @@ export function ShopBookingStatusCard({ booking }: { booking: ShopBooking }) {
   )
 }
 
+/** The calendar on the booking's day, in Lagos time as the API stores days. */
+const calendarDayHref = (at: string) =>
+  `/bookings/calendar?date=${new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(at))}`
+
 /** Your calendar · Free at that time, while the shop still has to answer. */
 export function ShopBookingCalendarSection({ booking }: { booking: ShopBooking }) {
   if (!booking.calendar) return null
@@ -82,7 +86,7 @@ export function ShopBookingCalendarSection({ booking }: { booking: ShopBooking }
               : `Check you have room ${range}`}
           </p>
         </div>
-        <Link href="/bookings?tab=upcoming" className={PILL_CLASS}>
+        <Link href={calendarDayHref(booking.startsAt)} className={PILL_CLASS}>
           VIEW
         </Link>
       </div>
@@ -158,7 +162,7 @@ export function ShopBookingTimeChangeSection({ booking }: { booking: ShopBooking
           </p>
           <p className="text-[12px] leading-4 font-medium text-black/50">Free on your calendar</p>
         </div>
-        <Link href="/bookings?tab=upcoming" className={PILL_CLASS}>
+        <Link href={calendarDayHref(asked.startsAt)} className={PILL_CLASS}>
           VIEW
         </Link>
       </div>
