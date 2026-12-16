@@ -3,6 +3,7 @@
 import { Plus, X } from 'lucide-react'
 import { useRouter } from '@bprogress/next/app'
 import { Button, TabSwitch } from '@/components/ui'
+import { useProAccess } from '@/hooks/use-pro-access'
 
 type Section = 'orders' | 'bookings'
 
@@ -28,6 +29,16 @@ export function OrdersTopBar({
   section?: Section
 }) {
   const router = useRouter()
+  const { hasAccess } = useProAccess()
+  const switchTo = (value: Section) => {
+    if (value === section) return
+    // Bookings is PRO and up; a lower plan goes to Plans, as the menu does.
+    if (value === 'bookings' && !hasAccess) {
+      router.push('/plans')
+      return
+    }
+    router.replace(HREF[value])
+  }
   return (
     <header className="flex h-13 items-center justify-between bg-white p-2">
       {onNewOrder ? (
@@ -46,7 +57,7 @@ export function OrdersTopBar({
 
       <TabSwitch
         value={section}
-        onChange={(value) => value !== section && router.replace(HREF[value])}
+        onChange={switchTo}
         options={SECTIONS}
         maxW="max-w-[177px]"
         className="mx-auto"
