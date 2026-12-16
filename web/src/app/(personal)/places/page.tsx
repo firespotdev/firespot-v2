@@ -292,16 +292,13 @@ export default function PlacesPage() {
                   updateFavorite.variables?.merchantId === merchant.id
                 const content = (
                   <>
-                    <span className="rounded-full bg-linear-to-br from-[#FB5012] to-[#D72483] p-[2px]">
-                      <span className="block rounded-full bg-white p-[2px]">
-                        <MerchantAvatar
-                          profilePhotoUrl={merchant.businessImageUrl}
-                          alt={merchant.businessName}
-                          size={40}
-                          ownerId={merchant.id}
-                        />
-                      </span>
-                    </span>
+                    <MerchantAvatar
+                      profilePhotoUrl={merchant.businessImageUrl}
+                      alt={merchant.businessName}
+                      size={48}
+                      ownerId={merchant.id}
+                      alwaysRing
+                    />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1">
                         <span className="truncate text-[14px] font-bold text-[#111827]">
