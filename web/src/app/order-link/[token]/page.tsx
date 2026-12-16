@@ -13,6 +13,7 @@ import {
 } from '@/components/orders/checkout/pay-link-screens'
 import { orderErrorMessage } from '@/components/orders/shop/order-errors'
 import { LoaderCircle } from '@/components/ui'
+import { usePaymentAuth } from '@/hooks/use-payment-auth'
 import { useSignInOnce } from '@/hooks/use-sign-in-once'
 import { shareOrCopy } from '@/lib/utils/share-or-copy'
 import { useDrawerStore } from '@/services/drawer'
@@ -67,6 +68,7 @@ export default function PayLinkPage() {
   const { data: view, isLoading, isError } = usePayLink(token)
   // Only ask to sign in when there is something to pay.
   const isAuthenticated = useSignInOnce(view?.state === 'open')
+  const ensureIdentity = usePaymentAuth()
   const create = useCreateCheckout()
   const [checkoutId, setCheckoutId] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -102,15 +104,20 @@ export default function PayLinkPage() {
   if (checkoutId) {
     return <CheckoutPayment id={checkoutId} timeNote={timeNote} expired={LINK_EXPIRED} />
   }
-  if (view.fulfilment || create.isPending) return <Loading />
+  // Signed out (the sign-in sheet was closed): stay on the order, so Pay can ask again.
+  if ((view.fulfilment && isAuthenticated) || create.isPending) return <Loading />
 
-  const chooseFulfilment = () => {
-    if (!isAuthenticated) return
+  const openFulfilment = () =>
     openDrawer({
       type: 'checkout-fulfilment',
       direction: 'bottom',
       props: { merchantId: view.shop.id, lines: linkLines(view), onChoose: start },
     })
+
+  /** Pay: sign in first if needed. With the shop's choice, paying starts by itself. */
+  const pay = async () => {
+    if (!isAuthenticated && !(await ensureIdentity())) return
+    if (!view.fulfilment) openFulfilment()
   }
 
   return (
@@ -119,8 +126,8 @@ export default function PayLinkPage() {
       fulfilmentNote="plus delivery, or free pickup"
       timeNote={timeNote}
       selectedRail="multiple"
-      onChangeMethod={chooseFulfilment}
-      onPay={chooseFulfilment}
+      onChangeMethod={() => void pay()}
+      onPay={() => void pay()}
       onShare={() =>
         void shareOrCopy(`${window.location.origin}${shopHref(view.shop.id)}`)
       }
