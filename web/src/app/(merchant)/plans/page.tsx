@@ -65,8 +65,15 @@ function priceSubtitle(
   return `₦${formatCurrency(total)}/${cadence}`
 }
 
+/** An in-app path to close back to, e.g. /orders; anything else is ignored. */
+const internalPath = (value: string | null) =>
+  value && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')
+    ? value
+    : null
+
 function PlansContent() {
   const searchParams = useSearchParams()
+  const backTo = internalPath(searchParams.get('back'))
   const requestedTier = searchParams.get('tier')?.toUpperCase() as PlanTier | undefined
   const initialTier: PlanTier =
     requestedTier === 'PRO' || requestedTier === 'PROMAX' || requestedTier === 'LITE'
@@ -74,7 +81,8 @@ function PlansContent() {
       : 'LITE'
 
   const router = useRouter()
-  const handleBack = useSafeBack('/profile')
+  const safeBack = useSafeBack('/profile')
+  const handleBack = () => (backTo ? router.replace(backTo) : safeBack())
   const { data, isLoading } = usePlanCatalog()
   const openDrawer = useDrawerStore((s) => s.openDrawer)
   const [activeTier, setActiveTier] = useState<PlanTier>(initialTier)

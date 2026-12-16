@@ -59,6 +59,9 @@ export function CreateOrderDrawer({
   const [lines, setLines] = useState<DraftLine[]>(initialLines)
   const [fulfilment, setFulfilment] = useState<CheckoutFulfilment | null>(initialFulfilment)
   const [step, setStep] = useState<Step>(initialLines.length > 0 ? 'review' : 'items')
+  // A reopened draft starts on Review, so closing it leaves; otherwise
+  // closing Review returns to the items it was opened from.
+  const [startedOnReview] = useState(initialLines.length > 0)
   const checkoutLines = toCheckoutLines(lines)
   const { data: choices } = useCheckoutChoices(
     profile?.id,
@@ -135,7 +138,7 @@ export function CreateOrderDrawer({
         onAddMore={() => setStep('items')}
         onChooseFulfilment={() => setStep('fulfilment')}
         onSend={() => void sendLink()}
-        onClose={closeAllDrawers}
+        onClose={startedOnReview ? closeAllDrawers : () => setStep('items')}
       />,
     )
   }

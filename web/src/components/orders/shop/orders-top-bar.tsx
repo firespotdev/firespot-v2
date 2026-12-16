@@ -34,7 +34,7 @@ export function OrdersTopBar({
     if (value === section) return
     // Bookings is PRO and up; a lower plan goes to Plans, as the menu does.
     if (value === 'bookings' && !hasAccess) {
-      router.push('/plans')
+      router.push('/plans?back=/orders')
       return
     }
     router.replace(HREF[value])

@@ -17,9 +17,13 @@ interface ItemsTabProps {
   isLoading: boolean
   getProductCartQuantity: (id: string) => number
   handleProductAddTapped: (product: Product) => void
+  /** When set, decides which products can't be added (e.g. out of stock). */
+  getProductBlock?: (product: Product) => ProductBlock | null
   getGroupedProducts: () => Record<string, Product[]>
   openDrawer: (config: DrawerConfig) => void
 }
+
+export type ProductBlock = 'out-of-stock' | 'all-picked'
 
 const money = (value: number) =>
   new Intl.NumberFormat('en-NG', {
@@ -30,14 +34,19 @@ const money = (value: number) =>
 function ProductRow({
   product,
   quantity,
+  block,
   onAdd,
 }: {
   product: Product
   quantity: number
+  block: ProductBlock | null
   onAdd: () => void
 }) {
+  const outOfStock = block === 'out-of-stock'
   return (
-    <div className="flex min-w-0 items-center gap-3 border-b border-[#F1F1F1] py-2 last:border-0">
+    <div
+      className={`flex min-w-0 items-center gap-3 border-b border-[#F1F1F1] py-2 last:border-0 ${outOfStock ? 'opacity-50' : ''}`}
+    >
       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[8px] bg-[#F1F1F1]">
         {product.imageUrl ? (
           <img
@@ -62,21 +71,23 @@ function ProductRow({
           {product.name}
         </p>
         <p className="truncate text-sm font-medium text-[#6B7280]">
-          {product.description || 'Custom item'}
+          {outOfStock ? 'Out of stock' : product.description || 'Custom item'}
         </p>
         <p className="mt-1 text-[14px] font-medium text-[#374151]">
           NGN {money(product.price)}
         </p>
       </div>
 
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={onAdd}
+        disabled={block !== null}
         aria-label={`Add ${product.name}`}
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#F1F1F1] text-black"
+        className="size-9 shrink-0 rounded-[10px] bg-[#F1F1F1] p-0 text-black hover:bg-[#E5E7EB] hover:text-black"
       >
-        <Plus size={18} />
-      </button>
+        <Plus className="size-4.5" />
+      </Button>
     </div>
   )
 }
@@ -92,6 +103,7 @@ export function ItemsTab({
   isLoading,
   getProductCartQuantity,
   handleProductAddTapped,
+  getProductBlock,
   getGroupedProducts,
   openDrawer,
 }: ItemsTabProps) {
@@ -111,6 +123,7 @@ export function ItemsTab({
       key={product._id}
       product={product}
       quantity={getProductCartQuantity(product._id)}
+      block={getProductBlock?.(product) ?? null}
       onAdd={() => handleProductAddTapped(product)}
     />
   )

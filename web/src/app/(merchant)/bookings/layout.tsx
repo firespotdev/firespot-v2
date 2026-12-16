@@ -15,7 +15,7 @@ export default function BookingsLayout({
   const { hasAccess, isLoading, isError, retry } = useProAccess()
 
   useEffect(() => {
-    if (!isLoading && !isError && !hasAccess) router.replace('/plans')
+    if (!isLoading && !isError && !hasAccess) router.replace('/plans?back=/orders')
   }, [hasAccess, isError, isLoading, router])
 
   if (isError) {

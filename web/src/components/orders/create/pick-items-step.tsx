@@ -2,14 +2,14 @@
 
 import { useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { ItemsTab } from '@/components/sales/ItemsTab'
+import { ItemsTab, type ProductBlock } from '@/components/sales/ItemsTab'
 import { MerchantAvatar } from '@/components/layout/MerchantAvatar'
 import { Button } from '@/components/ui'
 import { useDrawerStore } from '@/services/drawer'
 import { useProducts } from '@/services/products/hooks'
 import type { Product } from '@/services/products/productsApi'
 import type { DraftLine } from '@/services/orders'
-import { quantityOf, type PickedVariant } from './order-lines'
+import { availableOf, quantityOf, type PickedVariant } from './order-lines'
 
 interface PickItemsStepProps {
   customer: { name?: string; photoUrl?: string }
@@ -38,7 +38,14 @@ export function PickItemsStep({ customer, lines, onAdd, onReview, onClose }: Pic
   })
   const count = lines.length
 
+  const blockOf = (product: Product): ProductBlock | null => {
+    const available = availableOf(product)
+    if (available === 0) return 'out-of-stock'
+    return quantityOf(lines, product._id) >= available ? 'all-picked' : null
+  }
+
   const addTapped = (product: Product) => {
+    if (blockOf(product)) return
     if (product.variants?.length) {
       openDrawer({
         type: 'variant-selector',
@@ -82,6 +89,7 @@ export function PickItemsStep({ customer, lines, onAdd, onReview, onClose }: Pic
         isLoading={isLoading}
         getProductCartQuantity={(id) => quantityOf(lines, id)}
         handleProductAddTapped={addTapped}
+        getProductBlock={blockOf}
         getGroupedProducts={() => groupByCategory(products)}
         openDrawer={openDrawer}
       />

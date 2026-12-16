@@ -58,3 +58,10 @@ export const toCheckoutLines = (lines: DraftLine[]): CheckoutLine[] =>
     quantity: line.quantity,
     valueIds: line.valueIds,
   }))
+
+/**
+ * The most one order can take: an order is filled from one location, so it's
+ * the best stock at any one. No stock count means none to sell.
+ */
+export const availableOf = (product: Pick<Product, 'stock'>) =>
+  Math.max(0, ...(product.stock ?? []).map((entry) => entry.quantity))
