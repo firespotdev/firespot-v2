@@ -126,6 +126,7 @@ export interface User {
   role?: 'merchant' | 'customer'
   businessName?: string
   businessIndustry?: string
+  placeType?: string
   businessDescription?: string
   // Shop setup fields (prefill the setup forms)
   businessEmail?: string | null

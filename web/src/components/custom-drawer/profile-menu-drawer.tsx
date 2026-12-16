@@ -453,6 +453,7 @@ export function ProfileMenuDrawer({ closeDrawer }: ProfileMenuDrawerProps) {
   const isPersonalSurface =
     pathname?.startsWith('/home') ||
     pathname?.startsWith('/activity') ||
+    pathname?.startsWith('/explore') ||
     pathname?.startsWith('/places') ||
     pathname?.startsWith('/report') ||
     pathname?.startsWith('/saved') ||

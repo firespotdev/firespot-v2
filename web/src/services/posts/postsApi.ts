@@ -59,7 +59,7 @@ export interface PostFeedResponse {
   meta: { limit: number; total: number; mode: PostFeedMode }
 }
 
-export type PostFeedMode = 'latest' | 'nearby' | 'open_now'
+export type PostFeedMode = 'latest' | 'following' | 'nearby' | 'open_now'
 
 export interface PostFeedParams {
   mode: PostFeedMode
@@ -101,6 +101,10 @@ export const PostsApi = {
   },
 
   feed: async (params: PostFeedParams): Promise<PostFeedResponse> => {
+    if (params.mode === 'following') {
+      const { data } = await apiClient.get<PostFeedResponse>('/posts/following')
+      return data
+    }
     const { data } = await publicApiClient.get<PostFeedResponse>(
       '/public/posts/feed',
       { params },

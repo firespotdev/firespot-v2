@@ -24,7 +24,7 @@ export const shopApi = {
     return res.data
   },
   updateBusinessName: async (payload: UpdateBusinessNamePayload) => {
-    const res = await apiClient.patch<{ businessName: string }>(
+    const res = await apiClient.patch<{ businessName: string; placeType?: string }>(
       '/users/me/business-name',
       payload,
     )

@@ -555,6 +555,36 @@ export class PostsService {
     };
   }
 
+  /** Home Following tab: published posts from the customer's saved shops. */
+  async followingFeed(userId: string) {
+    const user = await this.userModel
+      .findById(userId)
+      .select("favoriteMerchants")
+      .lean<{ favoriteMerchants?: Types.ObjectId[] }>()
+      .exec();
+    if (!user) throw new NotFoundException("User not found");
+    const shopIds = user.favoriteMerchants ?? [];
+    if (!shopIds.length) {
+      return {
+        data: [],
+        meta: { limit: FEED_LIMIT, total: 0, mode: "following" },
+      };
+    }
+    const posts = await this.postModel
+      .find({ status: "PUBLISHED", merchantId: { $in: shopIds } })
+      .sort({ publishedAt: -1, createdAt: -1 })
+      .limit(FEED_LIMIT)
+      .populate("merchantId", "businessName profilePhotoUrl businessImageUrl")
+      .populate("productIds", "name description price imageUrl isArchived")
+      .lean()
+      .exec();
+    const data = posts.map((post) => this.serialize(post));
+    return {
+      data,
+      meta: { limit: FEED_LIMIT, total: data.length, mode: "following" },
+    };
+  }
+
   async listPublicByMerchant(merchantId: string) {
     if (!Types.ObjectId.isValid(merchantId)) {
       return [];

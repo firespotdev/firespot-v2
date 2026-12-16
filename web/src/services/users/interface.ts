@@ -68,6 +68,7 @@ export interface FavoriteMerchant {
   merchantSlug?: string
   businessImageUrl?: string
   businessIndustry?: string
+  placeType?: string
 }
 
 export interface FavoriteMerchantsResponse {

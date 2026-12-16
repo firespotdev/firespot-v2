@@ -58,6 +58,12 @@ export class PostsController {
     return this.postsService.listMine(req.user.userId);
   }
 
+  /** Posts from the shops the customer saved, newest first. */
+  @Get("following")
+  following(@NestRequest() req: AuthenticatedRequest) {
+    return this.postsService.followingFeed(req.user.userId);
+  }
+
   /** Each author's newest post from the last day you haven't opened. */
   @Get("new")
   newPosts(

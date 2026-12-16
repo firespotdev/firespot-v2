@@ -52,6 +52,7 @@ import {
 } from "./dto/shop-setup.dto";
 import { NOT_A_SERVICE } from "../products/service-rules";
 import { PublicDiscoveryQueryDto } from "../common/dto/public-discovery-query.dto";
+import { PLACE_TYPE_GROUPS, PLACE_TYPES } from "./constants/place-types";
 import { getSelectablePaystackChannels } from "../payments/paystack-collection-channels";
 import {
   assertKeepsPaymentMethod,
@@ -61,6 +62,12 @@ import { normalizeNigerianPhone } from "../common/phone";
 
 const escapeRegExp = (value: string) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+interface PlaceTypeCount {
+  _id: string;
+  count: number;
+  imageUrl?: string | null;
+}
 
 interface PublicMerchantRecord {
   _id: Types.ObjectId;
@@ -153,6 +160,55 @@ export class UsersService {
     };
   }
 
+  /** Merchants with an activated QR kit: the ones customers can find. */
+  private liveMerchantIds() {
+    return this.qrKitModel.distinct("merchantId", {
+      activationStatus: "activated",
+      merchantId: { $ne: null },
+    });
+  }
+
+  /** Explore page: live shops counted per place type, in group order. */
+  async getPlaceTypes() {
+    const counts = await this.userModel
+      .aggregate<PlaceTypeCount>([
+        {
+          $match: {
+            role: "merchant",
+            businessName: { $exists: true, $ne: "" },
+            shopIsLive: true,
+            _id: { $in: await this.liveMerchantIds() },
+            placeType: { $in: PLACE_TYPES },
+          },
+        },
+        { $sort: { shopWentLiveAt: -1, _id: -1 } },
+        {
+          $group: {
+            _id: "$placeType",
+            count: { $sum: 1 },
+            imageUrl: {
+              $first: { $ifNull: ["$businessImageUrl", "$profilePhotoUrl"] },
+            },
+          },
+        },
+      ])
+      .exec();
+    const byName = new Map(counts.map((entry) => [entry._id, entry]));
+    return {
+      groups: PLACE_TYPE_GROUPS.map((group) => ({
+        title: group.title,
+        types: group.types.map((name) => {
+          const entry = byName.get(name);
+          return {
+            name,
+            count: entry?.count ?? 0,
+            ...(entry?.imageUrl ? { imageUrl: entry.imageUrl } : {}),
+          };
+        }),
+      })),
+    };
+  }
+
   async discoverMerchants(query: PublicDiscoveryQueryDto) {
     const search = query.search?.trim();
     const page = query.page || 1;
@@ -171,15 +227,9 @@ export class UsersService {
       filter.phoneNumber = phoneNumber;
       filter.phoneCountryCode = "+234";
     } else {
-      const merchantIdsWithActiveKits = await this.qrKitModel.distinct(
-        "merchantId",
-        {
-          activationStatus: "activated",
-          merchantId: { $ne: null },
-        },
-      );
-      filter._id = { $in: merchantIdsWithActiveKits };
+      filter._id = { $in: await this.liveMerchantIds() };
       filter.shopIsLive = true;
+      if (query.placeType) filter.placeType = query.placeType;
       if (search) {
         const pattern = new RegExp(escapeRegExp(search), "i");
         filter.$or = [
@@ -658,8 +708,9 @@ export class UsersService {
       throw new ForbiddenException("Only merchants can update a business name");
     }
     user.businessName = dto.businessName.trim();
+    if (dto.placeType !== undefined) user.placeType = dto.placeType;
     await user.save();
-    return { businessName: user.businessName };
+    return { businessName: user.businessName, placeType: user.placeType };
   }
 
   /** Contact details step: business email, website, social links. */

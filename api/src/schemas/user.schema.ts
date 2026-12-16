@@ -116,6 +116,10 @@ export class User extends Document {
   @Prop()
   businessIndustry?: string
 
+  /** One of PLACE_TYPES; groups the shop on the customer Explore page. */
+  @Prop({ index: true })
+  placeType?: string
+
   @Prop({ maxlength: 160 })
   businessDescription?: string
 

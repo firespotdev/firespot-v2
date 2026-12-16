@@ -1,5 +1,7 @@
 import { Type } from "class-transformer";
+import { PLACE_TYPES } from "../../users/constants/place-types";
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -13,6 +15,10 @@ export class PublicDiscoveryQueryDto {
   @IsString()
   @MaxLength(80)
   search?: string;
+
+  @IsOptional()
+  @IsIn(PLACE_TYPES)
+  placeType?: string;
 
   @IsOptional()
   @Type(() => Number)

@@ -44,6 +44,7 @@ export interface ShopSetupResponse {
 
 export interface UpdateBusinessNamePayload {
   businessName: string
+  placeType?: string
 }
 
 export interface UpdateContactPayload {

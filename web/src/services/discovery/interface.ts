@@ -32,6 +32,22 @@ export interface DiscoveryResponse<T> {
 
 export interface DiscoveryParams {
   search?: string
+  placeType?: string
   page?: number
   limit?: number
+}
+
+export interface PlaceType {
+  name: string
+  count: number
+  imageUrl?: string
+}
+
+export interface PlaceTypeGroup {
+  title: string
+  types: PlaceType[]
+}
+
+export interface PlaceTypesResponse {
+  groups: PlaceTypeGroup[]
 }

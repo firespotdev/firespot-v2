@@ -23,20 +23,25 @@ import { GhostIcon, MapPinIcon } from '@phosphor-icons/react'
 import { useSavedPostToggle } from '@/components/saved/use-saved-toggles'
 
 const QUICK_ACTIONS = [
-  { label: 'Shops', icon: '/icons/shop.svg', href: '/search?type=shops' },
+  { label: 'Spots', icon: '/icons/shop.svg', href: '/search?type=shops' },
   {
     label: 'Products',
     icon: '/icons/product.svg',
     href: '/search?type=products',
   },
-  { label: 'Places', icon: '/icons/places.svg', href: '/places' },
+  { label: 'Services', icon: '/icons/services.svg', href: '/explore' },
 ]
 
 const FILTER_PILLS = [
-  { label: 'Latest', mode: 'latest' },
-  { label: 'Open now', mode: 'open_now', accent: true },
+  { label: 'For you', mode: 'latest' },
+  { label: 'Following', mode: 'following' },
+  { label: 'Open now', mode: 'open_now' },
   { label: 'Nearby', mode: 'nearby' },
-] satisfies Array<{ label: string; mode: PostFeedMode; accent?: boolean }>
+] satisfies Array<{ label: string; mode: PostFeedMode }>
+
+/** Feeds that read posts without the customer's location. */
+const isLocationFree = (mode: PostFeedMode) =>
+  mode === 'latest' || mode === 'following'
 
 interface CustomerLocation {
   latitude: number
@@ -75,7 +80,7 @@ function HomePageContent() {
     (savedCoordinates
       ? { latitude: savedCoordinates[1], longitude: savedCoordinates[0] }
       : null)
-  const needsLocation = activeMode !== 'latest'
+  const needsLocation = !isLocationFree(activeMode)
   const savedPosts = useSavedPostToggle()
   const postsFeed = usePostsFeed(
     {
@@ -212,7 +217,7 @@ function HomePageContent() {
           </Link>
         </div>
 
-        <div className="flex gap-4 px-5 mt-5">
+        <div className="mt-5 grid grid-cols-4 gap-y-4 px-5">
           {QUICK_ACTIONS.map(({ label, icon, href }) => (
             <Link
               key={label}
@@ -229,23 +234,19 @@ function HomePageContent() {
 
         <div className="px-3">
           <div className="flex gap-2 mt-4 pt-3 overflow-x-auto scrollbar-hide border-t border-[#F1F1F1]">
-            {FILTER_PILLS.map(({ label, mode, accent }) => {
+            {FILTER_PILLS.map(({ label, mode }) => {
               const isActive = activeMode === mode
               return (
                 <button
                   key={label}
                   type="button"
                   onClick={() =>
-                    mode === 'latest'
-                      ? setActiveMode('latest')
+                    isLocationFree(mode)
+                      ? setActiveMode(mode)
                       : void requestLocation(mode)
                   }
                   className={`shrink-0 px-4 h-9 rounded-full font-medium text-sm flex items-center transition-colors ${
-                    isActive
-                      ? 'bg-black text-white'
-                      : accent
-                        ? 'border border-[#24C16633] bg-[#24C1661A] text-[#33A061]'
-                        : 'bg-[#EEEFF2] text-black'
+                    isActive ? 'bg-black text-white' : 'bg-[#EEEFF2] text-black'
                   }`}
                 >
                   {label}
@@ -342,12 +343,16 @@ function HomePageContent() {
                 ? 'No open shops nearby'
                 : activeMode === 'nearby'
                   ? 'No posts near you'
-                  : 'No new posts from shops'}
+                  : activeMode === 'following'
+                    ? 'No posts from shops you follow'
+                    : 'No new posts from shops'}
             </p>
             <p className="mt-1 text-sm text-[#00000080]">
               {activeMode === 'latest'
                 ? 'New shop updates will appear here.'
-                : 'Try checking again later or switch to Latest.'}
+                : activeMode === 'following'
+                  ? 'Save shops you like to see their posts here.'
+                  : 'Try checking again later or switch to For you.'}
             </p>
           </div>
         )}

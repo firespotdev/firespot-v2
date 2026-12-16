@@ -246,8 +246,11 @@ function Pagination({
 function SearchPageContent() {
   const searchParams = useSearchParams()
   const requestedType = searchParams.get('type')
-  const initialType: SearchType =
-    requestedType === 'shops' || requestedType === 'products'
+  // From an Explore row: shops of one place type, listed before any typing.
+  const placeType = searchParams.get('placeType') || undefined
+  const initialType: SearchType = placeType
+    ? 'shops'
+    : requestedType === 'shops' || requestedType === 'products'
       ? requestedType
       : 'all'
   const [activeType, setActiveType] = useState<SearchType>(initialType)
@@ -256,10 +259,11 @@ function SearchPageContent() {
   const deferredSearch = useDeferredValue(search.trim())
   // Results come only from a search; with nothing typed the page shows
   // Frequent and Recent alone.
-  const showResults = deferredSearch.length > 0
-  const canDiscover = deferredSearch.length >= 2
+  const showResults = Boolean(placeType) || deferredSearch.length > 0
+  const canDiscover = Boolean(placeType) || deferredSearch.length >= 2
   const params = {
     search: deferredSearch || undefined,
+    placeType,
     page: activeType === 'all' ? 1 : page,
     limit: activeType === 'all' ? 6 : 20,
   }
@@ -314,7 +318,11 @@ function SearchPageContent() {
             />
             <input
               type="search"
-              placeholder="Shop, product or phone number"
+              placeholder={
+                placeType
+                  ? `Search ${placeType.toLowerCase()}`
+                  : 'Shop, product or phone number'
+              }
               aria-label="Search shops, products or phone numbers"
               value={search}
               onChange={(event) => {
@@ -346,24 +354,37 @@ function SearchPageContent() {
           </Link>
         </header>
 
-        <div className="flex gap-2 py-3 overflow-x-auto scrollbar-hide">
-          {SEARCH_TYPES.map((type) => (
-            <button
-              key={type.value}
-              type="button"
-              onClick={() => changeType(type.value)}
-              className={`shrink-0 rounded-full px-4 h-9 text-[10px] font-bold tracking-[1px] ${
-                activeType === type.value
-                  ? 'bg-black text-white'
-                  : 'bg-[#E5E7EB99] text-black'
-              }`}
+        {placeType ? (
+          <div className="flex gap-2 py-3">
+            <Link
+              href="/explore"
+              aria-label={`Clear ${placeType} filter`}
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-black px-4 text-[10px] font-bold tracking-[1px] text-white uppercase"
             >
-              {type.label}
-            </button>
-          ))}
-        </div>
+              {placeType}
+              <X className="size-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <div className="flex gap-2 py-3 overflow-x-auto scrollbar-hide">
+            {SEARCH_TYPES.map((type) => (
+              <button
+                key={type.value}
+                type="button"
+                onClick={() => changeType(type.value)}
+                className={`shrink-0 rounded-full px-4 h-9 text-[10px] font-bold tracking-[1px] ${
+                  activeType === type.value
+                    ? 'bg-black text-white'
+                    : 'bg-[#E5E7EB99] text-black'
+                }`}
+              >
+                {type.label}
+              </button>
+            ))}
+          </div>
+        )}
 
-        {!deferredSearch && (
+        {!deferredSearch && !placeType && (
           <>
             <KnownMerchantStrip title="Frequent" merchants={frequent} />
             <KnownMerchantStrip title="Recent" merchants={recent} />
@@ -384,7 +405,9 @@ function SearchPageContent() {
           </p>
         ) : noResults ? (
           <p className="py-12 text-center text-sm font-medium text-[#00000080]">
-            No results found for “{deferredSearch}”.
+            {deferredSearch
+              ? `No results found for “${deferredSearch}”.`
+              : `No ${placeType?.toLowerCase()} on Firespot yet.`}
           </p>
         ) : (
           <>

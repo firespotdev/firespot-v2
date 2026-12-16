@@ -17,6 +17,7 @@ import {
 } from "class-validator";
 import { Transform, Type } from "class-transformer";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { PLACE_TYPES } from "../constants/place-types";
 
 /** Who looks after a booking. Picking staff needs PRO MAX. */
 export const ATTENDANCE_MODES = [
@@ -42,6 +43,11 @@ export class UpdateBusinessNameDto {
   @IsNotEmpty({ message: "Business name is required" })
   @MaxLength(100)
   businessName: string;
+
+  @ApiPropertyOptional({ description: "Place type", enum: PLACE_TYPES })
+  @IsOptional()
+  @IsIn(PLACE_TYPES, { message: "Pick a place type from the list" })
+  placeType?: string;
 }
 
 /**

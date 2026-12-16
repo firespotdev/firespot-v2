@@ -7,6 +7,7 @@ import type {
   DiscoveredProduct,
   DiscoveryParams,
   DiscoveryResponse,
+  PlaceTypesResponse,
 } from './interface'
 
 export const DiscoveryApi = {
@@ -23,7 +24,21 @@ export const DiscoveryApi = {
     const { data } = await publicApiClient.get('/public/products', { params })
     return data
   },
+
+  /** Live shops counted per place type, grouped for the Explore page. */
+  getPlaceTypes: async (): Promise<PlaceTypesResponse> => {
+    const { data } = await publicApiClient.get<PlaceTypesResponse>(
+      '/public/merchants/place-types',
+    )
+    return data
+  },
 }
+
+export const usePlaceTypes = () =>
+  useQuery({
+    queryKey: ['public-discovery', 'place-types'],
+    queryFn: DiscoveryApi.getPlaceTypes,
+  })
 
 export const useDiscoverMerchants = (
   params?: DiscoveryParams,

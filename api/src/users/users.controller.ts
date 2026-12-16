@@ -65,6 +65,12 @@ export class PublicMerchantsController {
     return this.usersService.discoverMerchants(query);
   }
 
+  @Get("place-types")
+  @ApiOperation({ summary: "Live shops counted per place type for Explore" })
+  getPlaceTypes() {
+    return this.usersService.getPlaceTypes();
+  }
+
   @Get(":identifier/feedback")
   @ApiOperation({ summary: "Get public feedback for a live merchant" })
   getFeedback(
