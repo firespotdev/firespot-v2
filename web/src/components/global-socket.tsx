@@ -18,6 +18,7 @@ import { getSaleCustomerPhotoUrl } from '@/lib/utils/sales'
 import { useArchiveSale, useConfirmSale } from '@/services/sales/hooks'
 import { useChatLiveUpdates } from '@/services/chats'
 import { useBookingLiveUpdates } from '@/services/bookings/live'
+import { useBookingRequestAlerts } from '@/components/bookings/shop/use-request-alerts'
 
 function formatPaymentTime(timestamp?: string | Date): string {
   const date = timestamp ? new Date(timestamp) : new Date()
@@ -37,6 +38,7 @@ export function GlobalSocket() {
   const { socket } = useSocket()
   useChatLiveUpdates(socket)
   useBookingLiveUpdates(socket)
+  useBookingRequestAlerts(socket)
   const queryClient = useQueryClient()
   const { isAuthenticated, user } = useAuthStore()
   const authReady = useAuthReady()

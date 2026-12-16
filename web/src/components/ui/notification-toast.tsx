@@ -114,6 +114,8 @@ interface NewPaymentToastContentProps {
   toastId: string | number
   onConfirm: () => Promise<void>
   onArchive: () => Promise<void>
+  confirmLabel: string
+  archiveLabel: string
 }
 
 function NewPaymentToastContent({
@@ -123,6 +125,8 @@ function NewPaymentToastContent({
   toastId,
   onConfirm,
   onArchive,
+  confirmLabel,
+  archiveLabel,
 }: NewPaymentToastContentProps) {
   const [pendingAction, setPendingAction] = useState<
     'confirm' | 'archive' | null
@@ -161,7 +165,7 @@ function NewPaymentToastContent({
         type="button"
         onClick={() => void runAction('archive', onArchive)}
         disabled={Boolean(pendingAction)}
-        aria-label="Archive payment"
+        aria-label={archiveLabel}
         className="w-10 h-10 rounded-full bg-[#0000000A] border border-[#0000000A] flex items-center justify-center shrink-0 disabled:opacity-50"
       >
         {pendingAction === 'archive' ? (
@@ -174,7 +178,7 @@ function NewPaymentToastContent({
         type="button"
         onClick={() => void runAction('confirm', onConfirm)}
         disabled={Boolean(pendingAction)}
-        aria-label="Confirm payment"
+        aria-label={confirmLabel}
         className="w-10 h-10 rounded-full bg-[#24C166] border border-[#0000000A] flex items-center justify-center shrink-0 disabled:opacity-50"
       >
         {pendingAction === 'confirm' ? (
@@ -187,13 +191,18 @@ function NewPaymentToastContent({
   )
 }
 
-/** Rich toast whose X archives and whose checkmark confirms the pending sale. */
+/**
+ * Rich toast whose X archives and whose checkmark confirms the pending sale.
+ * Bookings / New request alert reuses it: the X declines, the check accepts.
+ */
 export function showNewPaymentToast({
   message = 'New payment from customer',
   time,
   profilePhotoUrl,
   onConfirm,
   onArchive,
+  confirmLabel = 'Confirm payment',
+  archiveLabel = 'Archive payment',
   duration = 8000,
   toastId,
 }: {
@@ -202,6 +211,8 @@ export function showNewPaymentToast({
   profilePhotoUrl?: string
   onConfirm: () => Promise<void>
   onArchive: () => Promise<void>
+  confirmLabel?: string
+  archiveLabel?: string
   duration?: number
   toastId?: string | number
 }) {
@@ -214,6 +225,8 @@ export function showNewPaymentToast({
         toastId={id}
         onConfirm={onConfirm}
         onArchive={onArchive}
+        confirmLabel={confirmLabel}
+        archiveLabel={archiveLabel}
       />
     ),
     {

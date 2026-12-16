@@ -66,7 +66,10 @@ function setup(
     keep: jest.fn(() => Promise.resolve()),
     releaseHold: jest.fn(() => Promise.resolve()),
   };
-  const notifier = { bookingChanged: jest.fn(() => Promise.resolve()) };
+  const notifier = {
+    bookingChanged: jest.fn(() => Promise.resolve()),
+    newRequest: jest.fn(() => Promise.resolve()),
+  };
   const service = new BookingPaymentService(
     bookingModel as any,
     counterModel as any,
@@ -153,6 +156,21 @@ describe("BookingPaymentService.confirmPayment", () => {
         shop: ["New booking request", expect.stringContaining("Accept")],
       }),
     );
+  });
+
+  it("shows the shop the new request alert", async () => {
+    const { service, notifier } = setup();
+    const sent = await service.confirmPayment("BKG-1", paid());
+    expect(notifier.newRequest).toHaveBeenCalledWith(
+      sent,
+      expect.stringMatching(/^1 service \. [A-Z][a-z]{2} \d{1,2}:\d{2} [AP]M$/),
+    );
+  });
+
+  it("shows no request alert for a booking confirmed at once", async () => {
+    const { service, notifier } = setup({ booking: { bookedByShop: true } });
+    await service.confirmPayment("BKG-1", paid());
+    expect(notifier.newRequest).not.toHaveBeenCalled();
   });
 
   it("gives the shop only until the start when that's sooner", async () => {

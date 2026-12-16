@@ -74,6 +74,28 @@ export class BookingNotifier {
     }
   }
 
+  /**
+   * Bookings / New request alert: the banner a shop's open app shows when a
+   * request lands. `line` is "2 services . Thu 10:00 AM".
+   */
+  async newRequest(booking: BookingDocument, line: string): Promise<void> {
+    const server = this.eventsGateway.server;
+    if (!server) return;
+    const customer = await this.userModel
+      .findById(booking.customerUserId)
+      .select("profilePhotoUrl")
+      .lean<{ profilePhotoUrl?: string }>()
+      .exec()
+      .catch(() => null);
+    server
+      .to([userRoom(booking.merchantId), String(booking.merchantId)])
+      .emit("booking.requested", {
+        id: String(booking._id),
+        line,
+        photoUrl: customer?.profilePhotoUrl,
+      });
+  }
+
   private emit(userId: Types.ObjectId, payload: unknown) {
     const server = this.eventsGateway.server;
     if (!server) return;

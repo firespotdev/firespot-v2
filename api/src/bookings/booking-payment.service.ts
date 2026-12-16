@@ -34,6 +34,21 @@ export const BOOKING_REFERENCE_PREFIX = "BKG-";
  * Turns a paid deposit into a booking request. Paystack redelivers webhooks
  * and the result page asks too, so every step is safe to run twice.
  */
+/** "2 services . Thu 10:00 AM", as Bookings / New request alert words it. */
+function alertLine(
+  booking: Pick<BookingDocument, "services" | "startsAt">,
+  timeZone: string,
+): string {
+  const count = booking.services.length;
+  const at = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(booking.startsAt);
+  return `${count} service${count === 1 ? "" : "s"} . ${at}`;
+}
+
 @Injectable()
 export class BookingPaymentService {
   private readonly logger = new Logger(BookingPaymentService.name);
@@ -181,6 +196,7 @@ export class BookingPaymentService {
         `${who} wants ${what} on ${when}. Accept or suggest another time by ${respondBy}.`,
       ],
     });
+    await this.notifier.newRequest(booking, alertLine(booking, zone));
   }
 
   /** A payment Paystack says failed: the slot stays held a while longer. */
