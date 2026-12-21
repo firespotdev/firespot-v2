@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { CaretRightIcon, NavigationArrowIcon, StorefrontIcon } from '@phosphor-icons/react'
-import { Button, showNotificationToast } from '@/components/ui'
+import { Button } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import type { OrderListItem } from '@/services/orders'
 import {
@@ -18,13 +18,15 @@ interface OrderListCardProps {
   order: OrderListItem
   /** Runs the card's main button: Confirm, Mark as ready, Send out … */
   onAction?: (order: OrderListItem) => void
+  /** New orders: opens "Why are you cancelling?". */
+  onCancel?: (order: OrderListItem) => void
   busy?: boolean
 }
 
 const PILL = 'h-10 flex-1 rounded-[40px] text-[14px] leading-5 font-bold'
 
 /** An order on the shop's Orders list, as drawn in Figma (Orders / New, Ongoing …). */
-export function OrderListCard({ order, onAction, busy }: OrderListCardProps) {
+export function OrderListCard({ order, onAction, onCancel, busy }: OrderListCardProps) {
   const isNew = order.status === 'new'
   const label = isNew ? 'Confirm' : nextStepLabel(order)
   const showLine = order.status !== 'cancelled'
@@ -38,11 +40,12 @@ export function OrderListCard({ order, onAction, busy }: OrderListCardProps) {
 
       {hasButtons && (
         <div className="flex gap-2">
-          {isNew && (
+          {isNew && onCancel && (
             <Button
               type="button"
               variant="ghost"
-              onClick={() => showNotificationToast({ message: 'Coming soon' })}
+              onClick={() => onCancel(order)}
+              disabled={busy}
               className={cn(PILL, 'bg-[#F1F1F1] text-black hover:bg-[#E9EBED]')}
             >
               Cancel

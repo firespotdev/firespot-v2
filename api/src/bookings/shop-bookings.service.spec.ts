@@ -182,6 +182,7 @@ describe("ShopBookingsService.get details", () => {
     const { service, bookingModel } = setup(requested);
     bookingModel.countDocuments
       .mockReturnValueOnce(exec(2))
+      .mockReturnValueOnce(exec(1))
       .mockReturnValueOnce(exec(0));
     const view = await service.get(String(merchantId), String(bookingId));
     expect(view.customer.bookings).toBe(2);
@@ -193,7 +194,7 @@ describe("ShopBookingsService.get details", () => {
       _id: { $ne: bookingId },
     });
     expect(bookingModel.countDocuments).toHaveBeenNthCalledWith(
-      2,
+      3,
       expect.objectContaining({
         merchantId,
         _id: { $ne: bookingId },
@@ -201,6 +202,24 @@ describe("ShopBookingsService.get details", () => {
         blockEndsAt: { $gt: requested.startsAt },
       }),
     );
+  });
+
+  it("tells the shop how often the customer didn't show up", async () => {
+    const { service, bookingModel } = setup({
+      ...requested,
+      status: "confirmed",
+    });
+    bookingModel.countDocuments
+      .mockReturnValueOnce(exec(3))
+      .mockReturnValueOnce(exec(1));
+    const view = await service.get(String(merchantId), String(bookingId));
+    expect(view.customer).toMatchObject({ bookings: 3, noShows: 1 });
+    expect(bookingModel.countDocuments).toHaveBeenNthCalledWith(2, {
+      merchantId,
+      customerUserId: requested.customerUserId,
+      status: "no_show",
+      _id: { $ne: bookingId },
+    });
   });
 
   it("names the shop's area and street for the map", async () => {
@@ -223,7 +242,8 @@ describe("ShopBookingsService.get details", () => {
     });
     const view = await service.get(String(merchantId), String(bookingId));
     expect(view.calendar).toBeNull();
-    expect(bookingModel.countDocuments).toHaveBeenCalledTimes(1);
+    // Only the customer's own bookings and no-shows are counted.
+    expect(bookingModel.countDocuments).toHaveBeenCalledTimes(2);
   });
 });
 

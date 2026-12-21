@@ -285,6 +285,7 @@ export function shopBookingView(
   shop: BookingShopSummary,
   extra: {
     bookings?: number;
+    noShows?: number;
     clashes?: number | null;
     refundStatus?: DepositRefundStatus;
   } = {},
@@ -310,6 +311,8 @@ export function shopBookingView(
       phone: booking.customerPhone,
       /** Other confirmed bookings this customer has made with the shop. */
       bookings: extra.bookings ?? 0,
+      /** Other bookings here they didn't show up for. */
+      noShows: extra.noShows ?? 0,
     },
     /** Other bookings at the same time, while the shop still has to answer. */
     calendar:

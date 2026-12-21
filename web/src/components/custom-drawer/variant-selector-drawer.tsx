@@ -10,6 +10,8 @@ import { useVariantSelection } from '@/hooks/use-variant-selection'
 interface Props {
   product: Product
   cartQuantity?: number
+  /** The most that can still be added; leave out for no limit. */
+  maxQuantity?: number
   actionLabel?: string
   onAdd: (
     variant: {
@@ -35,6 +37,7 @@ const money = (value: number) =>
 export function VariantSelectorDrawer({
   product,
   cartQuantity = 0,
+  maxQuantity = Infinity,
   actionLabel = 'Add to sale',
   onAdd,
 }: Props) {
@@ -146,9 +149,10 @@ export function VariantSelectorDrawer({
           </span>
           <button
             type="button"
-            onClick={() => setQuantity((current) => current + 1)}
+            onClick={() => setQuantity((current) => Math.min(maxQuantity, current + 1))}
+            disabled={quantity >= maxQuantity}
             aria-label="Increase quantity"
-            className="grid h-11 w-11 place-items-center"
+            className="grid h-11 w-11 place-items-center disabled:opacity-40"
           >
             <Plus size={16} />
           </button>

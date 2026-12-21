@@ -53,6 +53,7 @@ export function PickItemsStep({ customer, lines, onAdd, onReview, onClose }: Pic
           product,
           onAdd: (variant: PickedVariant, quantity: number) => onAdd(product, variant, quantity),
           cartQuantity: quantityOf(lines, product._id),
+          maxQuantity: availableOf(product) - quantityOf(lines, product._id),
         },
       })
       return

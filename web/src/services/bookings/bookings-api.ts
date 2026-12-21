@@ -197,6 +197,8 @@ export interface ShopBooking extends Booking {
     phone: string
     /** Other confirmed bookings this customer made with the shop. */
     bookings: number
+    /** Other bookings here they didn't show up for. */
+    noShows: number
     /** The shop's record of this customer, for View customer. */
     recordId?: string | null
   }

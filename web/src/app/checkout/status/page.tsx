@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useRouter } from '@bprogress/next/app'
 import { LoaderCircle } from '@/components/ui'
+import { CheckoutSignIn } from '@/components/orders/checkout/checkout-sign-in'
 import { OrderPlacedScreen } from '@/components/orders/checkout/order-placed-screen'
 import { PaymentFailedScreen } from '@/components/pay/payment-failed-screen'
 import { PaymentOutcomeScreen } from '@/components/pay/payment-outcome-screen'
@@ -88,6 +89,7 @@ function CheckoutStatus() {
   if (!id || isError) {
     return <Waiting text="We couldn’t find this order." />
   }
+  if (!isAuthenticated) return <CheckoutSignIn />
   if (stillWaiting && checkout) {
     // Paystack says nothing was paid yet: the customer may have left its page.
     const backToPay = () =>

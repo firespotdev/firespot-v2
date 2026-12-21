@@ -192,6 +192,7 @@ export class ShopBookingsService {
     const [
       shop,
       bookings,
+      noShows,
       clashes,
       attendees,
       assignees,
@@ -200,6 +201,7 @@ export class ShopBookingsService {
     ] = await Promise.all([
       this.summary(merchantId),
       this.pastBookings(booking),
+      this.noShows(booking),
       this.clashes(booking),
       this.attendees(merchantId, booking),
       this.assignees(merchantId, booking),
@@ -215,6 +217,7 @@ export class ShopBookingsService {
     ]);
     const view = shopBookingView(booking, shop, {
       bookings,
+      noShows,
       clashes,
       refundStatus,
     });
@@ -342,6 +345,18 @@ export class ShopBookingsService {
         merchantId: booking.merchantId,
         customerUserId: booking.customerUserId,
         status: { $in: ["confirmed", "in_progress", "done"] },
+        _id: { $ne: booking._id },
+      })
+      .exec();
+  }
+
+  /** Other bookings here this customer didn't show up for. */
+  private noShows(booking: BookingDocument): Promise<number> {
+    return this.bookingModel
+      .countDocuments({
+        merchantId: booking.merchantId,
+        customerUserId: booking.customerUserId,
+        status: "no_show",
         _id: { $ne: booking._id },
       })
       .exec();

@@ -17,6 +17,7 @@ import { DraftOrderCard } from '@/components/orders/shop/draft-order-card'
 import { OrderListCard } from '@/components/orders/shop/order-list-card'
 import { orderErrorMessage } from '@/components/orders/shop/order-errors'
 import { OrdersTopBar } from '@/components/orders/shop/orders-top-bar'
+import { useCancelFromList } from '@/components/orders/shop/use-cancel-from-list'
 import { useShopListAction } from '@/components/orders/shop/use-shop-list-action'
 import { useSafeBack } from '@/hooks/use-safe-back'
 import { useArchiveDraft, useShopOrders, type OrderTab } from '@/services/orders'
@@ -83,6 +84,7 @@ function OrdersScreen() {
   const [query, setQuery] = useState('')
   const { data, isPending, isError, refetch } = useShopOrders(tab, query.trim() || undefined)
   const { run, busyId } = useShopListAction()
+  const cancel = useCancelFromList()
   const { data: profile } = useUserProfile()
   const orders = data?.orders ?? []
   const emptyNew = tab === 'new' && orders.length === 0 && !query
@@ -210,7 +212,8 @@ function OrdersScreen() {
                   <OrderListCard
                     key={order.id}
                     order={order}
-                    busy={busyId === order.id}
+                    busy={busyId === order.id || cancel.busyId === order.id}
+                    onCancel={cancel.open}
                     onAction={(picked) => run(picked, () => router.push(`/orders/${picked.id}`))}
                   />
                   ),

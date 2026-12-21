@@ -14,6 +14,8 @@ interface ReviewStepProps {
   fulfilment: CheckoutFulfilment | null
   sending: boolean
   onChange: (key: string, delta: number) => void
+  /** False once the order holds all the stock of that line's product. */
+  canIncrease: (line: DraftLine) => boolean
   onAddMore: () => void
   onChooseFulfilment: () => void
   onSend: () => void
@@ -24,9 +26,11 @@ const STEP_BUTTON = 'size-9 rounded-[10px] bg-[#EEF0F2] p-0 text-black hover:bg-
 
 function ReviewLine({
   line,
+  canIncrease,
   onChange,
 }: {
   line: DraftLine
+  canIncrease: boolean
   onChange: (delta: number) => void
 }) {
   return (
@@ -76,6 +80,7 @@ function ReviewLine({
             type="button"
             variant="ghost"
             aria-label={`Increase ${line.name} quantity`}
+            disabled={!canIncrease}
             onClick={() => onChange(1)}
             className={STEP_BUTTON}
           >
@@ -98,6 +103,7 @@ export function ReviewStep({
   fulfilment,
   sending,
   onChange,
+  canIncrease,
   onAddMore,
   onChooseFulfilment,
   onSend,
@@ -120,6 +126,7 @@ export function ReviewStep({
           <ReviewLine
             key={lineKey(line)}
             line={line}
+            canIncrease={canIncrease(line)}
             onChange={(delta) => onChange(lineKey(line), delta)}
           />
         ))}

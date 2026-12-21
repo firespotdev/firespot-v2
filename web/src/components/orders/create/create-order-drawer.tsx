@@ -16,8 +16,9 @@ import {
   type DraftLine,
   type SentDraft,
 } from '@/services/orders'
+import { useProducts } from '@/services/products/hooks'
 import { useUserProfile } from '@/services/users'
-import { addLine, changeLine, toCheckoutLines } from './order-lines'
+import { addLine, availableOf, changeLine, quantityOf, toCheckoutLines } from './order-lines'
 import { PickItemsStep } from './pick-items-step'
 import { ReviewStep } from './review-step'
 
@@ -67,6 +68,8 @@ export function CreateOrderDrawer({
     profile?.id,
     checkoutLines.length > 0 ? checkoutLines : null,
   )
+  // The whole catalogue, for its stock: a reopened draft skips Pick items.
+  const { data: products } = useProducts()
   const send = useSendDraft()
   const holder = useRef<HTMLDivElement>(null)
 
@@ -105,6 +108,13 @@ export function CreateOrderDrawer({
     }
   }
 
+  // Until the catalogue loads the server is the only check, as for a product
+  // that is no longer in it.
+  const canIncrease = (line: DraftLine) => {
+    const product = products?.find((entry) => entry._id === line.productId)
+    return !product || quantityOf(lines, line.productId) < availableOf(product)
+  }
+
   const changeQuantity = (key: string, delta: number) => {
     const next = changeLine(lines, key, delta)
     setLines(next)
@@ -135,6 +145,7 @@ export function CreateOrderDrawer({
         fulfilment={fulfilment}
         sending={send.isPending}
         onChange={changeQuantity}
+        canIncrease={canIncrease}
         onAddMore={() => setStep('items')}
         onChooseFulfilment={() => setStep('fulfilment')}
         onSend={() => void sendLink()}

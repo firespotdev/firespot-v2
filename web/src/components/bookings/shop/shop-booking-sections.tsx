@@ -305,9 +305,13 @@ function paidLine(
   }
 }
 
-/** "Booked 2 times", or a first booking. */
-const bookedLine = (count: number) =>
-  count === 0 ? 'New customer' : `Booked ${count} time${count === 1 ? '' : 's'}`
+/** "Booked 2 times · 1 no-show", or a first booking. */
+const bookedLine = ({ bookings, noShows }: ShopBooking['customer']) => {
+  const missed = noShows > 0 ? `${noShows} no-show${noShows === 1 ? '' : 's'}` : null
+  const booked =
+    bookings > 0 ? `Booked ${bookings} time${bookings === 1 ? '' : 's'}` : null
+  return [booked, missed].filter(Boolean).join(' · ') || 'New customer'
+}
 
 export function ShopBookingCustomerSection({ booking }: { booking: ShopBooking }) {
   const { customer } = booking
@@ -315,7 +319,7 @@ export function ShopBookingCustomerSection({ booking }: { booking: ShopBooking }
     <OrderSection title="Customer">
       <PersonRow
         name={customer.name ?? customer.phone}
-        line={bookedLine(customer.bookings)}
+        line={bookedLine(customer)}
         phone={customer.phone}
         chatHref="/messages"
       />

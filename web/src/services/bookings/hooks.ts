@@ -147,6 +147,8 @@ export const useShopBookingSlots = (id: string, date: string, enabled = true) =>
 /** After an answer: the booking shows its new state and the lists refresh. */
 const settled = (client: QueryClient) => (booking: ShopBooking) => {
   client.setQueryData(shopBookingKey(booking.id), booking)
+  // The answer leaves out the customer's counts; the full booking has them.
+  void client.invalidateQueries({ queryKey: shopBookingKey(booking.id) })
   void client.invalidateQueries({ queryKey: ['shop-bookings'] })
   void client.invalidateQueries({ queryKey: ['shop-calendar'] })
 }
