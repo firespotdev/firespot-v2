@@ -53,7 +53,6 @@ export function useStartOrder() {
       direction: 'bottom',
       props: {
         title: 'Who is this order for?',
-        showSkip: true,
         onSelect: forCustomer,
       },
     })

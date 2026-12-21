@@ -5,6 +5,7 @@ import { EventsGateway } from "../events/events/events.gateway";
 import { BookingDocument } from "../schemas/booking.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { FirebaseService } from "../services/firebase/firebase.service";
+import { customerSms } from "../services/sms/customer-sms";
 import { SmsService } from "../services/sms/sms.service";
 import { bookingState, formatBookingNumber } from "./booking-view";
 
@@ -15,7 +16,8 @@ const userRoom = (userId: Types.ObjectId | string) => `user-${String(userId)}`;
 
 /**
  * Tells the shop and the customer about a booking: a live update for open
- * screens and a push. A failed push never undoes the booking change itself.
+ * screens and a push, plus an SMS to the customer. A message that fails never
+ * undoes the booking change itself.
  */
 @Injectable()
 export class BookingNotifier {
@@ -34,20 +36,26 @@ export class BookingNotifier {
    */
   async remindCustomer(
     booking: BookingDocument,
-    [title, body]: BookingMessage,
+    message: BookingMessage,
     options: { type: string; link?: string },
   ): Promise<void> {
-    await this.push(booking.customerUserId, [title, body], {
+    await this.push(booking.customerUserId, message, {
       type: options.type,
       bookingId: String(booking._id),
     });
+    await this.text(booking, message, options.link);
+  }
+
+  private async text(
+    booking: BookingDocument,
+    message: BookingMessage,
+    link?: string,
+  ): Promise<void> {
     if (!booking.customerPhone) return;
-    const joiner = /[.?!]$/.test(title) ? " " : ". ";
-    const link = options.link ? ` ${options.link}` : "";
     try {
       await this.smsService.sendSms(
         booking.customerPhone,
-        `Firespot: ${title}${body ? `${joiner}${body}` : ""}${link}`,
+        customerSms(message, link),
       );
     } catch (error) {
       this.logger.warn(`Booking SMS failed: ${(error as Error).message}`);
@@ -56,7 +64,12 @@ export class BookingNotifier {
 
   async bookingChanged(
     booking: BookingDocument,
-    messages: { customer?: BookingMessage; shop?: BookingMessage } = {},
+    messages: {
+      customer?: BookingMessage;
+      /** Opens from the SMS. */
+      customerLink?: string;
+      shop?: BookingMessage;
+    } = {},
   ): Promise<void> {
     const summary = {
       id: String(booking._id),
@@ -70,6 +83,8 @@ export class BookingNotifier {
       await this.push(booking.merchantId, messages.shop, data);
     }
     if (messages.customer) {
+      // Not awaited: the tap behind this shouldn't wait on the SMS provider.
+      void this.text(booking, messages.customer, messages.customerLink);
       await this.push(booking.customerUserId, messages.customer, data);
     }
   }

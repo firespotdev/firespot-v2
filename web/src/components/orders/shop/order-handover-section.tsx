@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { format } from 'date-fns'
 import { BarcodeIcon, CaretRightIcon } from '@phosphor-icons/react'
 import type { ShopOrder } from '@/services/orders'
+import { ResendRiderLink } from './handover/resend-rider-link'
 import { ShareRiderLink } from './handover/share-rider-link'
 import { BlueIcon, DetailRow, LINK_VALUE_CLASS, OrderSection, PILL_CLASS } from './order-card-parts'
 
@@ -16,6 +17,22 @@ const formatPhone = (phone?: string) => {
   return local.length === 11
     ? `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}`
     : (phone ?? 'your rider')
+}
+
+/** What the shop knows about the rider's link; orders sent out earlier have no answer. */
+const riderLinkLine = (link: ShopOrder['riderLink'], phone: string) => {
+  switch (link?.sms) {
+    case 'sending':
+      return `Sending handover link to ${phone}`
+    case 'delivered':
+      return `Handover link delivered to ${phone}`
+    case 'unconfirmed':
+      return 'Can’t confirm they got the link'
+    case 'failed':
+      return 'Handover link not delivered'
+    default:
+      return `Send the handover link to ${phone}`
+  }
 }
 
 /** Whether the shop can close this order at the door or counter now. */
@@ -76,14 +93,22 @@ export function OrderHandoverSection({ order }: { order: ShopOrder }) {
   const who = firstName(order.customer.name) ?? 'the customer'
   const byRider = order.fulfilment.deliveredBy === 'rider'
   const rider = firstName(order.fulfilment.rider?.name)
+  const linkSms = order.riderLink?.sms
   const riderPhone = order.riderLink?.phone ?? order.fulfilment.rider?.phone
   return (
     <OrderSection title="Handover">
       {byRider && rider ? (
         <HandoverHead
           title={`${rider} scans at the door`}
-          line={`Send the handover link to ${formatPhone(riderPhone)}`}
-          action={<ShareRiderLink order={order} />}
+          line={riderLinkLine(order.riderLink, formatPhone(riderPhone))}
+          action={
+            <div className="flex shrink-0 gap-2">
+              {linkSms && <ResendRiderLink order={order} />}
+              {linkSms !== 'sending' && linkSms !== 'delivered' && (
+                <ShareRiderLink order={order} />
+              )}
+            </div>
+          }
         />
       ) : (
         <HandoverHead

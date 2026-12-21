@@ -33,10 +33,12 @@ import { CustomerOrdersController } from "./customer-orders.controller";
 import { CustomerOrdersService } from "./customer-orders.service";
 import { SellerOrdersService } from "./seller-orders.service";
 import { OrderNotifier } from "./order-notifier";
+import { OrderPayLinkRemindersService } from "./order-pay-link-reminders.service";
 import { OrderPaymentService } from "./order-payment.service";
 import { OrderRefunder } from "./order-refunder";
 import { OrderSettingsService } from "./order-settings.service";
 import { OrderTimersService } from "./order-timers.service";
+import { OrderRiderLinkDeliveryService } from "./order-rider-link-delivery.service";
 import { OrderRiderLinkService } from "./order-rider-link.service";
 import { PublicRiderLinkController } from "./rider-link.controller";
 import {
@@ -82,6 +84,7 @@ import { ReportsModule } from "../reports/reports.module";
     OrderCheckoutService,
     OrderPaymentService,
     OrderNotifier,
+    OrderPayLinkRemindersService,
     OrderTimersService,
     OrderCompletionService,
     SellerOrdersService,
@@ -91,6 +94,7 @@ import { ReportsModule } from "../reports/reports.module";
     OrderCancelService,
     OrderChangeService,
     OrderRiderLinkService,
+    OrderRiderLinkDeliveryService,
   ],
   exports: [OrderSettingsService, OrderPaymentService, OrderTimersService],
 })

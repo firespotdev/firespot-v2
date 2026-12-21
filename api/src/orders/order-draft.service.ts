@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import { Model, Types } from "mongoose";
 import {
@@ -21,12 +21,16 @@ import {
 } from "./order-codes";
 import {
   isPayLinkToken,
+  linkShop,
   newPayLinkToken,
   PAY_LINK_LIFETIME_MS,
+  payBy,
   payLinkUrl,
   toPayLinkView,
 } from "./order-pay-link";
 import { formatOrderNumber } from "./order-money";
+import { OrderNotifier } from "./order-notifier";
+import { naira } from "./order-payment.service";
 import { orderSpots } from "./order-spots";
 import { transitionOrder } from "./order-transition";
 import { runTransition, sellerActor } from "./seller-orders.service";
@@ -66,6 +70,8 @@ const fulfilmentOf = (dto: SaveDraftDto, quote: Quote) =>
  */
 @Injectable()
 export class OrderDraftService {
+  private readonly logger = new Logger(OrderDraftService.name);
+
   constructor(
     @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
     @InjectModel(OrderCounter.name)
@@ -75,6 +81,7 @@ export class OrderDraftService {
     @InjectModel(Spot.name) private readonly spotModel: Model<Spot>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly checkout: OrderCheckoutService,
+    private readonly notifier: OrderNotifier,
   ) {}
 
   /** Creates the order and its 24-hour payment link. */
@@ -99,6 +106,8 @@ export class OrderDraftService {
       payLink: this.newLink(dto, now),
       timeline: [{ type: "created", at: now, actor: sellerActor(merchantId) }],
     });
+    // Not awaited: the seller also shares the link from their own phone.
+    void this.textLink(order, token);
     return this.saved(order, token);
   }
 
@@ -135,6 +144,8 @@ export class OrderDraftService {
       .exec();
     if (!order) throw new NotFoundException("This order has already been paid");
     await this.endOpenCheckouts(order._id);
+    // Not awaited: the seller also shares the link from their own phone.
+    void this.textLink(order, token);
     return this.saved(order, token);
   }
 
@@ -226,6 +237,20 @@ export class OrderDraftService {
       expiresAt: new Date(now.getTime() + PAY_LINK_LIFETIME_MS),
       customerChooses: !dto.fulfilment,
     };
+  }
+
+  /** Texts the customer their payment link. */
+  private async textLink(order: OrderDocument, token: string) {
+    if (!order.payLink) return;
+    try {
+      const shop = await linkShop(this.userModel, order.merchantId);
+      await this.notifier.text(
+        order.customerPhone,
+        `Order ${formatOrderNumber(order.sequence)} from ${shop.name}: ${naira(order.total)}. Pay by ${payBy(order.payLink.expiresAt, shop.timeZone)}: ${payLinkUrl(token)}`,
+      );
+    } catch (error) {
+      this.logger.warn(`Payment link SMS failed: ${(error as Error).message}`);
+    }
   }
 
   private saved(order: OrderDocument, token: string) {

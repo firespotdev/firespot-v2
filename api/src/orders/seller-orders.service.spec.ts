@@ -224,6 +224,9 @@ describe("SellerOrdersService delivery steps", () => {
           "Order #001 is on the way",
           expect.stringContaining("Tunde Bello (+2348023456789)"),
         ],
+        customerSms: expect.stringMatching(
+          /^Your order #001 from Aliyah Stores is on the way with Tunde Bello, 0802 345 6789\. Have your order QR ready: http.*\/activity\/orders\/\w+\/qr$/,
+        ) as unknown,
       }),
     );
   });

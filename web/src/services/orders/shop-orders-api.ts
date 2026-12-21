@@ -46,6 +46,9 @@ export const ShopOrdersApi = {
   riderLink: async (id: string): Promise<{ url: string; phone: string }> =>
     (await apiClient.post<{ url: string; phone: string }>(`/orders/${id}/rider-link`)).data,
 
+  /** Texts the rider their link again. */
+  resendRiderLink: (id: string) => post(`/orders/${id}/rider-link/resend`),
+
   handOverWithoutPin: async (
     id: string,
     details: { reason: NoPinReason; collectorName: string; photo: File },

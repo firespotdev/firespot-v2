@@ -124,7 +124,12 @@ export interface ShopOrder extends OrderDetailBase {
   customer: { userId?: string; name?: string; phone: string; visits: number }
   pinLockedUntil?: string
   /** The rider's handover link, once the order went out with a rider. */
-  riderLink?: { phone: string; createdAt: string }
+  riderLink?: {
+    phone: string
+    createdAt: string
+    /** What became of the SMS to the rider; none on orders sent out earlier. */
+    sms?: 'sending' | 'delivered' | 'unconfirmed' | 'failed'
+  }
 }
 
 /** An order as the customer sees it. */

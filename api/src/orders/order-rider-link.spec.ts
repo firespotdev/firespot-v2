@@ -3,6 +3,7 @@ import {
   HANDED_OVER_SHOWN_MS,
   isRiderLinkToken,
   newRiderLinkToken,
+  riderLinkSms,
   riderLinkState,
   riderLinkUrl,
   toRiderView,
@@ -113,6 +114,23 @@ describe("toRiderView", () => {
         state: "handed_over",
         handover: { at: NOW, method: "pin" },
       }),
+    );
+  });
+});
+
+describe("riderLinkSms", () => {
+  const now = new Date("2026-12-22T12:00:00Z");
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
+
+  it("says what is known about the rider's text", () => {
+    expect(riderLinkSms({}, now)).toBeUndefined();
+    expect(riderLinkSms({ sentAt: ago(1) }, now)).toBe("sending");
+    expect(riderLinkSms({ sentAt: ago(6) }, now)).toBe("unconfirmed");
+    expect(riderLinkSms({ sentAt: ago(6), failedAt: ago(5) }, now)).toBe(
+      "failed",
+    );
+    expect(riderLinkSms({ failedAt: ago(5), deliveredAt: ago(1) }, now)).toBe(
+      "delivered",
     );
   });
 });

@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
+import { Throttle } from "@nestjs/throttler";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import {
@@ -136,6 +137,13 @@ export class OrdersController {
   @ApiOperation({ summary: "The rider's handover link, to share or resend" })
   riderLink(@Request() req: AuthedRequest, @Param("id") id: string) {
     return this.riderLinks.forSeller(req.user.userId, id);
+  }
+
+  @Post(":id/rider-link/resend")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: "Text the rider their handover link again" })
+  resendRiderLink(@Request() req: AuthedRequest, @Param("id") id: string) {
+    return this.riderLinks.resend(req.user.userId, id);
   }
 
   @Post(":id/hand-over")

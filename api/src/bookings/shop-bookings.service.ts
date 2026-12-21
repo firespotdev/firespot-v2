@@ -32,10 +32,17 @@ import { depositRefundStatus } from "./booking-refund-status";
 import { freeCancelHours } from "./booking-rules";
 import { BookingBalanceService } from "./booking-balance.service";
 import { BookingDayService } from "./booking-day.service";
-import { BookingNotifier } from "./booking-notifier";
+import { BookingNotifier, type BookingMessage } from "./booking-notifier";
+import { BookingOverrunService } from "./booking-overrun.service";
+import { naira } from "../orders/order-payment.service";
+import { siteUrl } from "../services/sms/customer-sms";
 import { BookingPlacesService } from "./booking-places.service";
 import { BookingShopService } from "./booking-shop.service";
-import { shopBookingView, type BookingShopSummary } from "./booking-view";
+import {
+  formatBookingNumber,
+  shopBookingView,
+  type BookingShopSummary,
+} from "./booking-view";
 import type {
   AnswerTimeChangeDto,
   CancelBookingDto,
@@ -127,6 +134,7 @@ export class ShopBookingsService {
     @InjectModel(MerchantCustomer.name)
     private readonly customerModel: Model<MerchantCustomerDocument>,
     private readonly quotes: BookingQuotesService,
+    private readonly overrun: BookingOverrunService,
   ) {}
 
   async list(merchantId: string, tab: ShopBookingTab, now = new Date()) {
@@ -248,6 +256,8 @@ export class ShopBookingsService {
   async extend(merchantId: string, id: string) {
     const booking = await this.load(merchantId, id);
     const extended = await this.day.extend(booking._id);
+    // Not awaited: it never throws, and the shop is mid-visit.
+    void this.overrun.tellNext(extended);
     return this.changed(merchantId, extended);
   }
 
@@ -255,7 +265,21 @@ export class ShopBookingsService {
   async collect(merchantId: string, id: string, dto: CollectBalanceDto) {
     const booking = await this.load(merchantId, id);
     const asked = await this.balance.request(booking._id, dto.amount);
-    return this.changed(merchantId, asked);
+    // Reopening Collect for the same amount doesn't text the customer again.
+    if (booking.balanceRequest?.amount === dto.amount) {
+      return this.changed(merchantId, asked);
+    }
+    const name = await this.shopName(merchantId);
+    const number = formatBookingNumber(booking.sequence) ?? "";
+    return this.changed(merchantId, asked, {
+      customer: [
+        `Pay ${name} ${naira(dto.amount)}`,
+        `It's the balance for booking ${number}.`,
+      ],
+      customerLink: siteUrl(
+        `/activity/bookings/${String(booking._id)}/balance`,
+      ),
+    });
   }
 
   /** The customer paid the amount asked in cash. */
@@ -268,12 +292,34 @@ export class ShopBookingsService {
   async noShow(merchantId: string, id: string) {
     const booking = await this.load(merchantId, id);
     const marked = await this.day.markNoShow(booking._id);
-    return this.changed(merchantId, marked);
+    const name = await this.shopName(merchantId);
+    const kept = booking.depositPaidAt && booking.deposit > 0;
+    return this.changed(merchantId, marked, {
+      customer: [
+        `Booking ${formatBookingNumber(booking.sequence) ?? ""} was marked as a no-show`,
+        kept
+          ? `${name} keeps your ${naira(booking.deposit)} deposit.`
+          : `${name} says you didn't arrive.`,
+      ],
+    });
+  }
+
+  private async shopName(merchantId: string): Promise<string> {
+    const shop = await this.userModel
+      .findById(merchantId)
+      .select("businessName")
+      .lean<{ businessName?: string }>()
+      .exec();
+    return shop?.businessName?.trim() || "The shop";
   }
 
   /** Tells open screens, then returns the shop's view of the booking. */
-  private async changed(merchantId: string, booking: BookingDocument) {
-    await this.notifier.bookingChanged(booking);
+  private async changed(
+    merchantId: string,
+    booking: BookingDocument,
+    news?: { customer: BookingMessage; customerLink?: string },
+  ) {
+    await this.notifier.bookingChanged(booking, news);
     return shopBookingView(booking, await this.summary(merchantId));
   }
 

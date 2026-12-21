@@ -22,6 +22,23 @@ export function riderLinkUrl(token: string): string {
   return `${site}/rider/${token}`;
 }
 
+/** A text with no word on its delivery after this long is unconfirmed. */
+const UNCONFIRMED_AFTER_MS = 5 * 60_000;
+
+export type RiderLinkSms = "sending" | "delivered" | "unconfirmed" | "failed";
+
+/** What the shop is told about the rider's SMS; nothing before one is sent. */
+export function riderLinkSms(
+  link: { sentAt?: Date; deliveredAt?: Date; failedAt?: Date },
+  now: Date,
+): RiderLinkSms | undefined {
+  if (link.deliveredAt) return "delivered";
+  if (link.failedAt) return "failed";
+  if (!link.sentAt) return undefined;
+  const waited = now.getTime() - new Date(link.sentAt).getTime();
+  return waited < UNCONFIRMED_AFTER_MS ? "sending" : "unconfirmed";
+}
+
 export type RiderLinkState = "delivery" | "handed_over" | "ended";
 
 type RiderOrder = Pick<

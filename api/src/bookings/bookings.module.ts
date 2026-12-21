@@ -30,6 +30,7 @@ import { UsersModule } from "../users/users.module";
 import { BookingDecisionsService } from "./booking-decisions.service";
 import { BookingMoneyService } from "./booking-money.service";
 import { BookingNotifier } from "./booking-notifier";
+import { BookingOverrunService } from "./booking-overrun.service";
 import { BookingPaymentService } from "./booking-payment.service";
 import { BookingRefunder } from "./booking-refunder";
 import { Spot, SpotSchema } from "../schemas/spot.schema";
@@ -81,6 +82,7 @@ import { ShopBookingsService } from "./shop-bookings.service";
     BookingsService,
     BookingPaymentService,
     BookingNotifier,
+    BookingOverrunService,
     BookingRefunder,
     BookingMoneyService,
     BookingDecisionsService,

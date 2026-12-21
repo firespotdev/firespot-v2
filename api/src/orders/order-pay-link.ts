@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
-import type { Types } from "mongoose";
+import type { Model, Types } from "mongoose";
 import type { Order } from "../schemas/order.schema";
+import type { UserDocument } from "../schemas/user.schema";
 import { formatOrderNumber } from "./order-money";
 
 /** A seller-created order's payment link works for 24 hours after sending. */
@@ -20,6 +21,43 @@ export function payLinkUrl(token: string): string {
     "",
   );
   return `${site}/order-link/${token}`;
+}
+
+/** The shop's name and time zone, for messages about its links. */
+export async function linkShop(
+  userModel: Model<UserDocument>,
+  merchantId: Types.ObjectId | string,
+) {
+  const shop = await userModel
+    .findById(merchantId)
+    .select("businessName activeHoursSetup.openingHours.timezone")
+    .lean<{
+      businessName?: string;
+      activeHoursSetup?: { openingHours?: { timezone?: string } };
+    }>()
+    .exec();
+  return {
+    name: shop?.businessName?.trim() || "the shop",
+    timeZone: shop?.activeHoursSetup?.openingHours?.timezone || "Africa/Lagos",
+  };
+}
+
+/** "Tue 22 Dec, 3:10 PM" in the shop's time zone. */
+export function payBy(at: Date, timeZone: string): string {
+  const day = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  })
+    .format(at)
+    .replace(",", "");
+  const time = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(at);
+  return `${day}, ${time}`;
 }
 
 /** open: payable. expired: past 24 hours. closed: archived. paid: done. */
@@ -97,7 +135,9 @@ export function toPayLinkView(
           areaName: order.fulfilment.areaName,
           address: order.fulfilment.address,
           spotId:
-            order.fulfilment.mode === "pickup" ? String(order.spotId) : undefined,
+            order.fulfilment.mode === "pickup"
+              ? String(order.spotId)
+              : undefined,
           spotName: place.spotName,
         },
     subtotal: order.subtotal,

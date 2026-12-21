@@ -94,7 +94,13 @@ function setup(
     confirmPayment: jest.fn(() => Promise.resolve(null)),
     releaseHold: jest.fn(() => Promise.resolve()),
   };
-  const notifier = { emit: jest.fn(), push: jest.fn(() => Promise.resolve()) };
+  const notifier = {
+    emit: jest.fn(),
+    push: jest.fn(() => Promise.resolve()),
+    textCustomer: jest.fn(() => Promise.resolve()),
+  };
+  const linkReminders = { run: jest.fn(() => Promise.resolve()) };
+  const riderLinks = { run: jest.fn(() => Promise.resolve()) };
   const completion = {
     finish: jest.fn(() => Promise.resolve()),
     retryMissingSales: jest.fn(() => Promise.resolve()),
@@ -110,6 +116,8 @@ function setup(
     completion as never,
     new OrderRefunder(orderModel as never, paystack as never),
     changes as never,
+    linkReminders as never,
+    riderLinks as never,
   );
   return {
     changes,
@@ -161,6 +169,10 @@ describe("OrderTimersService.cancelMissedOrders", () => {
       "Order #003 was cancelled",
       "Theatre of Dreams didn't confirm it in time. Your NGN 9,025.00 refund is on its way.",
       expect.objectContaining({ type: "order.cancelled" }),
+    );
+    expect(notifier.textCustomer).toHaveBeenCalledWith(
+      expect.objectContaining({ _id: order._id }),
+      ["Order #003 was cancelled", expect.stringContaining("refund")],
     );
   });
 

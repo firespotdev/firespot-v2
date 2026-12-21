@@ -14,7 +14,8 @@ import { Order, OrderDocument } from "../schemas/order.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { PaystackService } from "../users/services/paystack.service";
 import { formatOrderNumber } from "./order-money";
-import { OrderNotifier } from "./order-notifier";
+import { OrderNotifier, type Message } from "./order-notifier";
+import { OrderPayLinkRemindersService } from "./order-pay-link-reminders.service";
 import {
   naira,
   OrderPaymentService,
@@ -22,6 +23,7 @@ import {
 } from "./order-payment.service";
 import { OrderCompletionService } from "./order-completion.service";
 import { OrderChangeService } from "./order-change.service";
+import { OrderRiderLinkDeliveryService } from "./order-rider-link-delivery.service";
 import { OrderRefunder } from "./order-refunder";
 import { applyOrderEvent } from "./order-state";
 import { markStrike } from "./order-strikes";
@@ -35,7 +37,8 @@ export const AUTO_COMPLETE_MS = 24 * 60 * 60_000;
 /**
  * The clock behind orders: an unanswered change applies after an hour, a new
  * order the shop doesn't confirm in time is cancelled and refunded, an own delivery still out after 24 hours
- * completes, and an unpaid checkout lapses.
+ * completes, an unpaid checkout lapses, and a payment link about to expire
+ * sends its reminders. It also asks whether riders got their links.
  */
 @Injectable()
 export class OrderTimersService implements OnModuleInit, OnModuleDestroy {
@@ -54,6 +57,8 @@ export class OrderTimersService implements OnModuleInit, OnModuleDestroy {
     private readonly completion: OrderCompletionService,
     private readonly refunder: OrderRefunder,
     private readonly changes: OrderChangeService,
+    private readonly linkReminders: OrderPayLinkRemindersService,
+    private readonly riderLinks: OrderRiderLinkDeliveryService,
   ) {}
 
   onModuleInit() {
@@ -75,6 +80,8 @@ export class OrderTimersService implements OnModuleInit, OnModuleDestroy {
       await this.completion.retryMissingSales();
       await this.refunder.retryFailed();
       await this.lapseUnpaidCheckouts(now);
+      await this.linkReminders.run(now);
+      await this.riderLinks.run(now);
     } catch (error) {
       this.logger.error(`Order timers failed: ${(error as Error).message}`);
     } finally {
@@ -197,13 +204,16 @@ export class OrderTimersService implements OnModuleInit, OnModuleDestroy {
       "It wasn't confirmed in time, so the customer was refunded.",
       { type: "order.missed", orderId: String(order._id) },
     );
-    if (!order.customerUserId) return;
-    this.notifier.emit(order.customerUserId, "order.updated", summary);
-    await this.notifier.push(
-      order.customerUserId,
+    const news: Message = [
       `Order ${number} was cancelled`,
       `${shop?.businessName ?? "The shop"} didn't confirm it in time. Your ${naira(order.total)} refund is on its way.`,
-      { type: "order.cancelled", orderId: String(order._id) },
-    );
+    ];
+    await this.notifier.textCustomer(order, news);
+    if (!order.customerUserId) return;
+    this.notifier.emit(order.customerUserId, "order.updated", summary);
+    await this.notifier.push(order.customerUserId, ...news, {
+      type: "order.cancelled",
+      orderId: String(order._id),
+    });
   }
 }

@@ -89,6 +89,29 @@ describe("BookingNotifier.remindCustomer", () => {
   });
 });
 
+describe("BookingNotifier.bookingChanged", () => {
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  it("sends the customer's news by SMS as well as push", async () => {
+    const { notifier, smsService } = setup();
+    await notifier.bookingChanged(booking, {
+      customer: ["Booking #001 confirmed", "See you Thu 17 Dec, 10:00 AM."],
+    });
+    await settle();
+    expect(smsService.sendSms).toHaveBeenCalledWith(
+      "+2348000000101",
+      "Firespot: Booking #001 confirmed. See you Thu 17 Dec, 10:00 AM.",
+    );
+  });
+
+  it("texts nobody when only the shop has news", async () => {
+    const { notifier, smsService } = setup();
+    await notifier.bookingChanged(booking, { shop: ["A", "B"] });
+    await settle();
+    expect(smsService.sendSms).not.toHaveBeenCalled();
+  });
+});
+
 describe("BookingNotifier.newRequest", () => {
   const request: any = {
     _id: new Types.ObjectId(),

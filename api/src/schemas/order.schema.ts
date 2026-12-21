@@ -199,9 +199,30 @@ export class Order {
   @Prop({ select: false, unique: true, sparse: true })
   riderLinkToken?: string;
 
-  /** Who the rider link was made for, and when. */
-  @Prop({ type: { phone: String, createdAt: Date }, _id: false })
-  riderLink?: { phone: string; createdAt: Date };
+  /**
+   * Who the rider link was made for and what became of its latest SMS. The
+   * rider opening the link also counts as delivered.
+   */
+  @Prop({
+    type: {
+      phone: String,
+      createdAt: Date,
+      sentAt: Date,
+      messageId: String,
+      deliveredAt: Date,
+      failedAt: Date,
+    },
+    _id: false,
+  })
+  riderLink?: {
+    phone: string;
+    createdAt: Date;
+    sentAt?: Date;
+    /** The SMS provider's id, to ask whether it arrived. */
+    messageId?: string;
+    deliveredAt?: Date;
+    failedAt?: Date;
+  };
 
   /** The secret in a seller-created order's payment link. */
   @Prop({ select: false, unique: true, sparse: true })
@@ -209,10 +230,21 @@ export class Order {
 
   /** A seller-created order's payment link: valid 24 hours from sending. */
   @Prop({
-    type: { sentAt: Date, expiresAt: Date, customerChooses: Boolean },
+    type: {
+      sentAt: Date,
+      expiresAt: Date,
+      customerChooses: Boolean,
+      remindedAt: Date,
+    },
     _id: false,
   })
-  payLink?: { sentAt: Date; expiresAt: Date; customerChooses: boolean };
+  payLink?: {
+    sentAt: Date;
+    expiresAt: Date;
+    customerChooses: boolean;
+    /** When both sides were told the link is about to expire. */
+    remindedAt?: Date;
+  };
 
   /** The shop policies in force when the customer paid. */
   @Prop({ type: Object })
@@ -277,6 +309,10 @@ OrderSchema.index({ customerUserId: 1, createdAt: -1 });
 OrderSchema.index(
   { status: 1, confirmDeadline: 1 },
   { partialFilterExpression: { status: "new" } },
+);
+OrderSchema.index(
+  { status: 1, "payLink.expiresAt": 1 },
+  { partialFilterExpression: { status: "draft" } },
 );
 OrderSchema.index(
   { status: 1, sentOutAt: 1 },

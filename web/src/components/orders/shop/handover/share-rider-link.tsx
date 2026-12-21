@@ -13,8 +13,8 @@ const riderMessage = (order: ShopOrder, url: string) =>
   `You have a delivery. Order ${order.number} to ${deliveryPlace(order.fulfilment)}. Open this at the door to hand it over: ${url}`
 
 /**
- * Sends the rider their handover link from the shop's phone, through any app.
- * Firespot's own WhatsApp and SMS sending comes later.
+ * Sends the rider their handover link from the shop's phone, through any app,
+ * for when Firespot's own SMS didn't reach them.
  */
 export function ShareRiderLink({ order }: { order: ShopOrder }) {
   const share = useMutation({

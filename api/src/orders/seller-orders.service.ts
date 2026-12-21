@@ -19,7 +19,8 @@ import {
   OrderListQueryDto,
 } from "./dto/seller-order.dto";
 import { formatOrderNumber } from "./order-money";
-import { OrderNotifier } from "./order-notifier";
+import { OrderNotifier, type Message } from "./order-notifier";
+import { localPhone, siteUrl } from "../services/sms/customer-sms";
 import { OrderEvent, OrderStatus, OrderTransitionError } from "./order-state";
 import { orderSpots } from "./order-spots";
 import { saleRefunds } from "./order-sale-refunds";
@@ -60,6 +61,12 @@ export async function runTransition<T>(work: () => Promise<T | null>) {
 }
 
 /** The shop's side of an order, from New through Ready and sending it out. */
+/** What the customer is told at a step; nothing when it isn't their news. */
+type StepNews = { customer?: Message; customerSms?: string };
+
+const orderQrUrl = (order: OrderDocument) =>
+  siteUrl(`/activity/orders/${String(order._id)}/qr`);
+
 @Injectable()
 export class SellerOrdersService {
   constructor(
@@ -231,13 +238,20 @@ export class SellerOrdersService {
       merchantId,
       id,
       { type: "mark_ready" },
-      (order, shop) =>
-        order.fulfilment.mode === "pickup"
-          ? [
-              `Order ${formatOrderNumber(order.sequence)} is ready`,
-              `Collect it at ${shop}. Show your order QR when you get there.`,
-            ]
-          : null,
+      async (order, shop) => {
+        if (order.fulfilment.mode !== "pickup") return {};
+        const number = formatOrderNumber(order.sequence);
+        const spots = await orderSpots(this.spotModel, [order.spotId]);
+        const spot = spots.get(String(order.spotId))?.spotName;
+        const place = spot && spot !== shop ? `${shop}, ${spot}` : shop;
+        return {
+          customer: [
+            `Order ${number} is ready`,
+            `Collect it at ${shop}. Show your order QR when you get there.`,
+          ],
+          customerSms: `Order ${number} is ready at ${place}. Show your order QR: ${orderQrUrl(order)}`,
+        };
+      },
     );
   }
 
@@ -248,12 +262,19 @@ export class SellerOrdersService {
       { type: "send_out" },
       (order, shop) => {
         const rider = order.fulfilment.rider;
-        return [
-          `Order ${formatOrderNumber(order.sequence)} is on the way`,
-          rider
-            ? `${rider.name} (${rider.phone}) is bringing your order from ${shop}. Have your order QR ready.`
-            : `${shop} is bringing your order. Have your order QR ready.`,
-        ];
+        const number = formatOrderNumber(order.sequence);
+        const carrier = rider
+          ? ` with ${rider.name}, ${localPhone(rider.phone)}`
+          : "";
+        return {
+          customer: [
+            `Order ${number} is on the way`,
+            rider
+              ? `${rider.name} (${rider.phone}) is bringing your order from ${shop}. Have your order QR ready.`
+              : `${shop} is bringing your order. Have your order QR ready.`,
+          ],
+          customerSms: `Your order ${number} from ${shop} is on the way${carrier}. Have your order QR ready: ${orderQrUrl(order)}`,
+        };
       },
     );
   }
@@ -317,7 +338,10 @@ export class SellerOrdersService {
     merchantId: string,
     id: string,
     event: OrderEvent,
-    message: (order: OrderDocument, shop: string) => [string, string] | null,
+    message: (
+      order: OrderDocument,
+      shop: string,
+    ) => StepNews | Promise<StepNews>,
   ) {
     const order = await this.load(merchantId, id);
     const applied = await runTransition(() =>
@@ -326,10 +350,10 @@ export class SellerOrdersService {
         actor: sellerActor(merchantId),
       }),
     );
-    const text = message(applied.order, await this.shopName(merchantId));
-    await this.notifier.orderChanged(applied.order, {
-      customer: text ?? undefined,
-    });
+    await this.notifier.orderChanged(
+      applied.order,
+      await message(applied.order, await this.shopName(merchantId)),
+    );
     return this.view(applied.order);
   }
 

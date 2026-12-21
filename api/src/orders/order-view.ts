@@ -1,3 +1,4 @@
+import { riderLinkSms } from "./order-rider-link";
 import type { Types } from "mongoose";
 import { splitBreakdown } from "../payments/fees";
 import type { Order } from "../schemas/order.schema";
@@ -150,7 +151,11 @@ export function toSellerOrder(
         : undefined,
     saleId: order.saleId ? String(order.saleId) : undefined,
     riderLink: order.riderLink
-      ? { phone: order.riderLink.phone, createdAt: order.riderLink.createdAt }
+      ? {
+          phone: order.riderLink.phone,
+          createdAt: order.riderLink.createdAt,
+          sms: riderLinkSms(order.riderLink, new Date()),
+        }
       : undefined,
   };
 }

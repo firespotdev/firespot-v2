@@ -185,8 +185,20 @@ describe("BookingDecisionsService.answer", () => {
   };
 
   it("confirms the new time when the customer takes it", async () => {
-    const { service, booking, updates, money } = setup({ booking: suggested });
+    const { service, booking, updates, money, notifier } = setup({
+      booking: suggested,
+    });
     const confirmed = await service.answer(booking, true, now);
+    expect(notifier.bookingChanged).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        shop: expect.any(Array),
+        customer: [
+          expect.stringContaining("confirmed"),
+          expect.stringContaining("See you"),
+        ],
+      }),
+    );
     expect(updates[0].filter).toMatchObject({
       status: "suggested",
       answerBy: { $gt: now },

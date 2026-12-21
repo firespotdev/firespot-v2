@@ -34,6 +34,14 @@ export const useShopOrder = (id?: string) =>
     queryFn: () => ShopOrdersApi.get(id ?? ''),
     enabled: Boolean(id),
     retry: retryUnlessGone,
+    // While the rider's link is on its way, so the shop sees it arrive or not.
+    refetchInterval: (query) => {
+      const order = query.state.data
+      const sms = order?.riderLink?.sms
+      return order?.status === 'on_the_way' && (sms === 'sending' || sms === 'unconfirmed')
+        ? 15_000
+        : false
+    },
   })
 
 /**

@@ -73,8 +73,11 @@ function setup(found: any = booking(), opts: { moved?: boolean } = {}) {
       Promise.resolve({ authorizationUrl: "https://checkout/x" }),
     ),
   };
+  const customer = { fullPhoneNumber: "+234800", businessName: "Firespor" };
   const userModel = {
-    findById: () => ({ select: () => exec({ fullPhoneNumber: "+234800" }) }),
+    findById: () => ({
+      select: () => ({ ...exec(customer), lean: () => exec(customer) }),
+    }),
   };
   const notifier = { bookingChanged: jest.fn(() => Promise.resolve()) };
   const service = new BookingBalanceService(
@@ -257,6 +260,12 @@ describe("BookingBalanceService.confirmPaystack", () => {
 
     expect(notifier.bookingChanged).toHaveBeenCalledWith(
       expect.objectContaining({ status: "done" }),
+      {
+        customer: [
+          expect.stringMatching(/^Booking .*is done$/),
+          "Thanks for visiting Firespor. Your receipt is in Activity.",
+        ],
+      },
     );
   });
 

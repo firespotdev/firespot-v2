@@ -75,6 +75,7 @@ function setup(
       Promise.resolve(quote(Boolean(cart.fulfilment))),
     ),
   };
+  const notifier = { text: jest.fn(() => Promise.resolve(true)) };
   const service = new OrderDraftService(
     orderModel as never,
     { findOneAndUpdate: jest.fn(() => Promise.resolve({ seq: 3 })) } as never,
@@ -82,13 +83,32 @@ function setup(
     {
       find: jest.fn(() => ({ select: () => ({ lean: () => exec([]) }) })),
     } as never,
-    {} as never,
+    {
+      findById: () => ({
+        select: () => ({ lean: () => exec({ businessName: "Aliyah Stores" }) }),
+      }),
+    } as never,
     checkout as never,
+    notifier as never,
   );
-  return { service, orderModel, checkoutModel, checkout, created };
+  return { service, orderModel, checkoutModel, checkout, created, notifier };
 }
 
 describe("OrderDraftService.create", () => {
+  it("texts the customer the payment link", async () => {
+    const { service, notifier } = setup();
+    const sent = await service.create(merchantId, dto());
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(notifier.text).toHaveBeenCalledWith(
+      "+2348000000101",
+      expect.stringMatching(/^Order #003 from Aliyah Stores: NGN 5,375/),
+    );
+    expect(notifier.text).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringContaining(sent.url),
+    );
+  });
+
   it("makes a numbered draft with a 24-hour link for the customer to choose", async () => {
     const { service, created } = setup();
     const before = Date.now();

@@ -36,7 +36,7 @@ function riderOrder(overrides: Record<string, unknown> = {}) {
 
 function setup(
   order: Record<string, unknown> | null,
-  opts: { token?: string } = {},
+  opts: { token?: string; smsFails?: boolean } = {},
 ) {
   const orderModel = {
     findOne: jest.fn(() => ({ select: () => exec(order) })),
@@ -46,6 +46,15 @@ function setup(
     findOneAndUpdate: jest.fn(
       (_f: unknown, update: { $set: { riderLinkToken: string } }) =>
         leanExec({ riderLinkToken: update.$set.riderLinkToken }),
+    ),
+  };
+  const updateOne = jest.fn(() => exec({}));
+  Object.assign(orderModel, { updateOne });
+  const sms = {
+    send: jest.fn(() =>
+      Promise.resolve(
+        opts.smsFails ? { sent: false } : { sent: true, messageId: "m1" },
+      ),
     ),
   };
   const userModel = {
@@ -59,6 +68,7 @@ function setup(
   const orders = {
     load: jest.fn(() => Promise.resolve(order)),
     sendOut: jest.fn(() => Promise.resolve({ id: "view" })),
+    view: jest.fn(() => Promise.resolve({ id: "fresh" })),
   };
   const closed = {
     ...(order ?? {}),
@@ -74,8 +84,9 @@ function setup(
     userModel as never,
     orders as never,
     handover as never,
+    sms as never,
   );
-  return { service, orderModel, orders, handover };
+  return { service, orderModel, orders, handover, sms, updateOne };
 }
 
 describe("OrderRiderLinkService.forSeller", () => {
@@ -110,12 +121,62 @@ describe("OrderRiderLinkService.sendOut", () => {
     expect(t.orderModel.findOneAndUpdate).toHaveBeenCalled();
   });
 
+  it("texts the rider the link with the shop, order and address", async () => {
+    const t = setup(riderOrder());
+    expect(await t.service.sendOut(MERCHANT, "id")).toEqual({ id: "fresh" });
+    expect(t.sms.send).toHaveBeenCalledWith(
+      "+2348023456789",
+      expect.stringMatching(
+        /^Aliyah Bada Stores has a delivery for you\. Order #007 to 32 Ajose Adeogun Street\. Open this at the door to hand it over: http.*\/rider\/[\w-]{43}$/,
+      ),
+    );
+    expect(t.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $set: {
+        "riderLink.sentAt": expect.any(Date) as unknown,
+        "riderLink.messageId": "m1",
+      },
+      $unset: { "riderLink.failedAt": 1, "riderLink.deliveredAt": 1 },
+    });
+  });
+
+  it("still sends the order out when the SMS fails, and records it", async () => {
+    const t = setup(riderOrder(), { smsFails: true });
+    expect(await t.service.sendOut(MERCHANT, "id")).toEqual({ id: "fresh" });
+    expect(t.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $set: { "riderLink.failedAt": expect.any(Date) as unknown },
+      $unset: {
+        "riderLink.sentAt": 1,
+        "riderLink.messageId": 1,
+        "riderLink.deliveredAt": 1,
+      },
+    });
+  });
+
   it("makes no link when the shop delivers it", async () => {
     const t = setup(
       riderOrder({ fulfilment: { mode: "delivery", deliveredBy: "self" } }),
     );
     await t.service.sendOut(MERCHANT, "id");
     expect(t.orderModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("OrderRiderLinkService.resend", () => {
+  it("texts the same link again", async () => {
+    const t = setup(riderOrder(), { token: TOKEN });
+    expect(await t.service.resend(MERCHANT, "id")).toEqual({ id: "fresh" });
+    expect(t.sms.send).toHaveBeenCalledWith(
+      "+2348023456789",
+      expect.stringContaining(`/rider/${TOKEN}`),
+    );
+  });
+
+  it("refuses once the order isn't out with a rider", async () => {
+    const t = setup(riderOrder({ status: "completed" }));
+    await expect(t.service.resend(MERCHANT, "id")).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(t.sms.send).not.toHaveBeenCalled();
   });
 });
 
@@ -130,6 +191,20 @@ describe("OrderRiderLinkService.view", () => {
         itemCount: 2,
       }),
     );
+  });
+
+  it("counts the rider opening the link as delivered, once", async () => {
+    const t = setup(riderOrder({ riderLink: { phone: "+234" } }));
+    await t.service.view(TOKEN);
+    expect(t.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({ "riderLink.deliveredAt": null }),
+      { $set: { "riderLink.deliveredAt": expect.any(Date) as unknown } },
+    );
+    const opened = setup(
+      riderOrder({ riderLink: { phone: "+234", deliveredAt: new Date() } }),
+    );
+    await opened.service.view(TOKEN);
+    expect(opened.updateOne).not.toHaveBeenCalled();
   });
 
   it("doesn't look up a malformed or unknown link", async () => {

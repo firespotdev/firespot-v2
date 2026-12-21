@@ -23,7 +23,6 @@ export function useStartBooking() {
       direction: 'bottom',
       props: {
         title: 'Who is this booking for?',
-        showSkip: true,
         onSelect: forCustomer,
       },
     })

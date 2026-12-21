@@ -6,6 +6,17 @@ import {
 import { ConfigService } from "@nestjs/config";
 import axios from "axios";
 
+/** A slow SMS provider must not hold up the request or timer behind it. */
+const SEND_TIMEOUT_MS = 10_000;
+
+export type SmsDelivery = "delivered" | "failed" | "pending";
+
+/** One message in Termii's history. */
+interface TermiiMessage {
+  message_id?: string | number;
+  status?: string;
+}
+
 @Injectable()
 export class SmsService {
   constructor(private configService: ConfigService) {
@@ -45,7 +56,7 @@ export class SmsService {
         to,
         message,
       });
-      return { status: "mock_success" };
+      return { status: "mock_success", message_id: `mock-${Date.now()}` };
     }
 
     const termiiApiKey = this.configService.get<string>("TERMII_API_KEY");
@@ -68,6 +79,7 @@ export class SmsService {
       const response = await axios.post(
         "https://api.ng.termii.com/api/sms/send",
         payload,
+        { timeout: SEND_TIMEOUT_MS },
       );
 
       console.log("SMS sent successfully via Termii:", {
@@ -79,6 +91,28 @@ export class SmsService {
     } catch (error) {
       this.handleTermiiError(error, "SMS");
     }
+  }
+
+  /** Whether a text reached the phone, as far as the provider knows. */
+  async deliveryStatus(messageId: string): Promise<SmsDelivery> {
+    if (this.isMockMode()) return "delivered";
+    const { data } = await axios.get<unknown>(
+      "https://api.ng.termii.com/api/sms/inbox",
+      {
+        params: {
+          api_key: this.configService.get<string>("TERMII_API_KEY"),
+          message_id: messageId,
+        },
+        timeout: SEND_TIMEOUT_MS,
+      },
+    );
+    const rows = Array.isArray(data) ? (data as TermiiMessage[]) : [];
+    const status = rows.find(
+      (row) => String(row.message_id) === messageId,
+    )?.status;
+    if (!status) return "pending";
+    if (/^delivered/i.test(status)) return "delivered";
+    return /fail|dnd|reject|expire/i.test(status) ? "failed" : "pending";
   }
 
   /**

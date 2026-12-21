@@ -64,6 +64,7 @@ function setup(
     markNoShow: moved("no_show"),
   };
   const notifier = { bookingChanged: jest.fn(() => Promise.resolve()) };
+  const overrun = { tellNext: jest.fn(() => Promise.resolve()) };
   const balance = {
     request: moved("in_progress"),
     recordCash: moved("done"),
@@ -97,9 +98,11 @@ function setup(
     refundModel as any,
     customerModel as any,
     {} as any,
+    overrun as any,
   );
   return {
     service,
+    overrun,
     bookingModel,
     customerModel,
     finds,
@@ -286,6 +289,63 @@ describe("ShopBookingsService on the day", () => {
       { attendee: undefined },
     );
     expect(view.status).toBe("in_progress");
+  });
+
+  it("tells the next customer when a visit runs over", async () => {
+    const { service, overrun } = setup(confirmed);
+    await service.extend(String(merchantId), String(bookingId));
+    expect(overrun.tellNext).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "in_progress" }),
+    );
+  });
+
+  it("sends the customer the balance link", async () => {
+    const { service, notifier } = setup({
+      ...confirmed,
+      status: "in_progress",
+    });
+    await service.collect(String(merchantId), String(bookingId), {
+      amount: 20_000,
+    });
+    expect(notifier.bookingChanged).toHaveBeenCalledWith(expect.anything(), {
+      customer: [
+        expect.stringMatching(/^Pay Firespor NGN 20,000/),
+        expect.stringContaining("balance"),
+      ],
+      customerLink: expect.stringMatching(
+        new RegExp(`/activity/bookings/${String(bookingId)}/balance$`),
+      ) as unknown,
+    });
+  });
+
+  it("doesn't text the same balance twice", async () => {
+    const { service, notifier } = setup({
+      ...confirmed,
+      status: "in_progress",
+      balanceRequest: { amount: 20_000, requestedAt: new Date() },
+    });
+    await service.collect(String(merchantId), String(bookingId), {
+      amount: 20_000,
+    });
+    expect(notifier.bookingChanged).toHaveBeenCalledWith(
+      expect.anything(),
+      undefined,
+    );
+  });
+
+  it("tells the customer they were marked a no-show", async () => {
+    const { service, notifier } = setup({
+      ...confirmed,
+      deposit: 10_000,
+      depositPaidAt: new Date(),
+    });
+    await service.noShow(String(merchantId), String(bookingId));
+    expect(notifier.bookingChanged).toHaveBeenCalledWith(expect.anything(), {
+      customer: [
+        expect.stringContaining("marked as a no-show"),
+        expect.stringMatching(/^Firespor keeps your NGN 10,000.* deposit/),
+      ],
+    });
   });
 
   it("tells open screens about each change on the day", async () => {

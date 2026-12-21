@@ -23,7 +23,7 @@ import {
 } from "../schemas/booking.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { PaystackService } from "../users/services/paystack.service";
-import { BookingNotifier } from "./booking-notifier";
+import { BookingNotifier, type BookingMessage } from "./booking-notifier";
 import type { BookingShop } from "./booking-shop.service";
 import { balanceDue, formatBookingNumber } from "./booking-view";
 
@@ -305,8 +305,27 @@ export class BookingBalanceService {
       await this.releaseAttempt(saved, payment.reference ?? "");
     }
     const settled = await this.finishIfPaid(saved);
-    await this.notifier.bookingChanged(settled);
+    // Only the payment that finishes the visit thanks the customer.
+    if (saved.status === "in_progress" && settled.status === "done") {
+      await this.notifier.bookingChanged(settled, {
+        customer: await this.thanks(settled),
+      });
+    } else {
+      await this.notifier.bookingChanged(settled);
+    }
     return settled;
+  }
+
+  private async thanks(booking: BookingDocument): Promise<BookingMessage> {
+    const shop = await this.userModel
+      .findById(booking.merchantId)
+      .select("businessName")
+      .lean<{ businessName?: string }>()
+      .exec();
+    return [
+      `Booking ${formatBookingNumber(booking.sequence) ?? ""} is done`,
+      `Thanks for visiting ${shop?.businessName ?? "the shop"}. Your receipt is in Activity.`,
+    ];
   }
 
   private async finishIfPaid(

@@ -172,6 +172,10 @@ export class BookingDecisionsService {
           `Booking ${number(confirmed)} confirmed`,
           `${who} took the new time, ${bookingWhen(confirmed.startsAt, shop.zone)}.`,
         ],
+        customer: [
+          `Booking ${number(confirmed)} confirmed`,
+          `See you ${bookingWhen(confirmed.startsAt, shop.zone)} at ${shop.name}.`,
+        ],
       });
       return confirmed;
     }
