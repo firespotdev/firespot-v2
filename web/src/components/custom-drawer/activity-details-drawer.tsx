@@ -31,12 +31,15 @@ import { formatDateTime } from '@/lib/utils/date-time'
 import { getSaleDescription } from '@/lib/utils/sales'
 import { downloadElementAsPNG } from '@/lib/utils/pdf-download'
 import { getBusinessImageUrl } from '@/lib/utils/business-image'
+import { useDownloadOnOpen } from '@/hooks/use-download-on-open'
 import { useReceiptPNGShare } from '@/hooks/use-receipt-png-share'
 
 interface ActivityDetailsDrawerProps {
   sale: CustomerSale
   closeDrawer: () => void
   onViewPastActivity?: () => void
+  /** Opened from "Download receipt": download it as soon as it's drawn. */
+  downloadOnOpen?: boolean
 }
 
 const VIA_LABELS: Record<string, string> = {
@@ -68,6 +71,7 @@ function DetailRow({
 export function ActivityDetailsDrawer({
   sale,
   onViewPastActivity,
+  downloadOnOpen = false,
 }: ActivityDetailsDrawerProps) {
   const router = useRouter()
   const { openDrawer, closeDrawer, closeAllDrawers } = useDrawerStore()
@@ -164,6 +168,7 @@ export function ActivityDetailsDrawer({
       setIsDownloading(false)
     }
   }
+  useDownloadOnOpen(downloadOnOpen, isReceiptReady, handleDownloadReceipt)
 
   return (
     <div className="flex flex-col h-full font-satoshi bg-white">

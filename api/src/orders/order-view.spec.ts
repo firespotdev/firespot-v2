@@ -62,6 +62,22 @@ describe("toCustomerOrder", () => {
     ).toBeUndefined();
   });
 
+  it("gives each item's chosen options, so it can be ordered again", () => {
+    const withOptions = {
+      ...(order("completed", "pickup") as Record<string, unknown>),
+      items: [
+        {
+          ...base.items[0],
+          selectedVariant: { label: "Large", valueIds: ["v1"] },
+        },
+        base.items[0],
+      ],
+    } as never;
+    const { items } = toCustomerOrder(withOptions, {}, shop);
+    expect(items[0]).toMatchObject({ variantLabel: "Large", valueIds: ["v1"] });
+    expect(items[1].valueIds).toEqual([]);
+  });
+
   it("never carries the shop's payout", () => {
     expect(
       toCustomerOrder(order("new", "pickup"), {}, shop),

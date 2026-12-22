@@ -51,6 +51,8 @@ export interface OrderLineView {
   name: string
   imageUrl?: string
   variantLabel?: string
+  /** The options picked, when the product has any. */
+  valueIds?: string[]
   quantity: number
   unitPrice: number
   lineTotal: number

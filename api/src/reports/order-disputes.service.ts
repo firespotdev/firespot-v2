@@ -12,6 +12,8 @@ import { Order, OrderDocument } from "../schemas/order.schema";
 import { Report, ReportDocument } from "../schemas/report.schema";
 import { User, UserDocument } from "../schemas/user.schema";
 import { FirebaseService } from "../services/firebase/firebase.service";
+import { customerSms, siteUrl } from "../services/sms/customer-sms";
+import { SmsService } from "../services/sms/sms.service";
 import { CloudinaryService } from "../users/services/cloudinary.service";
 import {
   DISPUTE_REPLY_HOURS,
@@ -106,6 +108,7 @@ export class OrderDisputesService {
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     private cloudinaryService: CloudinaryService,
     private firebaseService: FirebaseService,
+    private readonly smsService: SmsService,
   ) {}
 
   /** The order's latest dispute, open or settled, for the order screens. */
@@ -178,7 +181,7 @@ export class OrderDisputesService {
       actor: { kind: "customer", id: customerId },
       note: reason,
     });
-    await this.pushShop(
+    await this.pushUser(
       order.merchantId,
       `Problem reported on order ${formatOrderNumber(order.sequence)}`,
       `${reason}. Refund or reply with proof within ${DISPUTE_REPLY_HOURS} hours.`,
@@ -250,7 +253,7 @@ export class OrderDisputesService {
       note: resolved ? report.decision : undefined,
     });
     if (resolved) {
-      await this.pushShop(
+      await this.pushUser(
         report.merchantId,
         "Dispute decided",
         report.decision === "customer"
@@ -258,6 +261,52 @@ export class OrderDisputesService {
           : "Firespot ruled in your favour. Tap to see the decision.",
         { type: "order_dispute", orderId: String(report.orderId) },
       );
+      await this.tellCustomer(report);
+    }
+  }
+
+  /** The ruling, by push and SMS, in the words of the resolved screen. */
+  private async tellCustomer(report: ReportLike) {
+    try {
+      const [order, shop] = await Promise.all([
+        this.orderModel
+          .findById(report.orderId)
+          .select("sequence customerUserId customerPhone")
+          .lean<Pick<Order, "sequence" | "customerUserId" | "customerPhone">>()
+          .exec(),
+        this.userModel
+          .findById(report.merchantId)
+          .select("businessName")
+          .lean<{ businessName?: string }>()
+          .exec(),
+      ]);
+      if (!order) return;
+      const shopName = shop?.businessName || "the shop";
+      const title = `Dispute resolved on order ${formatOrderNumber(order.sequence)}`;
+      const body =
+        report.decision === "customer"
+          ? `Firespot reviewed the evidence and ruled in your favour. ${shopName} has been asked to make it right.`
+          : `Firespot reviewed the evidence from both sides and ruled in ${shopName}'s favour.`;
+      const reportId = String(report._id);
+      // Not awaited: the admin's save shouldn't wait on the SMS provider.
+      void this.smsService
+        .sendSms(
+          order.customerPhone,
+          customerSms([title, body], siteUrl(`/dispute?reportId=${reportId}`)),
+        )
+        .catch((error: Error) =>
+          this.logger.warn(`Dispute SMS failed: ${error.message}`),
+        );
+      if (order.customerUserId) {
+        await this.pushUser(order.customerUserId, title, body, {
+          type: "report_updated",
+          reportId,
+          orderId: String(report.orderId),
+        });
+      }
+    } catch (error) {
+      // A failed message must never undo the decision itself.
+      this.logger.warn(`Dispute message failed: ${(error as Error).message}`);
     }
   }
 
@@ -293,20 +342,20 @@ export class OrderDisputesService {
       .exec();
   }
 
-  private async pushShop(
-    merchantId: Types.ObjectId,
+  private async pushUser(
+    userId: Types.ObjectId,
     title: string,
     body: string,
     data: Record<string, string>,
   ) {
     try {
-      const shop = await this.userModel
-        .findById(merchantId)
+      const user = await this.userModel
+        .findById(userId)
         .select("fcmTokens")
         .lean<{ fcmTokens?: string[] }>()
         .exec();
       await this.firebaseService.sendPushNotification(
-        shop?.fcmTokens ?? [],
+        user?.fcmTokens ?? [],
         title,
         body,
         data,

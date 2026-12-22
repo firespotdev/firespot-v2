@@ -41,6 +41,14 @@ export function useBookingReceipt(paidByName?: string | null) {
       openDrawer({ type: 'receipt', props: bookingReceipt(booking, paidBy) }),
     [openDrawer, paidBy],
   )
+  const download = useCallback(
+    (booking: Booking) =>
+      openDrawer({
+        type: 'receipt',
+        props: { ...bookingReceipt(booking, paidBy), downloadOnOpen: true },
+      }),
+    [openDrawer, paidBy],
+  )
   const share = useCallback(
     async (booking: Booking) => {
       const receipt = bookingReceipt(booking, paidBy)
@@ -54,5 +62,5 @@ export function useBookingReceipt(paidByName?: string | null) {
     },
     [paidBy],
   )
-  return Object.assign(open, { open, share })
+  return Object.assign(open, { open, download, share })
 }

@@ -79,11 +79,25 @@ function setup(order: ReturnType<typeof makeOrder> | null = makeOrder()) {
   };
   const orderModel = {
     findOne: jest.fn(() => query(order)),
+    findById: jest.fn(() =>
+      query(order && { ...order, customerPhone: "+2348000000101" }),
+    ),
     updateOne: jest.fn(() => query({ modifiedCount: 1 })),
   };
   const userModel = {
-    findById: jest.fn(() => query({ _id: merchantId, fcmTokens: ["token"] })),
+    findById: jest.fn((id: Types.ObjectId | string) =>
+      query(
+        String(id) === customerId
+          ? { _id: id, fcmTokens: ["customer-token"] }
+          : {
+              _id: merchantId,
+              businessName: "Aliyah Bada Stores",
+              fcmTokens: ["token"],
+            },
+      ),
+    ),
   };
+  const sms = { sendSms: jest.fn().mockResolvedValue({ message_id: "m1" }) };
   const cloudinary = {
     uploadDocument: jest
       .fn()
@@ -98,8 +112,9 @@ function setup(order: ReturnType<typeof makeOrder> | null = makeOrder()) {
     userModel as any,
     cloudinary as any,
     firebase as any,
+    sms as any,
   );
-  return { service, reportModel, orderModel, firebase, cloudinary };
+  return { service, reportModel, orderModel, firebase, cloudinary, sms };
 }
 
 const input = (orderId: Types.ObjectId) => ({
@@ -278,12 +293,55 @@ describe("OrderDisputesService.settle", () => {
     expect(firebase.sendPushNotification).toHaveBeenCalled();
   });
 
-  it("records a dispute the customer closed, without telling the shop", async () => {
-    const report = makeReport({ status: "closed" });
-    const { service, orderModel, firebase } = setup();
+  it("tells the customer the ruling in their favour, by push and SMS", async () => {
+    const report = makeReport({ status: "resolved", decision: "customer" });
+    const { service, firebase, sms } = setup();
 
     await service.settle(report as any);
 
+    const body =
+      "Firespot reviewed the evidence and ruled in your favour. Aliyah Bada Stores has been asked to make it right.";
+    expect(firebase.sendPushNotification).toHaveBeenCalledWith(
+      ["customer-token"],
+      "Dispute resolved on order #007",
+      body,
+      {
+        type: "report_updated",
+        reportId: String(report._id),
+        orderId: String(report.orderId),
+      },
+    );
+    const [phone, text] = sms.sendSms.mock.calls[0] as [string, string];
+    expect(phone).toBe("+2348000000101");
+    expect(text).toContain(`Firespot: Dispute resolved on order #007. ${body}`);
+    expect(text).toContain(`/dispute?reportId=${String(report._id)}`);
+  });
+
+  it("tells the customer when the shop wins", async () => {
+    const report = makeReport({ status: "resolved", decision: "merchant" });
+    const { service, sms } = setup();
+    await service.settle(report as any);
+    const [, text] = sms.sendSms.mock.calls[0] as [string, string];
+    expect(text).toContain(
+      "Firespot reviewed the evidence from both sides and ruled in Aliyah Bada Stores's favour.",
+    );
+  });
+
+  it("keeps the decision when the SMS fails", async () => {
+    const report = makeReport({ status: "resolved", decision: "customer" });
+    const { service, sms, orderModel } = setup();
+    sms.sendSms.mockRejectedValue(new Error("down"));
+    await expect(service.settle(report as any)).resolves.toBeUndefined();
+    expect(orderModel.updateOne).toHaveBeenCalled();
+  });
+
+  it("records a dispute the customer closed, without telling anyone", async () => {
+    const report = makeReport({ status: "closed" });
+    const { service, orderModel, firebase, sms } = setup();
+
+    await service.settle(report as any);
+
+    expect(sms.sendSms).not.toHaveBeenCalled();
     const [, update] = firstUpdate(orderModel);
     expect(update.$push.timeline).toMatchObject({
       type: "dispute_closed",

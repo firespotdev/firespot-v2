@@ -338,8 +338,11 @@ describe("ReportsService", () => {
     });
 
     it("settles the order when the admin resolves its dispute", async () => {
-      const { service, reportModel, disputes } = setup();
-      const report = makeReport({ status: "in_review" });
+      const { service, reportModel, disputes, firebase } = setup();
+      const report = makeReport({
+        status: "in_review",
+        orderId: new Types.ObjectId(),
+      });
       const resolved = { ...report, status: "resolved", decision: "merchant" };
       reportModel.findById.mockResolvedValue(report);
       reportModel.findByIdAndUpdate.mockResolvedValue(resolved);
@@ -350,6 +353,8 @@ describe("ReportsService", () => {
       });
 
       expect(disputes.settle).toHaveBeenCalledWith(resolved);
+      // The dispute service sends the result, so no second, vaguer push.
+      expect(firebase.sendPushNotification).not.toHaveBeenCalled();
     });
 
     it("leaves the order alone while the admin only reviews", async () => {

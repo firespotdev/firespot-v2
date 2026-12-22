@@ -88,6 +88,9 @@ function sharedDetail(order: OrderRow, place: OrderPlace) {
       imageUrl: item.imageUrl,
       variantLabel: (item.selectedVariant as { label?: string } | undefined)
         ?.label,
+      valueIds:
+        (item.selectedVariant as { valueIds?: string[] } | undefined)
+          ?.valueIds ?? [],
       quantity: item.quantity,
       unitPrice: item.unitPrice,
       lineTotal: item.lineTotal,

@@ -17,6 +17,7 @@ import type { MyOrder } from '@/services/orders'
 import { useOpenOrderItems } from '../../shop/order-sections'
 import { OptionsSheet, type SheetOption } from '../../shop/drawers/options-sheet'
 import { useOpenReceipt } from '../use-open-receipt'
+import { useOrderAgain } from '../use-order-again'
 import { useSwapDrawer } from '../../use-swap-drawer'
 
 interface Props {
@@ -24,14 +25,13 @@ interface Props {
   closeDrawer: () => void
 }
 
-const comingSoon = () => showNotificationToast({ message: 'Coming soon' })
-
 /** The customer's "…" menu on an order. */
 export function MyOrderOptionsDrawer({ order, closeDrawer }: Props) {
   const router = useRouter()
   const swapDrawer = useSwapDrawer()
   const openItems = useOpenOrderItems()
   const receipt = useOpenReceipt(order.saleId)
+  const { orderAgain } = useOrderAgain(order)
   const { data: faves } = useFavorites()
   const addFave = useAddFavorite()
   const removeFave = useRemoveFavorite()
@@ -53,7 +53,7 @@ export function MyOrderOptionsDrawer({ order, closeDrawer }: Props) {
     order.status === 'completed' && order.saleId
       ? [
           { icon: <ExportIcon />, label: 'Share receipt', onSelect: receipt.open },
-          { icon: <DownloadSimpleIcon />, label: 'Download receipt', onSelect: receipt.open },
+          { icon: <DownloadSimpleIcon />, label: 'Download receipt', onSelect: receipt.download },
         ]
       : []
 
@@ -85,7 +85,7 @@ export function MyOrderOptionsDrawer({ order, closeDrawer }: Props) {
       groups={[
         [{ icon: <CubeIcon />, label: 'View items', onSelect: () => openItems(order.items) }],
         [
-          { icon: <ArrowsClockwiseIcon />, label: 'Order again', onSelect: comingSoon },
+          { icon: <ArrowsClockwiseIcon />, label: 'Order again', onSelect: () => void orderAgain() },
           {
             icon: <HeartIcon weight={faved ? 'fill' : 'regular'} />,
             label: faved ? 'Remove business from Faves' : 'Add business to Faves',

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { formatAmountInWords } from '@/lib/utils/constants'
 import { formatDateTime } from '@/lib/utils/date-time'
 import { downloadElementAsPNG } from '@/lib/utils/pdf-download'
+import { useDownloadOnOpen } from '@/hooks/use-download-on-open'
 import { showNotificationToast } from '@/components/ui'
 
 interface ReceiptDrawerProps {
@@ -17,6 +18,8 @@ interface ReceiptDrawerProps {
   referenceNumber?: string
   description?: string
   date?: string
+  /** Opened from "Download receipt": download it as soon as it's drawn. */
+  downloadOnOpen?: boolean
 }
 
 export function ReceiptDrawer({
@@ -27,6 +30,7 @@ export function ReceiptDrawer({
   referenceNumber = '0123456789',
   description = 'Payment',
   date,
+  downloadOnOpen = false,
 }: ReceiptDrawerProps) {
   const [isDownloading, setIsDownloading] = useState(false)
   const receiptRef = useRef<HTMLDivElement>(null)
@@ -57,6 +61,7 @@ export function ReceiptDrawer({
       setIsDownloading(false)
     }
   }
+  useDownloadOnOpen(downloadOnOpen, true, handleDownloadReceipt)
 
   return (
     <div className="h-full w-full flex flex-col bg-[#F4F6F8] font-satoshi">

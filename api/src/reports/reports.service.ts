@@ -350,7 +350,9 @@ export class ReportsService {
     }
 
     const message = STATUS_PUSH[update.status as ReportStatus];
-    if (message && current.status !== update.status) {
+    // An order's ruling was sent to the customer by `settle`, with the result.
+    const alreadyTold = resolving && Boolean(report.orderId);
+    if (message && current.status !== update.status && !alreadyTold) {
       const customer = await this.userModel
         .findById(report.customerId)
         .select("fcmTokens");

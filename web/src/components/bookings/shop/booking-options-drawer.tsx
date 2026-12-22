@@ -80,7 +80,7 @@ export function BookingOptionsDrawer({ booking, closeDrawer }: Props) {
       label: 'Download receipt',
       onSelect: () => {
         closeDrawer()
-        receipt.open(booking)
+        receipt.download(booking)
       },
     }),
     ...when(confirmed, {
